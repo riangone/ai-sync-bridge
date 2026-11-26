@@ -2,9 +2,10 @@
 A2A (Agent-to-Agent) Adapter for AI-Sync Bridge.
 
 Exposes each BridgeRuntime instance as an opaque, permission-bounded A2A Agent:
-  - Agent Card discovery (`/.well-known/agent.json`)
-  - JSON-RPC 2.0 task lifecycle (`tasks/send`, `tasks/get`, `tasks/cancel`)
-  - Task states: submitted -> working -> input-required / completed / failed / canceled
+  - Agent Card discovery (`/.well-known/agent-card.json`, A2A 1.0 AgentCard)
+  - JSON-RPC 2.0 binding: A2A 1.0 (SendMessage / GetTask / CancelTask / ListTasks) と
+    0.3 互換(message/send / tasks/get / tasks/cancel)。版差は a2a_protocol.py が吸収する
+  - Task states: submitted -> working -> input-required / completed / failed / canceled / rejected
   - Peer delegation (`A2APeerClient`) & cross-system federated Q&A (`federated_ask`)
   - Full hash-chained audit logging for inbound & outbound agent interactions
 
@@ -32,6 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from app.bridge import a2a_protocol as proto
 from app.bridge.acl import Principal
 from app.services.rate_limit import SlidingWindowLimiter
 
@@ -40,16 +42,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-A2A_PROTOCOL_VERSION = "0.2.0"
-
-# JSON-RPC 2.0 standard error codes
-ERR_PARSE = -32700
-ERR_INVALID_REQUEST = -32600
-ERR_METHOD_NOT_FOUND = -32601
-ERR_INVALID_PARAMS = -32602
-ERR_INTERNAL = -32603
-ERR_TASK_NOT_FOUND = -32001
-ERR_FORBIDDEN = -32003
+# Agent 自身の実装版(AgentCard.version)。プロトコル版は a2a_protocol.SPEC_VERSION
+AGENT_VERSION = "1.1.0"
 
 _ID_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
 MAX_INCOMING_INVITATIONS = 20
@@ -116,8 +110,9 @@ class IncomingInvitation:
 
 @dataclass
 class A2ATask:
+    """版に依らない内部形のタスク(送受信時の表現は a2a_protocol.task_to_wire)。"""
     id: str
-    session_id: str
+    context_id: str
     owner_user_id: str
     state: str = "submitted"
     message: dict[str, Any] | None = None
@@ -127,45 +122,19 @@ class A2ATask:
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "sessionId": self.session_id,
-            "status": {
-                "state": self.state,
-                "message": self.message,
-                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.updated_at)),
-            },
-            "history": self.history,
-            "artifacts": self.artifacts,
-            "metadata": self.metadata,
-        }
+    def to_wire(self, version: str = proto.SPEC_VERSION, history_length: int | None = None) -> dict[str, Any]:
+        return proto.task_to_wire(self, version, history_length=history_length)
 
 
-def _extract_text(message: dict[str, Any] | None) -> str:
-    if not isinstance(message, dict):
-        return ""
-    parts = message.get("parts") or []
-    texts: list[str] = []
-    for p in parts:
-        if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str):
-            texts.append(p["text"].strip())
-    return "\n".join(t for t in texts if t).strip()
+_extract_text = proto.message_text
 
 
-def _agent_message(text: str) -> dict[str, Any]:
-    return {"role": "agent", "parts": [{"type": "text", "text": text}]}
-
-
-def _rpc_ok(req_id: Any, result: Any) -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": req_id, "result": result}
-
-
-def _rpc_err(req_id: Any, code: int, message: str, data: Any = None) -> dict[str, Any]:
-    err: dict[str, Any] = {"code": code, "message": message}
-    if data is not None:
-        err["data"] = data
-    return {"jsonrpc": "2.0", "id": req_id, "error": err}
+def _agent_message(text: str, task: "A2ATask | None" = None) -> dict[str, Any]:
+    m: dict[str, Any] = {"messageId": uuid.uuid4().hex, "role": "agent", "parts": [{"text": text}]}
+    if task is not None:
+        m["contextId"] = task.context_id
+        m["taskId"] = task.id
+    return m
 
 
 def _relay_summary(r: dict[str, Any]) -> dict[str, Any]:
@@ -269,25 +238,15 @@ class A2AAdapter:
                         "description": f"Permission-bounded search & grounded Q&A over {spec.name} ({spec.label or src_name}).",
                         "tags": [src_name, spec.name.lower()],
                     })
-        return {
-            "name": self.agent_name,
-            "description": self.agent_description,
-            "url": f"{url}/a2a",
-            "version": A2A_PROTOCOL_VERSION,
-            "provider": {"organization": self.provider_org},
-            "capabilities": {
-                "streaming": False,
-                "pushNotifications": False,
-                "stateTransitionHistory": True,
-            },
-            "authentication": {
-                "schemes": ["Bearer", "ApiKey"],
-                "credentials": "X-AISB-Key or Authorization: Bearer <key>",
-            },
-            "defaultInputModes": ["text/plain"],
-            "defaultOutputModes": ["text/plain", "application/json"],
-            "skills": skills,
-        }
+        return proto.build_agent_card(
+            name=self.agent_name,
+            description=self.agent_description,
+            base_url=url,
+            provider_org=self.provider_org,
+            provider_url=self.public_url,
+            skills=skills,
+            agent_version=AGENT_VERSION,
+        )
 
     # ---------------- 受信の入口(相手の特定・遮断・回数) ----------------
     @staticmethod
@@ -366,57 +325,118 @@ class A2AAdapter:
 
     # ---------------- JSON-RPC 2.0 Dispatcher ----------------
     async def handle_rpc(
-        self, principal: Principal, payload: dict[str, Any], peer: PeerConfig | None = None
+        self, principal: Principal, payload: dict[str, Any], peer: PeerConfig | None = None,
+        version: str = proto.SPEC_VERSION,
     ) -> dict[str, Any]:
+        """version は A2A-Version ヘッダから決めた版(router で交渉済み)。メソッド名・応答形はその版に従う。"""
         if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
-            return _rpc_err(None, ERR_INVALID_REQUEST, "Invalid JSON-RPC 2.0 request")
+            return proto.rpc_err(None, proto.ERR_INVALID_REQUEST, "Invalid JSON-RPC 2.0 request", version)
         req_id = payload.get("id")
         method = payload.get("method")
         params = payload.get("params") or {}
         if not isinstance(params, dict):
-            return _rpc_err(req_id, ERR_INVALID_PARAMS, "params must be an object")
+            return proto.rpc_err(req_id, proto.ERR_INVALID_PARAMS, "params must be an object", version)
 
-        if method == "tasks/send":
-            return await self._handle_tasks_send(req_id, principal, params, peer)
-        if method == "tasks/get":
-            return self._handle_tasks_get(req_id, principal, params)
-        if method == "tasks/cancel":
-            return self._handle_tasks_cancel(req_id, principal, params)
-        return _rpc_err(req_id, ERR_METHOD_NOT_FOUND, f"Unknown method: {method}")
+        op = proto.METHODS.get(version, {}).get(str(method))
+        if op is None:
+            hint = next((v for v, table in proto.METHODS.items() if method in table), None)
+            msg = f"Unknown method: {method}"
+            if hint:
+                msg += f" (defined in A2A {hint}; send header {proto.VERSION_HEADER}: {hint})"
+            return proto.rpc_err(req_id, proto.ERR_METHOD_NOT_FOUND, msg, version)
+        if op == proto.OP_SEND:
+            return await self._handle_send(req_id, principal, params, peer, version)
+        if op == proto.OP_GET:
+            return self._handle_get(req_id, principal, params, version)
+        if op == proto.OP_CANCEL:
+            return self._handle_cancel(req_id, principal, params, version)
+        if op == proto.OP_LIST:
+            return self._handle_list(req_id, principal, params, version)
+        if op == proto.OP_PUSH:
+            return proto.rpc_err(req_id, proto.ERR_PUSH_NOT_SUPPORTED, "Push notifications are not supported", version)
+        if op == proto.OP_EXT_CARD:
+            return proto.rpc_err(req_id, proto.ERR_EXTENDED_CARD_NOT_CONFIGURED,
+                                 "Extended agent card is not configured", version)
+        return proto.rpc_err(req_id, proto.ERR_UNSUPPORTED_OPERATION, "Streaming is not supported", version)
 
-    async def _handle_tasks_send(
-        self, req_id: Any, principal: Principal, params: dict[str, Any], peer: PeerConfig | None = None
+    def _owned_task(self, principal: Principal, task_id: Any) -> A2ATask | None:
+        """他主体のタスクは「存在しない」と同じ扱いにする(ID の存在を漏らさない)。"""
+        task = self._tasks.get(str(task_id or ""))
+        if task is None:
+            return None
+        if task.owner_user_id != principal.user_id and not principal.is_admin:
+            return None
+        return task
+
+    @staticmethod
+    def _history_length(params: dict[str, Any]) -> int | None:
+        v = params.get("historyLength")
+        if v is None:
+            v = (params.get("configuration") or {}).get("historyLength") if isinstance(params.get("configuration"), dict) else None
+        try:
+            return None if v is None else max(0, int(v))
+        except (TypeError, ValueError):
+            return None
+
+    def _reject_task(self, task: A2ATask, reason: str, path: list[str]) -> None:
+        """方針による拒否は TASK_STATE_REJECTED の Task で返す(仕様の「Agent が実行を断った」状態)。"""
+        task.state = "rejected"
+        task.message = _agent_message(reason, task)
+        task.metadata = {"agent": self.agent_name, "agent_id": self.agent_id, "path": path,
+                         "rejection_reason": reason}
+        task.updated_at = time.time()
+
+    async def _handle_send(
+        self, req_id: Any, principal: Principal, params: dict[str, Any], peer: PeerConfig | None,
+        version: str,
     ) -> dict[str, Any]:
-        task_id = str(params.get("id") or uuid.uuid4().hex)[:64]
-        session_id = str(params.get("sessionId") or f"a2a:{task_id}")[:100]
-        message = params.get("message")
+        message = proto.parse_message(params.get("message"))
+        if message is None:
+            return proto.rpc_err(req_id, proto.ERR_INVALID_PARAMS, "params.message is required", version)
+        cfg = params.get("configuration") if isinstance(params.get("configuration"), dict) else {}
+        accepted = cfg.get("acceptedOutputModes")
+        if isinstance(accepted, list) and accepted and not ({"text/plain", "application/json", "*/*"} & set(map(str, accepted))):
+            return proto.rpc_err(req_id, proto.ERR_CONTENT_TYPE_NOT_SUPPORTED,
+                                 "acceptedOutputModes must include text/plain or application/json", version)
         text = _extract_text(message)[:2000]
-        metadata = dict(params.get("metadata") or {})
+        metadata = {**(message.get("metadata") or {}), **dict(params.get("metadata") or {})}
         entities = metadata.get("entities")
         top_k = metadata.get("top_k")
+        history_length = self._history_length(params)
+
+        # 既存タスクの続き(input-required への追加入力)か、新規か
+        if message.get("taskId"):
+            task = self._owned_task(principal, message["taskId"])
+            if task is None:
+                return proto.rpc_err(req_id, proto.ERR_TASK_NOT_FOUND, f"Task not found: {message['taskId']}",
+                                     version, {"taskId": message["taskId"]})
+            if task.state in proto.TERMINAL_STATES:
+                return proto.rpc_err(req_id, proto.ERR_UNSUPPORTED_OPERATION,
+                                     f"Task {task.id} is in terminal state {task.state}", version)
+        else:
+            context_id = str(message.get("contextId") or uuid.uuid4().hex)[:100]
+            task = A2ATask(id=uuid.uuid4().hex, context_id=context_id, owner_user_id=principal.user_id)
+            self._store_task(task)
+        task_id = task.id
+        session_id = f"a2a:{task.context_id}"
+        message["contextId"], message["taskId"] = task.context_id, task.id
+        task.history.append(message)
+
+        def _reply() -> dict[str, Any]:
+            return proto.rpc_ok(req_id, proto.send_result(task.to_wire(version, history_length), version))
 
         path, effective, reason = self._resolve_path(principal, peer, metadata)
         if reason:
             self._audit_reject(principal, peer, reason, path)
-            return _rpc_err(req_id, ERR_FORBIDDEN, reason, {"path": path})
+            self._reject_task(task, reason, path)
+            return _reply()
         attenuated = effective is not principal
-
-        task = self._tasks.get(task_id)
-        if task is not None and task.owner_user_id != principal.user_id and not principal.is_admin:
-            return _rpc_err(req_id, ERR_FORBIDDEN, "Task belongs to another principal")
-
-        if task is None:
-            task = A2ATask(id=task_id, session_id=session_id, owner_user_id=principal.user_id)
-            self._store_task(task)
-
-        if message:
-            task.history.append(message)
 
         if not text:
             task.state = "input-required"
-            task.message = _agent_message("Please provide a non-empty text query in message.parts.")
+            task.message = _agent_message("Please provide a non-empty text query in message.parts.", task)
             task.updated_at = time.time()
-            return _rpc_ok(req_id, task.to_dict())
+            return _reply()
 
         task.state = "working"
         task.updated_at = time.time()
@@ -425,7 +445,8 @@ class A2AAdapter:
             principal.user_id,
             detail={
                 "task_id": task_id,
-                "session_id": session_id,
+                "context_id": task.context_id,
+                "protocol_version": version,
                 "query_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
                 "principal": effective.to_json(),
                 "peer": peer.name if peer else None,
@@ -446,7 +467,7 @@ class A2AAdapter:
 
         async def _relay(name: str) -> dict[str, Any]:
             return await self._delegate_safe(
-                name, text, session_id=session_id,
+                name, text, session_id=task.context_id,
                 metadata={"a2a_chain": path, "on_behalf_of": metadata.get("on_behalf_of")},
                 kind="relay",
             )
@@ -464,11 +485,12 @@ class A2AAdapter:
                 if res.get("unanswered") and metadata.get("require_grounding"):
                     task.state = "input-required"
                     task.message = _agent_message(
-                        answer_text or "No authorized records matched. Please provide an order ID or customer code."
+                        answer_text or "No authorized records matched. Please provide an order ID or customer code.",
+                        task,
                     )
                 else:
                     task.state = "completed"
-                    task.message = _agent_message(answer_text)
+                    task.message = _agent_message(answer_text, task)
                 artifact_data = {
                     "answer": answer_text,
                     "citations": citations,
@@ -486,7 +508,7 @@ class A2AAdapter:
                     lines = [f"- [{r['entity']}/{r['pk']}] {r['title']}: {r['snippet']}" for r in results]
                     summary = "\n".join(lines)
                     task.state = "completed"
-                task.message = _agent_message(summary)
+                task.message = _agent_message(summary, task)
                 artifact_data = {
                     "results": results,
                     "acl_filtered": res.get("acl_filtered", 0),
@@ -498,10 +520,11 @@ class A2AAdapter:
             task.history.append(task.message)
             task.artifacts = [
                 {
+                    "artifactId": uuid.uuid4().hex,
                     "name": "bridge_response",
                     "parts": [
-                        {"type": "text", "text": _extract_text(task.message)},
-                        {"type": "data", "data": artifact_data},
+                        {"text": _extract_text(task.message)},
+                        {"data": artifact_data},
                     ],
                 }
             ]
@@ -528,17 +551,17 @@ class A2AAdapter:
                     "relayed": {r["peer"]: r["status"] for r in relayed_public},
                 },
             )
-            return _rpc_ok(req_id, task.to_dict())
+            return _reply()
         except Exception as exc:
             task.state = "failed"
-            task.message = _agent_message(f"Task execution failed: {type(exc).__name__}")
+            task.message = _agent_message(f"Task execution failed: {type(exc).__name__}", task)
             task.updated_at = time.time()
             self.runtime.audit.append(
                 "a2a.task.failed",
                 principal.user_id,
                 detail={"task_id": task_id, "error": type(exc).__name__},
             )
-            return _rpc_ok(req_id, task.to_dict())
+            return _reply()
 
     async def _local_answer(self, principal: Principal, question: str, *, session_id: str,
                             top_k: int | None = None, entities: Any = None) -> dict[str, Any]:
@@ -548,26 +571,46 @@ class A2AAdapter:
             )
         return await self.runtime.search(principal=principal, query=question, top_k=top_k or 5, entities=entities)
 
-    def _handle_tasks_get(self, req_id: Any, principal: Principal, params: dict[str, Any]) -> dict[str, Any]:
-        task_id = params.get("id")
-        if not task_id or task_id not in self._tasks:
-            return _rpc_err(req_id, ERR_TASK_NOT_FOUND, f"Task not found: {task_id}")
-        task = self._tasks[task_id]
-        if task.owner_user_id != principal.user_id and not principal.is_admin:
-            return _rpc_err(req_id, ERR_FORBIDDEN, "Task belongs to another principal")
-        return _rpc_ok(req_id, task.to_dict())
+    def _handle_get(self, req_id: Any, principal: Principal, params: dict[str, Any], version: str) -> dict[str, Any]:
+        task = self._owned_task(principal, params.get("id"))
+        if task is None:
+            return proto.rpc_err(req_id, proto.ERR_TASK_NOT_FOUND, f"Task not found: {params.get('id')}", version)
+        return proto.rpc_ok(req_id, task.to_wire(version, self._history_length(params)))
 
-    def _handle_tasks_cancel(self, req_id: Any, principal: Principal, params: dict[str, Any]) -> dict[str, Any]:
-        task_id = params.get("id")
-        if not task_id or task_id not in self._tasks:
-            return _rpc_err(req_id, ERR_TASK_NOT_FOUND, f"Task not found: {task_id}")
-        task = self._tasks[task_id]
-        if task.owner_user_id != principal.user_id and not principal.is_admin:
-            return _rpc_err(req_id, ERR_FORBIDDEN, "Task belongs to another principal")
+    def _handle_cancel(self, req_id: Any, principal: Principal, params: dict[str, Any], version: str) -> dict[str, Any]:
+        task = self._owned_task(principal, params.get("id"))
+        if task is None:
+            return proto.rpc_err(req_id, proto.ERR_TASK_NOT_FOUND, f"Task not found: {params.get('id')}", version)
+        if task.state in proto.TERMINAL_STATES:
+            return proto.rpc_err(req_id, proto.ERR_TASK_NOT_CANCELABLE,
+                                 f"Task {task.id} is already {task.state}", version)
         task.state = "canceled"
-        task.message = _agent_message("Task canceled by caller.")
+        task.message = _agent_message("Task canceled by caller.", task)
         task.updated_at = time.time()
-        return _rpc_ok(req_id, task.to_dict())
+        return proto.rpc_ok(req_id, task.to_wire(version))
+
+    def _handle_list(self, req_id: Any, principal: Principal, params: dict[str, Any], version: str) -> dict[str, Any]:
+        """ListTasks(1.0): 呼び出し主体自身のタスクだけを新しい順に返す。"""
+        mine = [t for t in self._tasks.values() if t.owner_user_id == principal.user_id or principal.is_admin]
+        if params.get("contextId"):
+            mine = [t for t in mine if t.context_id == str(params["contextId"])]
+        if params.get("status"):
+            want = proto.state_from_wire(params["status"])
+            mine = [t for t in mine if t.state == want]
+        mine.sort(key=lambda t: t.updated_at, reverse=True)
+        try:
+            size = min(100, max(1, int(params.get("pageSize") or 50)))
+            offset = max(0, int(params.get("pageToken") or 0))
+        except (TypeError, ValueError):
+            return proto.rpc_err(req_id, proto.ERR_INVALID_PARAMS, "invalid pageSize/pageToken", version)
+        page = mine[offset:offset + size]
+        hl = self._history_length(params)
+        return proto.rpc_ok(req_id, {
+            "tasks": [t.to_wire(version, 0 if hl is None else hl) for t in page],
+            "nextPageToken": str(offset + size) if offset + size < len(mine) else "",
+            "pageSize": size,
+            "totalSize": len(mine),
+        })
 
     def _store_task(self, task: A2ATask) -> None:
         if len(self._tasks) >= self._max_tasks:
@@ -583,7 +626,7 @@ class A2AAdapter:
         return peer
 
     def _headers(self, peer: PeerConfig) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", proto.VERSION_HEADER: proto.SPEC_VERSION}
         if peer.api_key:
             headers["Authorization"] = f"Bearer {peer.api_key}"
         return headers
@@ -600,13 +643,16 @@ class A2AAdapter:
 
     async def discover_peer(self, peer_name: str, client: httpx.AsyncClient | None = None) -> dict[str, Any]:
         peer = self._peer(peer_name)
-        url = f"{peer.url}/.well-known/agent.json"
+        url = f"{peer.url}{proto.WELL_KNOWN_PATH}"
+        h = {proto.VERSION_HEADER: proto.SPEC_VERSION}
         if client is not None:
-            resp = await client.get(url, timeout=peer.timeout_sec)
+            resp = await client.get(url, timeout=peer.timeout_sec, headers=h)
         else:
             async with httpx.AsyncClient(timeout=peer.timeout_sec, transport=self.transport) as c:
-                resp = await c.get(url)
+                resp = await c.get(url, headers=h)
         resp.raise_for_status()
+        # 接続先は bridge.yaml の peers[].url に固定する(AgentCard の url には従わない: SSRF・すり替え対策)。
+        # カードは能力と版の確認にだけ使う
         return resp.json()
 
     async def delegate_to_peer(
@@ -618,20 +664,28 @@ class A2AAdapter:
         metadata: dict[str, Any] | None = None,
         client: httpx.AsyncClient | None = None,
     ) -> dict[str, Any]:
+        """A2A 1.0 SendMessage(ブロッキング)で委譲する。返り値は JSON-RPC 応答そのもの。"""
         peer = self._peer(peer_name)
-        task_id = uuid.uuid4().hex
         rpc_body = {
             "jsonrpc": "2.0",
-            "id": task_id,
-            "method": "tasks/send",
+            "id": uuid.uuid4().hex,
+            "method": "SendMessage",
             "params": {
-                "id": task_id,
-                "sessionId": session_id or f"fed:{task_id}",
-                "message": {"role": "user", "parts": [{"type": "text", "text": question}]},
+                "message": {
+                    "messageId": uuid.uuid4().hex,
+                    "role": "ROLE_USER",
+                    "parts": [{"text": question}],
+                    # 相手側の会話文脈。こちらのセッション ID をそのまま渡さず、相手ごとに分ける
+                    "contextId": f"{self.agent_id}:{session_id or uuid.uuid4().hex}"[:100],
+                },
+                "configuration": {
+                    "acceptedOutputModes": ["text/plain", "application/json"],
+                    "returnImmediately": False,
+                },
                 "metadata": metadata or {},
             },
         }
-        resp = await self._post(peer, "/a2a", rpc_body, client=client)
+        resp = await self._post(peer, proto.RPC_PATH, rpc_body, client=client)
         resp.raise_for_status()
         return resp.json()
 
@@ -664,10 +718,15 @@ class A2AAdapter:
             if "error" in rpc_res:
                 err = rpc_res["error"] or {}
                 return {**base, "status": "refused", "error": err.get("message", "error"), "latency_ms": ms,
-                        "metadata": {"path": (err.get("data") or {}).get("path") or []}}
-            result = rpc_res.get("result") or {}
-            status = (result.get("status") or {}).get("state", "unknown")
-            msg_text = _extract_text((result.get("status") or {}).get("message"))
+                        "metadata": {"path": []}}
+            result = proto.unwrap_send_result(rpc_res.get("result"))
+            status = proto.state_from_wire((result.get("status") or {}).get("state"))
+            msg_text = _extract_text(proto.parse_message((result.get("status") or {}).get("message")))
+            if status == "rejected":
+                # 相手が方針(ループ・ホップ超過・中継不可など)で断った
+                meta = result.get("metadata") or {}
+                return {**base, "status": "refused", "error": meta.get("rejection_reason") or msg_text or "rejected",
+                        "latency_ms": ms, "metadata": {"path": meta.get("path") or []}}
             # 相手が根拠にしたエンティティ名だけを拾う(本文は持たない)。漏洩検証に使う
             cited: list[str] = []
             for art in result.get("artifacts") or []:
@@ -1163,10 +1222,10 @@ class A2AAdapter:
         rpc_body = {
             "jsonrpc": "2.0",
             "id": f"auth-probe-{uuid.uuid4().hex[:6]}",
-            "method": "tasks/get",
+            "method": "GetTask",
             "params": {"id": "auth-probe-nonexistent"},
         }
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", proto.VERSION_HEADER: proto.SPEC_VERSION}
         if mode == "valid":
             if peer.api_key:
                 headers["Authorization"] = f"Bearer {peer.api_key}"
@@ -1177,7 +1236,7 @@ class A2AAdapter:
         else:
             header_sent = "(認証ヘッダなし / 匿名)"
 
-        resp = await self._post(peer, "/a2a", rpc_body, headers=headers, client=client)
+        resp = await self._post(peer, proto.RPC_PATH, rpc_body, headers=headers, client=client)
 
         try:
             body = resp.json()

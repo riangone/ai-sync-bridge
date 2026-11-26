@@ -713,7 +713,7 @@
         <div class="conn">⇄<br><span style="font-size:.7rem;font-weight:700;">A2A<br>JSON-RPC</span></div>
         <div class="node core">
           <h5>権限・監査つき委譲</h5>
-          <p>POST /a2a（tasks/send）<br>ロール委譲ポリシー＋相互Bearer認証</p>
+          <p>POST /a2a（A2A 1.0 SendMessage）<br>ロール委譲ポリシー＋相互Bearer認証</p>
         </div>
         <div class="conn">⇄<br><span style="font-size:.7rem;font-weight:700;">ACL<br>再評価</span></div>
         <div class="node">
@@ -742,7 +742,7 @@
       <h2>明示登録・相互認証・二重ACLで、安全に発見し連携する。</h2>
       <p class="lead">勝手な外部探索は行わず、管理者が登録した相手だけを <span class="code-chip">Agent Card</span> で確認し、4段階の防御境界を通して委譲します。</p>
       <div class="arrowflow">
-        <div class="box">① 発見（Discovery）<small>bridge.yaml に登録済みの<br>/.well-known/agent.json を取得</small></div>
+        <div class="box">① 発見（Discovery）<small>bridge.yaml に登録済みの<br>/.well-known/agent-card.json を取得</small></div>
         <div class="arrow">→</div>
         <div class="box">② 相互認証（Auth）<small>Peer専用 Bearer トークン検証<br>（匿名401・外部Caddy 404遮断）</small></div>
         <div class="arrow">→</div>
@@ -753,7 +753,7 @@
       <div class="grid grid-3" style="margin-top:1.5em;">
         <div class="card">
           <span class="tag fix">Discovery</span>
-          <p>各Bridgeが <span class="code-chip">GET /.well-known/agent.json</span> で名前・スキル・認証要件を公開。ホワイトリスト登録されたPeerのみ接続します。</p>
+          <p>各Bridgeが <span class="code-chip">GET /.well-known/agent-card.json</span> で名前・スキル・認証要件を公開。ホワイトリスト登録されたPeerのみ接続します。</p>
         </div>
         <div class="card">
           <span class="tag note">Key Isolation</span>

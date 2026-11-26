@@ -113,7 +113,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
           <span id="aisb-gov-pub-badge"></span>
         </div>
         <div style="color:#555;margin:4px 0">
-          <code>bridge.yaml</code> で自Agentを定義し、<code>GET /.well-known/agent.json</code> の公開 ON/OFF を制御します。
+          <code>bridge.yaml</code> で自Agentを定義し、<code>GET /.well-known/agent-card.json</code> の公開 ON/OFF を制御します。
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">
           <button id="aisb-gov-pub-on" type="button" style="font-size:11px;padding:3px 8px">🌐 公開 ON</button>
@@ -130,7 +130,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
       <div class="aisb-card" style="margin-bottom:8px">
         <b>② 查找・発見 (Discover)</b>
         <div style="color:#555;margin:4px 0">
-          ホワイトリスト登録済みの Peer から <code>/.well-known/agent.json</code> をリアルタイム取得します（未登録URLはSSRF防止で拒否）。
+          ホワイトリスト登録済みの Peer から <code>/.well-known/agent-card.json</code> をリアルタイム取得します（未登録URLはSSRF防止で拒否）。
         </div>
         <div id="aisb-gov-disc-btns" style="display:flex;gap:4px;flex-wrap:wrap"></div>
         <div id="aisb-gov-disc-out" style="margin-top:6px"></div>
@@ -281,7 +281,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
 
       $("#aisb-gov-yaml").textContent =
         d.yaml_snippet +
-        "\n\n# --- /.well-known/agent.json ---\n" +
+        "\n\n# --- /.well-known/agent-card.json ---\n" +
         JSON.stringify(d.agent_card, null, 2);
 
       renderPeerControls((d.configured_peers || d.peers || []).map((p) => p.name));
@@ -544,7 +544,13 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
       const d = await res.json().catch(() => ({}));
       const color = d.found ? "#0a7d34" : "#b91c1c";
       const skillsHtml = ((d.card && d.card.skills) || []).map((s) => `<code>${esc(s.id || s.name)}</code>`).join(" ") || "-";
-      const auth = (d.card && d.card.authentication && d.card.authentication.schemes) || [];
+      // A2A 1.0: securitySchemes は {name: {httpAuthSecurityScheme: {scheme}}}、版は supportedInterfaces[].protocolVersion
+      const auth = Object.values((d.card && d.card.securitySchemes) || {})
+        .map((v) => Object.values(v || {})[0] || {})
+        .map((v) => v.scheme || v.type || "")
+        .filter(Boolean);
+      const protos = ((d.card && d.card.supportedInterfaces) || [])
+        .map((i) => `${i.protocolBinding || "?"} ${i.protocolVersion || "?"}`);
       out.innerHTML = `
         <div style="padding:6px;border-radius:4px;background:#f8fafc;border-left:3px solid ${esc(color)}">
           <div style="color:${esc(color)};font-weight:700">${esc(d.message || "")}</div>
@@ -552,6 +558,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
             d.card
               ? `<div style="margin-top:4px;font-size:10.5px;color:#333">
                   <b>Name</b>: ${esc(d.card.name || "")} (v${esc(d.card.version || "")})<br>
+                  <b>A2A</b>: ${esc(protos.join(" / ") || "-")}<br>
                   <b>Auth</b>: ${esc(auth.join(", ") || "Bearer")}<br>
                   <b>Skills</b>: ${skillsHtml}
                 </div>`

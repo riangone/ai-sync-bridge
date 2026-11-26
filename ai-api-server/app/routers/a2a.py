@@ -1,8 +1,10 @@
 """
 A2A (Agent-to-Agent) Protocol Router.
 
-  GET  /.well-known/agent.json        Agent Card discovery (public capability metadata)
-  POST /a2a                           JSON-RPC 2.0 endpoint (tasks/send, tasks/get, tasks/cancel)  [key]
+  GET  /.well-known/agent-card.json   A2A 1.0 Agent Card discovery (public capability metadata)
+  POST /a2a                           JSON-RPC 2.0 binding                                         [key]
+                                      A2A-Version: 1.0 → SendMessage / GetTask / CancelTask / ListTasks
+                                      ヘッダなし(=0.3) → message/send / tasks/get / tasks/cancel
   GET  /api/a2a/peers                 List configured peer agents                                  [key]
   POST /api/a2a/federated-ask         Local Bridge + parallel A2A peer delegation                  [key]
   GET  /api/a2a/demo/peers            公開デモ: 指定ペルソナが委譲できる Peer の一覧
@@ -22,12 +24,15 @@ Peer に対応づける。遮断・未承認の Peer は 403、Peer ごとの回
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app.bridge import a2a_protocol as proto
 from app.bridge import demo as demo_api
 from app.bridge.a2a import A2AGateError
 from app.bridge.acl import ANONYMOUS, Principal
@@ -65,26 +70,42 @@ class FederatedAskRequest(BaseModel):
     top_k: int | None = Field(default=None, ge=1, le=20)
 
 
-@router.get("/.well-known/agent.json")
+@router.get(proto.WELL_KNOWN_PATH)
 def agent_card(request: Request, bridge: BridgeRuntime = Depends(get_bridge)):
     if not bridge.a2a.enabled:
         raise HTTPException(status_code=404, detail="A2A adapter is disabled")
     if not bridge.a2a.discoverable:
         raise HTTPException(status_code=404, detail="Agent Card publication is currently disabled (non-discoverable)")
     base_url = str(request.base_url).rstrip("/")
-    return bridge.a2a.agent_card(base_url=base_url)
+    card = bridge.a2a.agent_card(base_url=base_url)
+    body = json.dumps(card, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    # 仕様 8.6: Cache-Control と ETag(内容ハッシュ)。If-None-Match が一致すれば 304
+    etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
+    headers = {"Cache-Control": "public, max-age=300", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
-@router.post("/a2a")
+@router.post(proto.RPC_PATH)
 async def a2a_rpc(
     payload: dict[str, Any],
+    request: Request,
     principal: Principal = Depends(_principal_dep),
     bridge: BridgeRuntime = Depends(get_bridge),
 ):
     if not bridge.a2a.enabled:
         raise HTTPException(status_code=404, detail="A2A adapter is disabled")
     peer = _gate(bridge, principal, "task")
-    return await bridge.a2a.handle_rpc(principal, payload, peer)
+    # 仕様 3.6: A2A-Version はヘッダ(またはクエリ)。空なら 0.3、未対応なら VersionNotSupportedError
+    raw = request.headers.get(proto.VERSION_HEADER) or request.query_params.get(proto.VERSION_HEADER)
+    version = proto.negotiate_version(raw)
+    if version is None:
+        req_id = payload.get("id") if isinstance(payload, dict) else None
+        return proto.rpc_err(req_id, proto.ERR_VERSION_NOT_SUPPORTED,
+                             f"A2A version {raw!r} is not supported (supported: {', '.join(proto.SUPPORTED_VERSIONS)})",
+                             proto.SPEC_VERSION, {"supported": ",".join(proto.SUPPORTED_VERSIONS)})
+    return await bridge.a2a.handle_rpc(principal, payload, peer, version)
 
 
 class InboundInvitationRequest(BaseModel):
@@ -286,7 +307,7 @@ def demo_governance_state(
         "governance_expires_in": bridge.a2a.governance_expires_in(),
         "description": bridge.a2a.agent_description,
         "discoverable": bridge.a2a.demo_discoverable,
-        "well_known_path": "/.well-known/agent.json",
+        "well_known_path": proto.WELL_KNOWN_PATH,
         "agent_card": card,
         "yaml_snippet": (
             "a2a:\n"
@@ -329,9 +350,9 @@ def demo_toggle_publish(
         "discoverable": bridge.a2a.demo_discoverable,
         "http_status_if_probed": 200 if bridge.a2a.demo_discoverable else 404,
         "message": (
-            "公開ON: GET /.well-known/agent.json が AgentCard (HTTP 200) を返します"
+            "公開ON: GET /.well-known/agent-card.json が AgentCard (HTTP 200) を返します"
             if bridge.a2a.demo_discoverable
-            else "非公開OFF: GET /.well-known/agent.json は HTTP 404 を返し、外部からの自動発見を遮断します"
+            else "非公開OFF: GET /.well-known/agent-card.json は HTTP 404 を返し、外部からの自動発見を遮断します"
         ),
     }
 
@@ -378,7 +399,7 @@ async def demo_discover(
             "found": True,
             "http_status": 200,
             "card": card,
-            "message": f"HTTP 200: {card.get('name', target)} の /.well-known/agent.json からリアルタイムに能力(Skills)と認証方式を発見しました",
+            "message": f"HTTP 200: {card.get('name', target)} の /.well-known/agent-card.json からリアルタイムに能力(Skills)と認証方式を発見しました",
         }
     except Exception as exc:
         log_upstream("demo a2a discover failed", exc)

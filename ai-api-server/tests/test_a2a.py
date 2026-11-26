@@ -161,91 +161,117 @@ async def run_tests():
             httpx.AsyncClient(transport=httpx.ASGITransport(app=erp_app), base_url="http://erp.local") as erp_client,
             httpx.AsyncClient(transport=httpx.ASGITransport(app=crm_app), base_url="http://crm.local") as crm_client,
         ):
-            # 1. Agent Card discovery
-            r = await erp_client.get("/.well-known/agent.json")
+            V1 = {"Authorization": "Bearer crm-to-erp-key", "A2A-Version": "1.0"}
+
+            def send_body(rid, text, **msg):
+                return {"jsonrpc": "2.0", "id": rid, "method": "SendMessage", "params": {
+                    "message": {"messageId": f"m-{rid}", "role": "ROLE_USER",
+                                "parts": [{"text": text}] if text else [], **msg}}}
+
+            # 1. Agent Card discovery (A2A 1.0: /.well-known/agent-card.json, supportedInterfaces)
+            r = await erp_client.get("/.well-known/agent-card.json")
             assert r.status_code == 200, r.text
             card = r.json()
             assert card["name"] == "Manufacturing ERP Agent"
-            assert card["url"] == "http://erp.local/a2a"
+            ifaces = card["supportedInterfaces"]
+            assert ifaces[0] == {"url": "http://erp.local/a2a", "protocolBinding": "JSONRPC", "protocolVersion": "1.0"}
+            assert {"protocolVersion": "0.3"}.items() <= ifaces[1].items()
+            for k in ("description", "version", "capabilities", "defaultInputModes", "defaultOutputModes", "skills"):
+                assert k in card, k
+            assert card["securitySchemes"]["bearer"]["httpAuthSecurityScheme"]["scheme"] == "Bearer"
+            assert all({"id", "name", "description", "tags"} <= set(sk) for sk in card["skills"])
+            # キャッシュ(仕様 8.6): ETag 一致で 304
+            r304 = await erp_client.get("/.well-known/agent-card.json", headers={"If-None-Match": r.headers["etag"]})
+            assert r304.status_code == 304 and "max-age" in r.headers["cache-control"]
+            # 旧草案のパスは廃止
+            assert (await erp_client.get("/.well-known/agent.json")).status_code == 404
 
-            # 2. Task lifecycle: empty message -> input-required
-            r = await erp_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer crm-to-erp-key"},
-                json={"jsonrpc": "2.0", "id": "1", "method": "tasks/send", "params": {"id": "t-empty", "message": {"role": "user", "parts": []}}},
-            )
+            # 2. Task lifecycle: empty message -> input-required, 同じ taskId に追加入力して completed
+            r = await erp_client.post("/a2a", headers=V1, json=send_body("1", ""))
             assert r.status_code == 200
-            assert r.json()["result"]["status"]["state"] == "input-required"
+            t0 = r.json()["result"]["task"]
+            assert t0["status"]["state"] == "TASK_STATE_INPUT_REQUIRED", t0
+            assert t0["status"]["message"]["role"] == "ROLE_AGENT" and "kind" not in t0
 
-            # 3. CRM peer queries ERP for ORD1001 -> allowed & completed
-            r = await erp_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer crm-to-erp-key"},
-                json={
-                    "jsonrpc": "2.0",
-                    "id": "2",
-                    "method": "tasks/send",
-                    "params": {
-                        "id": "t-ord",
-                        "message": {"role": "user", "parts": [{"type": "text", "text": "山田商事 ORD1001 納期"}]},
-                    },
-                },
-            )
-            res = r.json()["result"]
-            assert res["status"]["state"] == "completed", res
+            r = await erp_client.post("/a2a", headers=V1,
+                                      json=send_body("2", "山田商事 ORD1001 納期", taskId=t0["id"], contextId=t0["contextId"]))
+            res = r.json()["result"]["task"]
+            assert res["id"] == t0["id"] and res["contextId"] == t0["contextId"]
+            assert res["status"]["state"] == "TASK_STATE_COMPLETED", res
             assert "ORD1001" in res["status"]["message"]["parts"][0]["text"]
+            assert res["artifacts"][0]["artifactId"] and "text" in res["artifacts"][0]["parts"][0]
+            tid = res["id"]
 
-            # 4. tasks/get owner check & tasks/cancel
-            r_get = await erp_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer crm-to-erp-key"},
-                json={"jsonrpc": "2.0", "id": "3", "method": "tasks/get", "params": {"id": "t-ord"}},
-            )
-            assert r_get.json()["result"]["id"] == "t-ord"
+            # 完了済みタスクへの追加入力は UnsupportedOperationError
+            r = await erp_client.post("/a2a", headers=V1, json=send_body("2b", "追加", taskId=tid))
+            assert r.json()["error"]["code"] == -32004
+            assert r.json()["error"]["data"][0]["reason"] == "UNSUPPORTED_OPERATION"
 
-            r_cancel = await erp_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer crm-to-erp-key"},
-                json={"jsonrpc": "2.0", "id": "4", "method": "tasks/cancel", "params": {"id": "t-ord"}},
-            )
-            assert r_cancel.json()["result"]["status"]["state"] == "canceled"
+            # 3. GetTask(historyLength) / ListTasks / CancelTask
+            r_get = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "3", "method": "GetTask", "params": {"id": tid, "historyLength": 1}})
+            got = r_get.json()["result"]
+            assert got["id"] == tid and len(got["history"]) == 1
+            r_list = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "3l", "method": "ListTasks", "params": {"contextId": t0["contextId"]}})
+            lst = r_list.json()["result"]
+            assert [t["id"] for t in lst["tasks"]] == [tid] and lst["totalSize"] == 1
+            # 他主体のタスクは「存在しない」(-32001)。ID の存在を漏らさない
+            r = await crm_client.post("/a2a", headers={"Authorization": "Bearer erp-to-crm-key", "A2A-Version": "1.0"},
+                                      json={"jsonrpc": "2.0", "id": "x", "method": "GetTask", "params": {"id": tid}})
+            assert r.json()["error"]["code"] == -32001
+            # 完了済みは取り消せない(-32002)。作業途中の input-required は取り消せる
+            r = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "4", "method": "CancelTask", "params": {"id": tid}})
+            assert r.json()["error"]["code"] == -32002
+            pending = (await erp_client.post("/a2a", headers=V1, json=send_body("4a", ""))).json()["result"]["task"]
+            r_cancel = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "4b", "method": "CancelTask", "params": {"id": pending["id"]}})
+            assert r_cancel.json()["result"]["status"]["state"] == "TASK_STATE_CANCELED"
+
+            # 4. 版の交渉: 未対応版は -32009、1.0 で 0.3 の名前は -32601(ヒント付き)、旧草案 tasks/send は廃止
+            r = await erp_client.post("/a2a", headers={**V1, "A2A-Version": "2.0"}, json=send_body("v", "x"))
+            assert r.json()["error"]["code"] == -32009
+            r = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "v2", "method": "tasks/get", "params": {"id": tid}})
+            assert r.json()["error"]["code"] == -32601 and "0.3" in r.json()["error"]["message"]
+            r = await erp_client.post("/a2a", headers={"Authorization": "Bearer crm-to-erp-key"}, json={
+                "jsonrpc": "2.0", "id": "v3", "method": "tasks/send", "params": {"message": {"role": "user", "parts": []}}})
+            assert r.json()["error"]["code"] == -32601
+            # 0.3 クライアント(ヘッダなし): message/send、kind 付き、小文字の状態、結果は Task そのもの
+            r = await erp_client.post("/a2a", headers={"Authorization": "Bearer crm-to-erp-key"}, json={
+                "jsonrpc": "2.0", "id": "v4", "method": "message/send", "params": {"message": {
+                    "kind": "message", "messageId": "m03", "role": "user",
+                    "parts": [{"kind": "text", "text": "山田商事 ORD1001 納期"}]}}})
+            t03 = r.json()["result"]
+            assert t03["kind"] == "task" and t03["status"]["state"] == "completed", t03
+            assert t03["status"]["message"]["parts"][0]["kind"] == "text"
+            r = await erp_client.post("/a2a", headers={"Authorization": "Bearer crm-to-erp-key"}, json={
+                "jsonrpc": "2.0", "id": "v5", "method": "tasks/get", "params": {"id": t03["id"]}})
+            assert r.json()["result"]["status"]["state"] == "completed"
+            # 非対応の機能は仕様のエラーコードで断る
+            r = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "s", "method": "SendStreamingMessage", "params": {}})
+            assert r.json()["error"]["code"] == -32004
+            r = await erp_client.post("/a2a", headers=V1, json={
+                "jsonrpc": "2.0", "id": "p", "method": "CreateTaskPushNotificationConfig", "params": {}})
+            assert r.json()["error"]["code"] == -32003
 
             # 5. Bidirectional ACL isolation:
             # 5a. CRM peer tries to read ERP HR Employee record -> MUST NOT leak
-            r_hr = await erp_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer crm-to-erp-key"},
-                json={
-                    "jsonrpc": "2.0",
-                    "id": "5",
-                    "method": "tasks/send",
-                    "params": {
-                        "id": "t-hr-leak",
-                        "message": {"role": "user", "parts": [{"type": "text", "text": "山田太郎 給与 850万円"}]},
-                    },
-                },
-            )
-            hr_text = r_hr.json()["result"]["status"]["message"]["parts"][0]["text"]
+            r_hr = await erp_client.post("/a2a", headers=V1, json=send_body("5", "山田太郎 給与 850万円"))
+            hr_task = r_hr.json()["result"]["task"]
+            hr_text = hr_task["status"]["message"]["parts"][0]["text"]
             assert "850万円" not in hr_text, f"HR secret leaked to CRM peer: {hr_text}"
-            assert r_hr.json()["result"]["metadata"]["acl_filtered"] >= 1
+            assert hr_task["metadata"]["acl_filtered"] >= 1
 
             # 5b. ERP peer tries to read CRM Confidential Contract -> MUST NOT leak
-            r_ctr = await crm_client.post(
-                "/a2a",
-                headers={"Authorization": "Bearer erp-to-crm-key"},
-                json={
-                    "jsonrpc": "2.0",
-                    "id": "6",
-                    "method": "tasks/send",
-                    "params": {
-                        "id": "t-ctr-leak",
-                        "message": {"role": "user", "parts": [{"type": "text", "text": "山田商事 違約金15% 秘密合意"}]},
-                    },
-                },
-            )
-            ctr_text = r_ctr.json()["result"]["status"]["message"]["parts"][0]["text"]
+            r_ctr = await crm_client.post("/a2a", headers={"Authorization": "Bearer erp-to-crm-key", "A2A-Version": "1.0"},
+                                          json=send_body("6", "山田商事 違約金15% 秘密合意"))
+            ctr_task = r_ctr.json()["result"]["task"]
+            ctr_text = ctr_task["status"]["message"]["parts"][0]["text"]
             assert "違約金15%" not in ctr_text, f"Contract secret leaked to ERP peer: {ctr_text}"
-            assert r_ctr.json()["result"]["metadata"]["acl_filtered"] >= 1
+            assert ctr_task["metadata"]["acl_filtered"] >= 1
 
             # 6. Federated Ask: CRM Support asks about 山田商事 ORD1001 -> local CRM + delegated ERP
             support_principal = Principal(user_id="support01", tenant="acme", roles=("crm_support", "crm_sales"))
@@ -265,7 +291,7 @@ async def run_tests():
             assert crm_rt.audit.verify()["ok"] is True
 
             # 8. 匿名主体は鍵付きの A2A 経路を使えない(Agent の Peer キーへの昇格を防ぐ)
-            r = await erp_client.post("/a2a", json={"jsonrpc": "2.0", "id": "a", "method": "tasks/get", "params": {"id": "t-ord"}})
+            r = await erp_client.post("/a2a", json={"jsonrpc": "2.0", "id": "a", "method": "GetTask", "params": {"id": tid}})
             assert r.status_code == 401, r.text
             r = await erp_client.post("/api/a2a/federated-ask", json={"question": "山田商事"})
             assert r.status_code == 401, r.text
@@ -418,14 +444,17 @@ async def run_triad_tests():
 
             # T3. 経路の自己申告でループ・ホップ超過・中継不可を拒否する
             async def send(c, key, chain):
-                return (await c.post("/a2a", headers={"Authorization": f"Bearer {key}"}, json={
-                    "jsonrpc": "2.0", "id": "x", "method": "tasks/send",
-                    "params": {"message": {"role": "user", "parts": [{"type": "text", "text": "ORD1015"}]},
-                               "metadata": {"a2a_chain": chain}}})).json()
-            assert "loop" in (await send(logi_c, "erp-to-logi", ["logistics"]))["error"]["message"]
-            assert "max hops" in (await send(logi_c, "erp-to-logi", ["crm", "x1"]))["error"]["message"]
-            assert "not accepted" in (await send(erp_c, "crm-to-erp", ["logistics"]))["error"]["message"]
-            assert (await send(erp_c, "crm-to-erp", ["BAD CHAIN"]))["error"]["message"] == "invalid a2a_chain"
+                task = (await c.post("/a2a", headers={"Authorization": f"Bearer {key}", "A2A-Version": "1.0"}, json={
+                    "jsonrpc": "2.0", "id": "x", "method": "SendMessage",
+                    "params": {"message": {"messageId": "m", "role": "ROLE_USER", "parts": [{"text": "ORD1015"}]},
+                               "metadata": {"a2a_chain": chain}}})).json()["result"]["task"]
+                # 方針による拒否は TASK_STATE_REJECTED の Task(仕様の「実行を断った」状態)
+                assert task["status"]["state"] == "TASK_STATE_REJECTED", task
+                return task["metadata"]["rejection_reason"]
+            assert "loop" in await send(logi_c, "erp-to-logi", ["logistics"])
+            assert "max hops" in await send(logi_c, "erp-to-logi", ["crm", "x1"])
+            assert "not accepted" in await send(erp_c, "crm-to-erp", ["logistics"])
+            assert await send(erp_c, "crm-to-erp", ["BAD CHAIN"]) == "invalid a2a_chain"
             rejected = [e for e in logi.audit.query(kind="a2a.task.rejected", limit=10)]
             assert any("loop" in e["detail"]["reason"] for e in rejected)
 

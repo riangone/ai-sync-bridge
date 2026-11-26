@@ -44,7 +44,7 @@
 導入先ごとのブリッジを、それぞれ1つの Agent として公開します(`ai-api-server/app/bridge/a2a.py`)。相手のシステムには DB や検索ツールを渡さず、質問を委譲して、相手が自分の権限で答えた結論だけを受け取ります。
 
 ```
-ERP の利用者(営業) ─ ERP Bridge ──A2A(tasks/send)──▶ CRM Bridge
+ERP の利用者(営業) ─ ERP Bridge ──A2A 1.0(SendMessage)──▶ CRM Bridge
                       │ 委譲の上限: peers[].allowed_roles      │ 相手側の ACL: キーに紐づく Agent 主体
                       │ 監査: a2a.delegated                    │ 監査: a2a.task.received(on_behalf_of 付き)
                       ▼                                        ▼
@@ -52,7 +52,7 @@ ERP の利用者(営業) ─ ERP Bridge ──A2A(tasks/send)──▶ CRM Bridg
 ```
 
 - 境界は2つあります。呼び出し側は、どのロールが相手へ委譲できるかを `a2a.peers[].allowed_roles` で決めます。受け手側は、相手 Agent のキーに与えたロールの範囲でしか答えません。`on_behalf_of` は監査用の情報で、権限判定には使いません。
-- `/a2a`・`/api/a2a/peers`・`/api/a2a/federated-ask` は API キー必須で、匿名は 401 です。Agent 間の通信は本機内だけで行い、公開経路では Caddy が 404 にします。公開するのは Agent Card(`/.well-known/agent.json`)と公開デモ経路(`/api/a2a/demo/*`)です。デモ経路は `/api/bridge/demo` と同じペルソナ・回数制限・応答の許可リストに従います。
+- `/a2a`・`/api/a2a/peers`・`/api/a2a/federated-ask` は API キー必須で、匿名は 401 です。Agent 間の通信は本機内だけで行い、公開経路では Caddy が 404 にします。公開するのは Agent Card(`/.well-known/agent-card.json`)と公開デモ経路(`/api/a2a/demo/*`)です。デモ経路は `/api/bridge/demo` と同じペルソナ・回数制限・応答の許可リストに従います。
 - Peer 用のキーは `ops/gen-a2a-secrets.sh` が `ops/secrets/a2a.env`(git 管理外、0600)に生成します(足りないキーだけ追記)。各 `ai-api-server/start-*.sh` は**自分に必要なキーだけ**を `ops/load-a2a-secrets.sh <変数名…>` で読み込みます。業務画面のプロセス(CRM・物流の main.py)は A2A キーを持ちません。未設定なら A2A の委譲は無効です。
 
 ### 3システムの信頼モデル(ERP ハブ + CRM + 物流)
@@ -122,7 +122,7 @@ cd ../demo-legacy-system
 | 項目 | 状態 |
 |---|---|
 | 差分同期、ACL、ハイブリッド検索、権限内 RAG、監査チェーン | 実装・試験済み |
-| A2A(Agent Card、tasks/send・get・cancel、委譲の上限、双方向の権限分離、受信主体の固定、双方向遮断、多段中継と縮退、統合回答) | 実装・試験済み。ERP・CRM・物流の3者(ERP ハブ)。ストリーミング・プッシュ通知は未対応。タスク・連携状態(遮断・招待)はメモリ保持で再起動で消える。Peer キーは共有秘密(受信側も平文で保持)。外部の A2A 実装との相互接続は未検証 |
+| A2A 1.0(Agent Card `/.well-known/agent-card.json`、SendMessage・GetTask・CancelTask・ListTasks、`A2A-Version` による版交渉と 0.3 互換、委譲の上限、双方向の権限分離、受信主体の固定、双方向遮断、多段中継と縮退、統合回答) | 実装・試験済み。ERP・CRM・物流の3者(ERP ハブ)。ストリーミング・プッシュ通知は未対応。タスク・連携状態(遮断・招待)はメモリ保持で再起動で消える。Peer キーは共有秘密(受信側も平文で保持)。公式 a2a-sdk(Python 1.3.1)クライアントからの SendMessage・GetTask・ListTasks・CancelTask を確認済み(`ops/a2a-interop/run.sh`)。こちらが公式 SDK サーバへ委譲する方向は未検証 |
 | 実 LLM での AI 回答 | antigravity で ERP デモの1問を確認した範囲。精度評価は未実施 |
 | OpenAI / Gemini の実接続 | 未検証 |
 | ODBC 接続(SQL Server / Oracle / Access) | コードのみ。試験は SQLite のみ |
