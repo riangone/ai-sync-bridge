@@ -429,18 +429,26 @@ async def run_triad_tests():
             rejected = [e for e in logi.audit.query(kind="a2a.task.rejected", limit=10)]
             assert any("loop" in e["detail"]["reason"] for e in rejected)
 
-            # T4. 遮断は双方向: ERP が CRM を遮断すると、CRM からの受信も 403
+            # T4. 公開デモの遮断は実接続を変更しない
             erp.a2a.set_peer_status("crm", "blocked")
+            assert erp.a2a.peers["crm"].status == "active"  # 公開デモの遮断は実接続状態を変更しない
             r = await erp_c.post("/a2a", headers={"Authorization": "Bearer crm-to-erp"},
                                  json={"jsonrpc": "2.0", "id": "1", "method": "tasks/get", "params": {"id": "nope"}})
-            assert r.status_code == 403, r.text
+            assert r.status_code == 200 and "error" in r.json(), r.text
             fed_b = await crm.a2a.federated_ask(Principal(user_id="s", tenant="acme", roles=()), "ORD1015")
-            assert fed_b["peers"]["erp"]["status"] == "error" and "403" in fed_b["peers"]["erp"]["error"]
+            assert fed_b["peers"]["erp"]["status"] == "completed"
             # Peer ではない運用キーには影響しない
             r = await erp_c.post("/a2a", headers={"Authorization": "Bearer erp-ops"},
                                  json={"jsonrpc": "2.0", "id": "1", "method": "tasks/get", "params": {"id": "nope"}})
             assert r.status_code == 200
             erp.a2a.reset_governance_demo()
+
+            # 実接続を遮断する操作(認証済み管理経路相当)は引き続き受信も拒否する
+            erp.a2a.peers["crm"].status = "blocked"
+            r = await erp_c.post("/a2a", headers={"Authorization": "Bearer crm-to-erp"},
+                                 json={"jsonrpc": "2.0", "id": "1", "method": "tasks/get", "params": {"id": "nope"}})
+            assert r.status_code == 403, r.text
+            erp.a2a.peers["crm"].status = "active"
 
             # T5. 招待のなりすまし: 本文の差出人ではなくキーで差出人が決まる。Peer 以外のキーは招待できない
             r = await erp_c.post("/a2a/invitations", headers={"Authorization": "Bearer logi-to-erp"},
@@ -555,6 +563,26 @@ async def run_triad_tests():
             r = await erp_c.post("/a2a", headers=crm_h,
                                  json={"jsonrpc": "2.0", "id": "1", "method": "tasks/get", "params": {"id": "nope"}})
             assert r.status_code == 200 and erp.a2a.peers["crm"].status == "active", r.text
+
+            # 公開の publish 切替は AgentCard の実公開設定を変更しない
+            erp.a2a.set_discoverable(False)
+            assert erp.a2a.demo_discoverable is False and erp.a2a.discoverable is True
+            erp.a2a.reset_governance_demo()
+            assert erp.a2a.demo_discoverable is True and erp.a2a.discoverable is True
+
+            # 承認 callback が落ちた場合は pending のまま。復旧後に同じ decision を再送できる
+            invite = crm.a2a.receive_invitation(
+                crm.a2a.peers["erp"], invite_code="inv_retry0001", from_agent="ERP"
+            )
+            erp.a2a.peers["crm"].invite_code = invite.invite_code
+            erp.a2a.peers["crm"].status = "invited"
+            saved_url = crm.a2a.peers["erp"].url
+            crm.a2a.peers["erp"].url = "http://unreachable.invalid"
+            failed = await crm.a2a.respond_to_invitation(invite.invite_code, "approve")
+            assert failed["pending_confirmation"] and invite.status == "approved_pending_callback"
+            crm.a2a.peers["erp"].url = saved_url
+            retried = await crm.a2a.retry_invitation_decision(invite.invite_code)
+            assert retried["callback_delivered"] and invite.status == "approved"
 
             for rt in rts.values():
                 assert rt.audit.verify()["ok"] is True

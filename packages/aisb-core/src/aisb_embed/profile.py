@@ -30,6 +30,13 @@ class EmbedProfile:
     ai_notice: dict[str, str] | None = None
     # AI パネルを注入しないパス(例: パネルの利用者がまだ決まらないロール選択画面)
     embed_exclude_paths: tuple[str, ...] = field(default_factory=tuple)
+    # サイドバー(ブラウザ側)に渡す導入先ごとの設定。window.AISB_PROFILE_CLIENT として注入し、
+    # shared/config-base.js が既定値に重ねる。業種ごとに config-base.js を丸ごと複製しないためのもの。
+    #   instance / api_base_map / panels / persona_select / bridge_sample_queries / a2a
+    # キーは秘密を含めないこと(ページの HTML にそのまま出る)。
+    client: dict | None = None
+    # 外付けモード(host.py)だけが読む設定: identity / pages / root_redirect。詳細は host.py
+    host: dict = field(default_factory=dict)
 
     @property
     def static_dir(self) -> Path:
@@ -52,4 +59,6 @@ class EmbedProfile:
             extra_modules=tuple(meta.get("extra_modules", [])),
             ai_notice=meta.get("ai_notice"),
             embed_exclude_paths=tuple(meta.get("embed_exclude_paths", [])),
+            client=meta.get("client"),
+            host=dict(meta.get("host") or {}),
         )

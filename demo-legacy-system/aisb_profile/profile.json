@@ -1,10 +1,31 @@
 {
   "system_label": "レガシーERP",
   "extra_modules": [],
-  "embed_exclude_paths": ["/role"],
+  "embed_exclude_paths": [
+    "/role"
+  ],
   "ai_notice": {
     "text": "デモ環境です。実在の個人情報や機密情報は入力しないでください。入力内容は外部の AI サービスに送信されます。",
     "link_label": "プライバシーポリシー",
     "link_url": "https://0101.click/privacy.html"
+  },
+  "host": {
+    "identity": "identity.py:current",
+    "pages": {
+      "/ai-panel": {
+        "template": "pages/ai_intro.html",
+        "login": "/role"
+      }
+    },
+    "root_redirect": "/ai-panel"
+  },
+  "client": {
+    "nav_links": [
+      {
+        "selector": "#nav",
+        "label": "🤖 AIパネル紹介",
+        "href": "/ai-panel"
+      }
+    ]
   }
 }

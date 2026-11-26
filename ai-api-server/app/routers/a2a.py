@@ -243,7 +243,7 @@ def demo_list_peers(persona: str | None = None, bridge: BridgeRuntime = Depends(
         "enabled": True,
         "agent_id": bridge.a2a.agent_id,
         "governance_expires_in": bridge.a2a.governance_expires_in(),
-        "discoverable": bridge.a2a.discoverable,
+        "discoverable": bridge.a2a.demo_discoverable,
         "agent": bridge.a2a.agent_name,
         "peers": bridge.a2a.peer_summary(principal),
         "incoming_invitations": bridge.a2a.list_incoming_invitations(),
@@ -285,7 +285,7 @@ def demo_governance_state(
         "governance_ttl_sec": bridge.a2a.governance_ttl_sec,
         "governance_expires_in": bridge.a2a.governance_expires_in(),
         "description": bridge.a2a.agent_description,
-        "discoverable": bridge.a2a.discoverable,
+        "discoverable": bridge.a2a.demo_discoverable,
         "well_known_path": "/.well-known/agent.json",
         "agent_card": card,
         "yaml_snippet": (
@@ -298,7 +298,7 @@ def demo_governance_state(
             "  peers:\n"
             + "\n".join(
                 f"    - name: {p.name}\n"
-                f"      status: {p.status}\n"
+                f"      status: {bridge.a2a._demo_peer_status.get(p.name, p.status)} # demo state; live: {p.status}\n"
                 f"      allowed_roles: [{', '.join(sorted(p.allowed_roles))}]\n"
                 f"      inbound_user_id: {p.inbound_user_id or '(未設定)'}\n"
                 + (f"      relay_to: [{', '.join(p.relay_to)}]\n" if p.relay_to else "")
@@ -308,6 +308,10 @@ def demo_governance_state(
             )
         ),
         "peers": bridge.a2a.peer_summary(principal),
+        "configured_peers": [
+            {"name": p.name, "status": p.status, "invite_pending": bool(p.invite_code)}
+            for p in bridge.a2a.peers.values()
+        ],
         "incoming_invitations": bridge.a2a.list_incoming_invitations(),
     }
 
@@ -322,11 +326,11 @@ def demo_toggle_publish(
     _check_gov_limit(request)
     bridge.a2a.set_discoverable(body.discoverable)
     return {
-        "discoverable": bridge.a2a.discoverable,
-        "http_status_if_probed": 200 if bridge.a2a.discoverable else 404,
+        "discoverable": bridge.a2a.demo_discoverable,
+        "http_status_if_probed": 200 if bridge.a2a.demo_discoverable else 404,
         "message": (
             "公開ON: GET /.well-known/agent.json が AgentCard (HTTP 200) を返します"
-            if bridge.a2a.discoverable
+            if bridge.a2a.demo_discoverable
             else "非公開OFF: GET /.well-known/agent.json は HTTP 404 を返し、外部からの自動発見を遮断します"
         ),
     }
@@ -342,7 +346,7 @@ async def demo_discover(
     _check_gov_limit(request)  # 相手への外向き HTTP を伴うため回数を絞る
     target = body.target.strip().lower()
     if target == "self":
-        if not bridge.a2a.discoverable:
+        if not bridge.a2a.demo_discoverable:
             return {
                 "target": "self",
                 "found": False,
@@ -440,7 +444,11 @@ async def demo_respond_invitation(
 ):
     _check_gov_limit(request)
     try:
-        res = await bridge.a2a.respond_to_invitation(invite_code, body.decision)
+        inv = bridge.a2a.incoming_invitations.get(invite_code)
+        if inv and inv.status.endswith("_pending_callback"):
+            res = await bridge.a2a.retry_invitation_decision(invite_code)
+        else:
+            res = await bridge.a2a.respond_to_invitation(invite_code, body.decision)
     except KeyError:
         raise HTTPException(status_code=404, detail="unknown invitation") from None
     except ValueError as e:
@@ -478,7 +486,7 @@ def demo_reset_governance(
     _check_gov_limit(request)
     bridge.a2a.reset_governance_demo()
     return {
-        "discoverable": bridge.a2a.discoverable,
+        "discoverable": bridge.a2a.demo_discoverable,
         "peers": bridge.a2a.peer_summary(),
     }
 
@@ -492,7 +500,8 @@ async def demo_federated_ask(body: DemoFederatedAskRequest, request: Request,
     bridge.a2a.maybe_expire_governance()
     # LLM はローカル1回 + 実際に委譲する(連携中かつ委譲上限内の)Peer ごとに1回 + 統合1回。
     # 比較ボタンと同じ予算から消費する。中継先の消費は中継先の Peer 別上限で絞られる
-    calls = 1 + sum(1 for p in bridge.a2a.peers.values() if p.status == "active" and p.allows(principal))
+    calls = 1 + sum(1 for p in bridge.a2a.peers.values()
+                    if bridge.a2a._demo_peer_status.get(p.name, p.status) == "active" and p.allows(principal))
     calls += 1 if body.synthesize else 0
     ip = client_ip(request)
     if not all(demo.ask_limiter.allow(ip) for _ in range(calls)):

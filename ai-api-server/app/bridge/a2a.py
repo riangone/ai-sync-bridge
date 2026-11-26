@@ -211,6 +211,8 @@ class A2AAdapter:
         self.enabled: bool = bool(cfg.get("enabled", True))
         self.discoverable: bool = bool(cfg.get("discoverable", True))
         self._initial_discoverable: bool = self.discoverable
+        # 公開デモの状態と本番相当の設定状態は独立して保持する。
+        self.demo_discoverable: bool = self.discoverable
         self.agent_name: str = str(cfg.get("name") or "AI-Sync Bridge Agent")
         # 他 Agent の peers[].name と一致させる短い ID(経路 a2a_chain・招待の差出人に使う)
         self.agent_id: str = str(cfg.get("id") or self._guess_id(self.agent_name))
@@ -244,6 +246,7 @@ class A2AAdapter:
                 acl_probe=dict(p.get("acl_probe") or {}),
             )
         self._initial_peer_names: set[str] = set(self.peers.keys())
+        self._demo_peer_status: dict[str, str] = {name: "active" for name in self.peers}
         self.incoming_invitations: dict[str, IncomingInvitation] = {}
         self._tasks: dict[str, A2ATask] = {}
         self._inbound_limiters: dict[str, SlidingWindowLimiter] = {
@@ -842,9 +845,10 @@ class A2AAdapter:
             {
                 "name": p.name,
                 "description": p.description,
-                "status": p.status,
+                "status": self._demo_peer_status.get(p.name, p.status),
                 "allowed_roles": sorted(p.allowed_roles),
-                "allowed": (principal is None or p.allows(principal)) and p.status == "active",
+                "allowed": (principal is None or p.allows(principal))
+                and self._demo_peer_status.get(p.name, p.status) == "active",
                 "role_allowed": principal is None or p.allows(principal),
                 "auth_configured": bool(p.api_key),
                 "inbound_bound": bool(p.inbound_user_id),
@@ -861,26 +865,29 @@ class A2AAdapter:
         return [inv.to_dict() for inv in invs]
 
     def set_discoverable(self, discoverable: bool) -> None:
-        self.discoverable = discoverable
+        # 互換名を維持しつつ、公開デモ用状態だけを変更する。
+        self.demo_discoverable = discoverable
         self._touch_governance()
         self.runtime.audit.append(
-            "a2a.governance.publish_changed", "demo-governance", detail={"discoverable": discoverable},
+            "a2a.governance.demo_publish_changed", "demo-governance", detail={"discoverable": discoverable},
         )
 
     def set_peer_status(self, peer_name: str, status: str) -> PeerConfig:
         if status not in ("active", "invited", "rejected", "blocked"):
             raise ValueError(f"Unsupported peer status: {status}")
         peer = self._peer(peer_name)
-        peer.status = status
-        if status == "invited" and not peer.invite_code:
-            peer.invite_code = _new_invite_code()
+        self._demo_peer_status[peer_name] = status
+        if status == "invited":
+            peer.invite_code = peer.invite_code or _new_invite_code()
         elif status == "active":
+            peer.invite_code = ""
+        elif status == "blocked":
             peer.invite_code = ""
         self._touch_governance()
         self.runtime.audit.append(
             "a2a.governance.status_changed",
             "demo-governance",
-            detail={"peer": peer_name, "status": status},
+            detail={"peer": peer_name, "status": status, "scope": "demo"},
         )
         return peer
 
@@ -917,6 +924,8 @@ class A2AAdapter:
         if not delivered:
             # 届かなかった招待で既存の連携を落とさない(相手は何も受け取っていない)
             peer.status, peer.invite_code = prev_status, prev_code
+        else:
+            self._demo_peer_status[peer_name] = "invited"
 
         self.runtime.audit.append(
             "a2a.governance.invitation_sent",
@@ -981,21 +990,17 @@ class A2AAdapter:
         inv = self.incoming_invitations.get(invite_code)
         if not inv:
             raise KeyError(f"Unknown invitation: {invite_code}")
-        if inv.status != "pending":
+        if inv.status not in ("pending", "approved_pending_callback", "rejected_pending_callback"):
             raise ValueError(f"invitation already {inv.status}")
-        inv.status = "approved" if decision == "approve" else "rejected"
-        self._touch_governance()
-
+        if inv.status.endswith("_pending_callback"):
+            decision = "approve" if inv.status.startswith("approved") else "reject"
         peer = self.peers.get(inv.from_peer_name)
         callback_delivered = False
         callback_status = 0
         if peer is not None:
-            # 自分側の相手の状態も揃える(承認=双方向で連携中、拒否=こちらからも委譲しない)
-            if peer.status != "blocked":
-                peer.status = "active" if decision == "approve" else "rejected"
-            if decision == "approve":
-                peer.invite_code = ""
-            payload = {"decision": inv.status, "from_agent": self.agent_name}
+            # 相手側の ACK を受け取るまで自分側の状態は変更しない。
+            decision_status = "approved" if decision == "approve" else "rejected"
+            payload = {"decision": decision_status, "from_agent": self.agent_name}
             try:
                 resp = await self._post(peer, f"/a2a/invitations/{invite_code}/decision", payload, client=client)
                 callback_status = resp.status_code
@@ -1003,12 +1008,26 @@ class A2AAdapter:
             except Exception as exc:
                 log.warning("A2A invitation decision callback to %s failed: %s", peer.name, exc)
 
+        # 対向がこちらの返答を確認するまでは local Peer を active/rejected にしない。
+        # 配送失敗時は pending のまま再試行でき、両側の状態が勝手に分岐しない。
+        if callback_delivered:
+            inv.status = "approved" if decision == "approve" else "rejected"
+            if peer is not None and peer.status != "blocked":
+                peer.status = "active" if decision == "approve" else "rejected"
+                self._demo_peer_status[peer.name] = peer.status
+                if decision == "approve":
+                    peer.invite_code = ""
+        else:
+            inv.status = f"{decision_status}_pending_callback"
+        self._touch_governance()
+
         self.runtime.audit.append(
             "a2a.governance.invitation_responded",
             "demo-governance",
             detail={
                 "invite_code": invite_code,
-                "decision": inv.status,
+                "decision": "approved" if decision == "approve" else "rejected",
+                "local_status": inv.status,
                 "from_peer": inv.from_peer_name,
                 "callback_delivered": callback_delivered,
             },
@@ -1017,7 +1036,18 @@ class A2AAdapter:
             "invitation": inv.to_dict(),
             "callback_delivered": callback_delivered,
             "callback_status": callback_status,
+            "pending_confirmation": not callback_delivered,
         }
+
+    async def retry_invitation_decision(
+        self, invite_code: str, client: httpx.AsyncClient | None = None
+    ) -> dict[str, Any]:
+        """Retry callback delivery for an invitation waiting for the sender ACK."""
+        inv = self.incoming_invitations.get(invite_code)
+        if inv is None or not inv.status.endswith("_pending_callback"):
+            raise KeyError(f"No invitation callback pending: {invite_code}")
+        decision = "approve" if inv.status.startswith("approved") else "reject"
+        return await self.respond_to_invitation(invite_code, decision, client=client)
 
     def receive_invitation_decision(
         self,
@@ -1028,9 +1058,12 @@ class A2AAdapter:
         from_agent: str = "",
     ) -> PeerConfig | None:
         """自分が送った招待への回答。招待を送った相手(認証済み)からの、そのコードの回答だけを受ける。"""
-        matched = peer if (peer.invite_code and hmac_eq(peer.invite_code, invite_code) and peer.status == "invited") else None
+        # 招待の受信側で承認して返す場合、送信側の逆方向 Peer は active のままのことがある。
+        # 認証済み Peer と、送信側が実際に発行した未使用コードだけで照合する。
+        matched = peer if (peer.invite_code and hmac_eq(peer.invite_code, invite_code)) else None
         if matched is not None:
             matched.status = "active" if decision == "approved" else "rejected"
+            self._demo_peer_status[matched.name] = matched.status
             if matched.status == "active":
                 matched.invite_code = ""
             self._touch_governance()
@@ -1047,14 +1080,9 @@ class A2AAdapter:
         return matched
 
     def reset_governance_demo(self, reason: str = "manual") -> None:
-        self.discoverable = self._initial_discoverable
+        self.demo_discoverable = self._initial_discoverable
         self.incoming_invitations.clear()
-        for name in list(self.peers.keys()):
-            if name not in self._initial_peer_names:
-                self.peers.pop(name, None)
-            else:
-                self.peers[name].status = "active"
-                self.peers[name].invite_code = ""
+        self._demo_peer_status = {name: "active" for name in self._initial_peer_names}
         self._gov_changed_at = None
         self.runtime.audit.append("a2a.governance.reset", "demo-governance", detail={"reason": reason})
 
@@ -1062,15 +1090,16 @@ class A2AAdapter:
         """自分から見た信頼関係(直接の Peer と中継ルール)。相手の Peer 一覧は相手しか知らない。"""
         edges = []
         for p in self.peers.values():
-            edges.append({"from": self.agent_id, "to": p.name, "kind": "delegate", "status": p.status,
+            status = self._demo_peer_status.get(p.name, p.status)
+            edges.append({"from": self.agent_id, "to": p.name, "kind": "delegate", "status": status,
                           "allowed_roles": sorted(p.allowed_roles)})
             for t in p.relay_to:
                 edges.append({"from": p.name, "to": t, "via": self.agent_id, "kind": "relay",
-                              "status": "active" if (p.status == "active" and self.peers.get(t)
-                                                     and self.peers[t].status == "active") else "inactive"})
+                          "status": "active" if (status == "active" and self.peers.get(t)
+                                                     and self._demo_peer_status.get(t, self.peers[t].status) == "active") else "inactive"})
         return {
             "self": {"id": self.agent_id, "name": self.agent_name, "max_hops": self.max_hops},
-            "peers": [{"id": p.name, "status": p.status, "description": p.description,
+            "peers": [{"id": p.name, "status": self._demo_peer_status.get(p.name, p.status), "description": p.description,
                        "accepts_relay": bool(p.relay_roles), "relay_roles": list(p.relay_roles)}
                       for p in self.peers.values()],
             "edges": edges,

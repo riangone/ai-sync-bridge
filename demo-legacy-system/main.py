@@ -4,8 +4,9 @@
 AI機能ゼロの模擬WebForms風ERP。全13業務エンティティ（Customer/Order/Product(Stock)/
 Supplier/Employee/Estimate/Invoice/PurchaseOrder/InventoryTransaction/GoodsReceipt/
 Property/ArAp/Profit）に対応するサーバーサイドHTMLレンダリング（Jinja2）画面群。
-SPAではなく伝統的なページ遷移型。Chrome拡張（AI-Sync Bridge）がこのDOM上に
-サイドバーを注入する「未改変ターゲット」。ai-api-server (5011) とはプロセスが
+SPAではなく伝統的なページ遷移型。AI サイドバーはこのファイルを一切参照せず、
+起動コマンドの差し替え(aisb_embed.host による外付け。start.sh 参照)だけで載る「未改変ターゲット」。
+素の旧システムとして動かすなら: uvicorn main:app --port 5010ai-api-server (5011) とはプロセスが
 完全に独立しており、ダミーデータも独立したインメモリストア（data.py）を持つ
 （7.1章 方式B: 独立データストア）。
 
@@ -23,8 +24,6 @@ from fastapi.templating import Jinja2Templates
 
 import data as db
 import demo_roles
-import aisb_embed  # AIサイドバー埋め込み(任意・トグル可能)。詳細は aisb_embed/__init__.py 参照。
-                    # レガシー側コードへの依存はこの2行のみ(ルート/テンプレートは無改造)。
 
 BASE_DIR = Path(__file__).parent
 
@@ -35,9 +34,8 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 # プレフィックスを補う。ヘッダーが無ければ従来通り""(=完全無改変の挙動)。
 templates.env.globals["base_path"] = lambda request: request.headers.get("x-forwarded-prefix", "")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
-# ロールの入口は埋め込みより内側に置く(権限エラーの画面にも AI パネルを出すため)
+# デモ用のロール入口(実システムの既存ログイン/SSO の代役)。権限表は bridge.yaml の1か所に置く
 roles = demo_roles.install(app, templates, BASE_DIR / "aisb_profile" / "bridge.yaml")
-aisb_embed.mount(app, profile_dir=Path(__file__).parent / "aisb_profile")
 
 
 def redirect_to(request: Request, path: str, status_code: int = 303) -> RedirectResponse:
@@ -326,10 +324,6 @@ def api_entity_detail(request: Request, entity: str, rid: str):
 # Home / Dashboard
 # ---------------------------------------------------------------------------
 @app.get("/")
-def root(request: Request):
-    return redirect_to(request, "/ai-panel", status_code=302)
-
-
 @app.get("/home")
 def home(request: Request):
     summary = {
@@ -339,11 +333,6 @@ def home(request: Request):
         "sales_total": sum(o["TotalAmount"] for o in db.orders.values()),
     }
     return templates.TemplateResponse(request, "index.html", {"title": "メインメニュー", "summary": summary})
-
-
-@app.get("/ai-panel")
-def ai_panel_intro(request: Request):
-    return templates.TemplateResponse(request, "ai_intro.html", {"title": "AIサイドパネルのご案内"})
 
 
 # ---------------------------------------------------------------------------

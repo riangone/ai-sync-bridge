@@ -17,6 +17,7 @@ Caddyのstrip_prefix経由サブパス(例: aisync.0101.click/dealer/…)の両�
 Caddyが付与する X-Forwarded-Prefix ヘッダーから都度組み立てる(ヘッダー無し=""
 なら従来と完全に同一の出力になる)。
 """
+import html
 import json
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -72,23 +73,35 @@ def script_files(profile: EmbedProfile) -> list[str]:
     return files
 
 
-def _build_injection(prefix: str, files: list[str], ai_notice: dict[str, str] | None = None) -> str:
-    script_tags = "\n".join(f'<script src="{prefix}/aisb-embed/static/{f}" defer></script>' for f in files)
+def _json_for_script(value) -> str:
+    # 文字列中の </script> でタグが閉じないよう "<" をエスケープする。
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+
+
+def _build_injection(prefix: str, files: list[str], ai_notice: dict[str, str] | None = None,
+                     client: dict | None = None, role: dict | None = None) -> str:
+    attr_prefix = html.escape(prefix, quote=True)
+    script_tags = "\n".join(f'<script src="{attr_prefix}/aisb-embed/static/{f}" defer></script>' for f in files)
     # config-base.js側(LEGACY_ORIGIN組み立て)・ui-base.js側(sidebar.css読み込み)が
     # 参照する、このページが公開されている外部パスプレフィックス。
-    # 文字列中の </script> でタグが閉じないよう "<" をエスケープする。
-    notice_json = json.dumps(ai_notice, ensure_ascii=False).replace("<", "\\u003c")
+    # role は外付けモードの identity アダプタが返した現在の利用者(表示の制御のみ)。
+    role_js = f'window.AISB_DEMO_ROLE = {_json_for_script(role)};' if role is not None else ""
     return (
-        f'<script>window.AISB_BASE_PATH = {prefix!r};window.AISB_AI_NOTICE = {notice_json};</script>\n'
+        f'<script>window.AISB_BASE_PATH = {_json_for_script(prefix)};'
+        f'window.AISB_AI_NOTICE = {_json_for_script(ai_notice)};'
+        f'window.AISB_PROFILE_CLIENT = {_json_for_script(client)};{role_js}</script>\n'
+        f'<link rel="stylesheet" href="{attr_prefix}/aisb-embed/static/page.css">\n'
         f'{script_tags}'
     )
 
 
 class AisbEmbedMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, profile: EmbedProfile):
+    def __init__(self, app, profile: EmbedProfile, identity=None):
         super().__init__(app)
+        self._identity = identity
         self._files = script_files(profile)
         self._ai_notice = profile.ai_notice
+        self._client = profile.client
         self._exclude_paths = frozenset(profile.embed_exclude_paths)
 
     async def dispatch(self, request, call_next):
@@ -119,7 +132,9 @@ class AisbEmbedMiddleware(BaseHTTPMiddleware):
 
         if "</body>" in html:
             prefix = request.headers.get("x-forwarded-prefix", "")
-            html = html.replace("</body>", f"{_build_injection(prefix, self._files, self._ai_notice)}\n</body>", 1)
+            role = self._identity(request) if self._identity else None
+            injection = _build_injection(prefix, self._files, self._ai_notice, self._client, role)
+            html = html.replace("</body>", f"{injection}\n</body>", 1)
 
         new_body = html.encode("utf-8")
         headers = dict(response.headers)

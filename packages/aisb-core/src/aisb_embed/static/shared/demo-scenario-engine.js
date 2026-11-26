@@ -83,7 +83,7 @@ window.AISB.demoEngine = (function () {
 
   // ---- ナレーション用オーバーレイ ----
   // ページ本体のlight DOM(document.body直下)に出す。閉じたshadow DOMの外側なので
-  // sidebar.cssには依存せず、static/css/site.css 側の .aisb-demo-* クラスだけを使う。
+  // sidebar.cssには依存せず、外付け層が注入する page.css の .aisb-demo-* クラスを使う。
   function ensureOverlay() {
     if (overlay) return overlay;
     const bubble = document.createElement("div");

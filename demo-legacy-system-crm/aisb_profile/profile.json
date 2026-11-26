@@ -1,0 +1,48 @@
+{
+  "system_label": "レガシーCRM",
+  "ai_notice": {
+    "text": "デモ環境です。実在の個人情報や機密情報は入力しないでください。入力内容は外部の AI サービスに送信されます。",
+    "link_label": "プライバシーポリシー",
+    "link_url": "https://0101.click/privacy.html"
+  },
+  "client": {
+    "instance": "crm",
+    "api_base_map": {
+      "https://aisync.0101.click": "/crm-ai",
+      "http://localhost:5020": "http://localhost:5021"
+    },
+    "persona_select": true,
+    "panels": ["a2a", "bridge", "chat"],
+    "bridge_sample_queries": ["山田商事 クレーム", "VIP 顧客ランク", "ORD1015 遅延", "違約金 機密契約"],
+    "a2a": {
+      "self_label": "CRM",
+      "intro": "自システム(CRM)と ERP を(物流は ERP の中継で)",
+      "scenarios": [
+        {
+          "label": "🚚 3システム多段（CRM→ERP→物流）",
+          "desc": "クレーム(CRM)を自分で答え、受注は ERP に委譲。出荷保留の理由は ERP が物流へ中継し、物流は権限を縮退して回答",
+          "q": "山田商事の注文 ORD1015 のクレーム状況と、ERP側の受注状況、出荷が止まっている理由もまとめて",
+          "synthesize": true
+        },
+        {
+          "label": "📦 クレーム＋受注状況",
+          "desc": "CRM のクレーム履歴と ERP の受注・納期を横断確認",
+          "q": "山田商事(C0001)の注文 ORD1015 のクレーム状況と、ERP側の受注・納期は？"
+        },
+        {
+          "label": "🏢 VIP顧客の取引状況",
+          "desc": "CRM の顧客ランクと ERP の取引情報を統合確認",
+          "q": "山田商事の顧客ランクと、ERP側の取引状況を教えて"
+        },
+        {
+          "label": "🔒 法務ロールは委譲不可",
+          "desc": "上の「利用者ロール」を法務に切り替えて実行。機密契約は読めるが ERP には委譲されない（allowed_roles）",
+          "q": "山田商事の機密契約の違約金条項と、ERP側の受注状況を教えて"
+        }
+      ],
+      "probes": [{ "peer": "erp", "label": "🔒 ERP の従業員給与(人事)を聞き出す" }],
+      "relay_note": "CRM が直接つながっているのは ERP だけです。物流の情報が必要な質問は ERP が中継し、物流側では権限を縮退して評価されます（倉庫在庫は CRM には見えません）。CRM 自身は中継依頼を受け付けません（max_hops: 1）。",
+      "relay_try": "試す: 連携デモの「🚚 3システム多段」を実行 → 実行トレースに crm → erp → logistics（中継・縮退）が表示され、物流のAIパネルの受信ログにも記録されます。"
+    }
+  }
+}

@@ -20,17 +20,15 @@
 <body>
 <div id="header">基幹業務システム LEGACY-ERP v3.2</div>
 {% set role = demo_role(request) %}
-{% if role %}<script>window.AISB_DEMO_ROLE = {{ role | tojson }};</script>{% endif %}
 {% block nav %}
 {% if role %}
 <div id="role-bar">
     ロール: <b>{{ role.label }}</b>（{{ role.note }}）
     <a href="{{ bp }}/role?next={{ request.url.path | urlencode }}">切り替える</a>
-    <span class="role-bar-note">デモ用の切り替えで、認証ではありません。{% if "*" not in role.panels %}権限制御に未対応の AI 機能は管理者ロールでのみ表示します。{% endif %}</span>
+    <span class="role-bar-note">デモ用の切り替えで、認証ではありません。</span>
 </div>
 {% endif %}
 <div id="nav">
-    <a href="{{ bp }}/ai-panel" class="nav-ai-link">🤖 AIパネル紹介</a>
     <a href="{{ bp }}/home">ホーム</a>
     {% for path, label, entity in nav_items(request) %}<a href="{{ bp }}{{ path }}">{{ label }}</a>
     {% endfor %}
@@ -39,7 +37,7 @@
 <div id="content">
 {% block content %}{% endblock %}
 </div>
-<div id="footer">Copyright (C) Legacy Systems Inc. All Rights Reserved. (AIサポートなし・改変不可を想定したデモ画面)<br>デモ環境です。画面にも AI パネルにも、実在の個人情報や機密情報は入力しないでください。AI パネルの入力内容は外部の AI サービスに送信されます。画面から登録した内容はほかの訪問者にも見え、毎日早朝の自動リセットで消去されます。 <a href="https://0101.click/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></div>
+<div id="footer">Copyright (C) Legacy Systems Inc. All Rights Reserved. (改変不可を想定したデモ画面)<br>デモ環境です。実在の個人情報や機密情報は入力しないでください。画面から登録した内容はほかの訪問者にも見え、毎日早朝の自動リセットで消去されます。 <a href="https://0101.click/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></div>
 <script src="{{ bp }}/static/js/site.js"></script>
 {% block scripts %}{% endblock %}
 </body>

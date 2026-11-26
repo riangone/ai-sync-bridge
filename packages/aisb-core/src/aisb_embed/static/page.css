@@ -1,0 +1,56 @@
+/* 埋め込みサイドバーがページ本体(light DOM)に出す要素のスタイル。
+   middleware.py が <link> で注入する。導入先の CSS には AI 用のクラスを置かない。
+   サイドバー本体は closed shadow DOM 内で sidebar.css を使う。 */
+
+/* profile.json client.nav_links でナビゲーションに足すリンク(例: AI パネル紹介) */
+a.aisb-nav-link {
+    text-decoration: none !important;
+    font-weight: bold;
+    color: #fff !important;
+    background: #2a78d6;
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+
+/* shared/demo-scenario-engine.js のナレーション */
+.aisb-demo-bubble {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 360px;
+    padding: 12px 14px;
+    background: linear-gradient(135deg, #17497e, #2a78d6);
+    color: #fff;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(23, 73, 126, .35);
+    font-size: 13px;
+    line-height: 1.6;
+    animation: aisb-demo-bubble-in .18s ease-out;
+}
+@keyframes aisb-demo-bubble-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.aisb-demo-bubble-text {
+    flex: 1;
+}
+.aisb-demo-bubble-stop {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #17497e;
+    background: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.aisb-demo-bubble-stop:hover {
+    background: #eaf2fd;
+}
+
+/* ---- ダッシュボード ---- */

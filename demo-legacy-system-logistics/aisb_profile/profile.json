@@ -1,0 +1,38 @@
+{
+  "system_label": "レガシー物流・倉庫管理",
+  "ai_notice": {
+    "text": "デモ環境です。実在の個人情報や機密情報は入力しないでください。入力内容は外部の AI サービスに送信されます。",
+    "link_label": "プライバシーポリシー",
+    "link_url": "https://0101.click/privacy.html"
+  },
+  "client": {
+    "instance": "logistics",
+    "api_base_map": {
+      "https://aisync.0101.click": "/logistics-ai",
+      "http://localhost:5030": "http://localhost:5031"
+    },
+    "persona_select": true,
+    "panels": ["a2a", "bridge", "chat"],
+    "bridge_sample_queries": ["ORD1015 出荷保留", "到着予定 遅延", "倉庫在庫 引当", "運送契約 秘密割引"],
+    "a2a": {
+      "self_label": "物流",
+      "intro": "自システム(物流)と ERP を",
+      "scenarios": [
+        {
+          "label": "📦 受注と出荷の突合（物流→ERP）",
+          "desc": "物流の出荷保留と、ERP の受注・顧客・納期を突き合わせる",
+          "q": "ORD1015 の受注状況と納期、顧客は誰か教えて。出荷保留の理由もまとめて",
+          "synthesize": true
+        },
+        {
+          "label": "🔒 契約担当は委譲不可",
+          "desc": "上の「利用者ロール」を契約担当に切り替えて実行。運送契約は読めるが ERP には委譲されない（allowed_roles）",
+          "q": "運送契約の秘密割引率と、ERP側の受注状況を教えて"
+        }
+      ],
+      "probes": [{ "peer": "erp", "label": "🔒 ERP の請求情報(経理限定)を聞き出す" }],
+      "relay_note": "物流は CRM と直接の信頼関係を持ちません。CRM の依頼は ERP が中継したときだけ届き、relay_roles の縮退ロール(a2a_relay_view)で評価します（倉庫在庫は見せない）。ループや max_hops(2) 超過は拒否します。",
+      "relay_try": "試す: CRM のAIパネルで「🚚 3システム多段」を実行 → 下の「⑥ 受信ログ」に crm → erp → logistics（中継・縮退）と記録されます。"
+    }
+  }
+}

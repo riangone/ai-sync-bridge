@@ -51,7 +51,11 @@ def test_every_demo_shows_notice_with_policy_link():
     for demo in demos:
         notice = json.loads((demo / "aisb_profile/profile.json").read_text(encoding="utf-8"))["ai_notice"]
         assert notice["text"] and notice["link_url"] == "https://0101.click/privacy.html"
-        assert notice["link_url"] in (demo / "templates/base.html").read_text(encoding="utf-8")
+        # テンプレートを持たない導入先(CRM・物流)は画面の HTML を main.py に持つ
+        page = demo / "templates/base.html"
+        if not page.exists():
+            page = demo / "main.py"
+        assert notice["link_url"] in page.read_text(encoding="utf-8"), demo.name
 
 
 if __name__ == "__main__":

@@ -9,6 +9,18 @@
 // この機能自体のON/OFFは aisb_embed/middleware.py が担当する(無効時はこの
 // ファイル自体が読み込まれない)。読み込まれた時点で常に描画してよい。
 (async function () {
+  // profile.json client.nav_links: 旧システムのナビゲーションに外付けページへのリンクを足す
+  // (旧システムのテンプレートには AI へのリンクを置かない)。[{selector, label, href}]
+  for (const link of (window.AISB_PROFILE_CLIENT || {}).nav_links || []) {
+    const nav = document.querySelector(link.selector);
+    if (!nav || !link.href || !link.label) continue;
+    const a = document.createElement("a");
+    a.className = "aisb-nav-link";
+    a.href = (window.AISB_BASE_PATH || "") + link.href;
+    a.textContent = link.label;
+    nav.prepend(a);
+  }
+
   const loaded = await window.AISB.configBase.loadContext();
   const { profile, sidebarOpen, API_BASE, LEGACY_ORIGIN } = loaded;
 

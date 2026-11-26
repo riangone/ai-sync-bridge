@@ -225,12 +225,12 @@ window.AISB.panels.bridge = function renderBridgePanel(el, ctx) {
           <div style="font-size:11px;color:#666">権限で除外 ${esc(String(loc.acl_filtered ?? 0))} 件 · 監査ID ${esc(String(loc.audit_id || "").slice(0, 8))}</div>
           ${cites ? `<ul style="margin:2px 0 0 16px;padding:0;font-size:11px">${cites}</ul>` : ""}</div>`;
       html += (d.peers || []).map((p) => {
-        const name = `${esc(p.peer.toUpperCase())} Agent <span class="aisb-badge">A2A</span>`;
+        const nameHtml = `${esc(p.peer.toUpperCase())} Agent <span class="aisb-badge">A2A</span>`;
         if (p.status === "forbidden") {
-          return `<div class="aisb-card">${name}<div style="font-size:12px;color:#888;margin-top:4px">${esc(ME.label)}のロールは ${esc(p.peer.toUpperCase())} への委譲が許可されていないため、問い合わせていません(委譲の方針: 導入先の bridge.yaml)。</div></div>`;
+          return `<div class="aisb-card">${nameHtml}<div style="font-size:12px;color:#888;margin-top:4px">${esc(ME.label)}のロールは ${esc(p.peer.toUpperCase())} への委譲が許可されていないため、問い合わせていません(委譲の方針: 導入先の bridge.yaml)。</div></div>`;
         }
         const ok = p.status === "completed";
-        return `<div class="aisb-card">${name} <span style="font-size:11px;color:${ok ? "#0ca30c" : "#d03b3b"}">${esc(p.status)}</span>
+        return `<div class="aisb-card">${nameHtml} <span style="font-size:11px;color:${ok ? "#0ca30c" : "#d03b3b"}">${esc(p.status)}</span>
           <div style="white-space:pre-wrap;font-size:12px;margin:4px 0">${esc(p.answer || p.error || "(応答なし)")}</div>
           ${ok ? `<div style="font-size:11px;color:#666">相手側で権限により除外 ${esc(String(p.acl_filtered ?? 0))} 件 · 相手側の監査ID ${esc(String(p.audit_id || "").slice(0, 8))}(相手の DB には触れず、結論だけを受け取っています)</div>` : ""}</div>`;
       }).join("");

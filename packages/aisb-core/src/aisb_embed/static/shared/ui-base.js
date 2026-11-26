@@ -62,6 +62,7 @@ window.AISB.uiBase = (function () {
           ${panelDefs.map((p, i) => `<button class="aisb-tab${i === 0 ? " active" : ""}" data-panel="${window.AISB.domBase.escapeHtml(p.id)}">${window.AISB.domBase.escapeHtml(p.label)}</button>`).join("")}
         </div>
         <div id="aisb-notice" hidden></div>
+        <div id="aisb-persona" hidden></div>
         <div id="aisb-body"></div>
       </div>
     `;
@@ -89,6 +90,27 @@ window.AISB.uiBase = (function () {
     }
     tabButtons.forEach((b) => b.addEventListener("click", () => showPanel(b.dataset.panel)));
     if (panelDefs[0]) showPanel(panelDefs[0].id);
+
+    // ---- 利用者ロールの切り替え(ロールの入口を持たない導入先のみ。config-base.js selectPersona) ----
+    const role = window.AISB_DEMO_ROLE;
+    if (role && role.selectable && role.personas.length > 1) {
+      const esc = window.AISB.domBase.escapeHtml;
+      const box = root.querySelector("#aisb-persona");
+      box.innerHTML = `<label>利用者ロール:
+          <select id="aisb-persona-select">${role.personas
+            .map((p) => `<option value="${esc(p.id)}"${p.id === role.id ? " selected" : ""}>${esc(p.label)}${p.note ? `(${esc(p.note)})` : ""}</option>`)
+            .join("")}</select></label>
+        <span class="aisb-persona-hint">デモ用の切り替え(認証ではありません)。権限は AI 側で判定されます</span>`;
+      box.hidden = false;
+      box.querySelector("#aisb-persona-select").addEventListener("change", (e) => {
+        if (!window.AISB.configBase.switchPersona(e.target.value)) return;
+        // 各パネルは描画時にロールを読むので、描画済みのものを捨てて今のタブだけ描き直す
+        const current = (tabButtons.find((b) => b.classList.contains("active")) || {}).dataset;
+        Object.values(panelEls).forEach((paneEl) => paneEl.remove());
+        Object.keys(panelEls).forEach((k) => delete panelEls[k]);
+        if (current && current.panel) showPanel(current.panel);
+      });
+    }
 
     // ---- 幅リサイズ(ドラッグ) ----
     const resizeHandle = root.querySelector("#aisb-resize-handle");

@@ -222,6 +222,30 @@
   text-decoration: underline;
 }
 
+#aisb-persona {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  color: #1e3a5f;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+#aisb-persona[hidden] {
+  display: none;
+}
+#aisb-persona select {
+  font-size: 11.5px;
+  padding: 1px 4px;
+  margin-left: 4px;
+}
+#aisb-persona .aisb-persona-hint {
+  color: #64748b;
+  font-size: 10.5px;
+}
+
 #aisb-body {
   flex: 1;
   overflow-y: auto;
@@ -599,6 +623,7 @@
 }
 .aisb-minimized #aisb-tabs,
 .aisb-minimized #aisb-notice,
+.aisb-minimized #aisb-persona,
 .aisb-minimized #aisb-body,
 .aisb-minimized #aisb-resize-handle {
   display: none;

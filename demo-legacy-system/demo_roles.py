@@ -21,21 +21,35 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import yaml
-from aisb_embed.routes import is_local_direct
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 ALL_DEPTS_ROLE = "dept:*"
 COOKIE_NAME = "aisb_demo_role"
 ROLE_PATH = "/role"
-PUBLIC_PREFIXES = ("/static/", "/aisb-embed/")
+PUBLIC_PREFIXES = ("/static/",)
 WRITE_ACTIONS = ("Entry", "Register")
+
+# リバースプロキシ(Caddy)は X-Forwarded-For 等を必ず付けるので、これらがなく接続元が
+# ループバックなら「サーバー内部からの直接呼び出し」とみなす(不変条件 2)。
+_PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-prefix", "x-real-ip", "forwarded")
+
+
+def is_local_direct(request: Request) -> bool:
+    if any(h in request.headers for h in _PROXY_HEADERS):
+        return False
+    try:
+        return ipaddress.ip_address(request.client.host if request.client else "").is_loopback
+    except ValueError:
+        return False
+
 
 # (メニューのリンク先, 表示名, エンティティ)
 NAV_ITEMS = (
@@ -81,7 +95,6 @@ class Persona:
     tenant: str | None
     roles: frozenset[str]
     depts: frozenset[str]
-    panels: tuple[str, ...]
     selectable: bool
 
 
@@ -93,7 +106,7 @@ class RolePolicy:
                 id=p["id"], label=p.get("label", p["id"]), note=p.get("note", ""),
                 description=p.get("description", ""), tenant=p.get("tenant"),
                 roles=frozenset(p.get("roles") or ()), depts=frozenset(p.get("depts") or ()),
-                panels=tuple(p.get("panels") or ("bridge",)), selectable=p.get("selectable", True),
+                selectable=p.get("selectable", True),
             )
             for p in demo.get("personas") or []
         }
@@ -211,11 +224,11 @@ class DemoRoles:
         return [item for item in NAV_ITEMS if self.can_view(request, item[2])]
 
     def page_context(self, request: Request) -> dict | None:
-        """ページと AI パネルに渡す現在のロール。ここに権限の詳細は含めない。"""
+        """画面に表示する現在のロール。ここに権限の詳細は含めない。"""
         persona = self.current(request)
         if persona is None:
             return None
-        return {"id": persona.id, "label": persona.label, "note": persona.note, "panels": list(persona.panels)}
+        return {"id": persona.id, "label": persona.label, "note": persona.note}
 
 
 def install(app: FastAPI, templates, profile_path: Path | str) -> DemoRoles:
@@ -257,7 +270,7 @@ def install(app: FastAPI, templates, profile_path: Path | str) -> DemoRoles:
     @app.get(ROLE_PATH)
     def role_select(request: Request):
         cards = [
-            {"persona": p, "screens": roles.policy.visible_screens(p), "all_panels": "*" in p.panels}
+            {"persona": p, "screens": roles.policy.visible_screens(p)}
             for p in roles.policy.selectable()
         ]
         return templates.TemplateResponse(request, "role_select.html", {

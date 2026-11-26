@@ -24,6 +24,8 @@ from . import config
 router = APIRouter(prefix="/aisb-embed", tags=["aisb-embed"])
 # mount() が EmbedProfile.system_label で上書きする(管理画面の説明文用)
 SYSTEM_LABEL = "レガシーERP"
+# "mount" = main.py に2行を追加した導入先 / "host" = 起動コマンドだけ差し替えた導入先(host.py)
+ATTACH_MODE = "mount"
 
 
 _ADMIN_KEY_ENV = "AISB_EMBED_ADMIN_KEY"
@@ -124,7 +126,7 @@ def admin_page(request: Request):
     {html.escape(SYSTEM_LABEL)}全画面に、Chrome拡張機能と同じAIサイドバー(業務データ閲覧/AIチャット/
     予測分析/ワークフロー/通知/管理)を直接埋め込むアドオン機能です。
     レガシー側のテンプレート/ルーティングは一切変更していません
-    (main.py への追加は起動時の2行のみ)。
+    ({"レガシー側のソースは無改造で、起動コマンドだけを差し替えています" if ATTACH_MODE == "host" else "main.py への追加は起動時の2行のみ"})。
   </p>
   <p>現在の状態: <span id="state" class="state {"on" if enabled else "off"}">{"有効" if enabled else "無効"}</span></p>
   {lock_notice}

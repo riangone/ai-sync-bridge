@@ -32,6 +32,8 @@ SAFE_HTML_VALUES = {
     "summaryBadges", "renderChart", "renderRegisterBtn", "renderRegisterArea", "renderStatusDistributionChart",
     "refLabel", "auditSummary", "items", "rows", "head", "cites", "bar", "legend", "dots", "AUDIT_NOTE",
     "W", "H", "PAD_L", "W - PAD_R", "areaPath", "linePath", "i", "missing.map",
+    # panel-a2a.js: 状態バッジ(ラベルは esc 済み、色は定数表)
+    "badgeHtml",
 }
 
 

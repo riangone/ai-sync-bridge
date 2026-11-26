@@ -20,6 +20,12 @@ from starlette.routing import Route  # noqa: E402
 import data as db  # noqa: E402
 import demo_roles  # noqa: E402
 import main  # noqa: E402
+from aisb_embed import host  # noqa: E402
+
+# 本番と同じく start.sh の外付け構成(aisb_embed.host)で包んだものを試す
+os.environ[host.APP_ENV] = "main:app"
+os.environ[host.PROFILE_ENV] = str(ROOT / "aisb_profile")
+HOSTED = host.create_app()
 
 PUBLIC = {"X-Forwarded-For": "203.0.113.9", "X-Forwarded-Proto": "https", "X-Forwarded-Prefix": "/erp"}
 SELECTABLE = ("admin", "sales", "manager", "hr")
@@ -39,7 +45,7 @@ def _client(addr=("203.0.113.9", 50000)):
     async def with_addr(scope, receive, send):
         if scope["type"] == "http":
             scope["client"] = addr
-        await main.app(scope, receive, send)
+        await HOSTED(scope, receive, send)
 
     return TestClient(with_addr, follow_redirects=False, base_url="https://testserver")
 
