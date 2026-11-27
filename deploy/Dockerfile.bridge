@@ -1,0 +1,68 @@
+# =============================================================================
+# AI-Sync Bridge — Customer Air-Gapped / On-Premise Container Image
+# =============================================================================
+# Online build (from repo root):
+#   docker build -f deploy/Dockerfile.bridge -t aisb-bridge:latest .
+#
+# Offline air-gapped build (with pre-downloaded wheels/ directory in context):
+#   docker build -f deploy/Dockerfile.bridge \
+#     --build-arg OFFLINE_WHEELS_DIR=wheels \
+#     -t aisb-bridge:latest .
+# =============================================================================
+
+FROM python:3.12-slim
+
+ARG OFFLINE_WHEELS_DIR=""
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    AISB_BRIDGE_PROFILE=/app/config/bridge.yaml \
+    AISB_DB_PATH=/data/aisb.db \
+    AISB_BRIDGE_DB_PATH=/data/bridge.db
+
+# Copy dependency definitions & core package first for layer caching.
+# When OFFLINE_WHEELS_DIR is empty, copy deploy/.dockerignore as a harmless placeholder
+# so COPY never fails in online builds without requiring extra --build-context flags.
+COPY ai-api-server/requirements.txt /tmp/requirements.txt
+COPY packages/aisb-core /opt/packages/aisb-core
+COPY ${OFFLINE_WHEELS_DIR:-deploy/.dockerignore} /tmp/wheels-src/
+
+RUN set -eux; \
+    if [ -n "${OFFLINE_WHEELS_DIR}" ]; then \
+        if ls /tmp/wheels-src/setuptools*.whl >/dev/null 2>&1; then \
+            pip install --no-cache-dir --no-index --find-links=/tmp/wheels-src setuptools wheel; \
+        fi; \
+        pip install --no-cache-dir --no-index --find-links=/tmp/wheels-src -r /tmp/requirements.txt; \
+        pip install --no-cache-dir --no-index --find-links=/tmp/wheels-src --no-build-isolation /opt/packages/aisb-core; \
+    else \
+        pip install --no-cache-dir -r /tmp/requirements.txt; \
+        pip install --no-cache-dir /opt/packages/aisb-core; \
+    fi; \
+    rm -rf /tmp/requirements.txt /tmp/wheels-src
+
+# Create non-root user (UID/GID 10001) and persistent /data directory
+RUN groupadd --gid 10001 aisb \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/aisb --shell /usr/sbin/nologin aisb \
+    && mkdir -p /app /app/config /data \
+    && chown -R aisb:aisb /app /data
+
+WORKDIR /app
+
+COPY --chown=aisb:aisb ai-api-server /app
+
+# Ensure no local venv, sqlite databases, or caches leak into the image
+RUN rm -rf /app/.venv /app/data/*.db* /app/.pytest_cache \
+    && find /app -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true \
+    && mkdir -p /app/data /app/config /data \
+    && chown -R aisb:aisb /app /data
+
+USER aisb
+
+EXPOSE 5011
+
+# Zero-dependency health check using Python stdlib urllib
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5011/api/health', timeout=3).status == 200 else 1)"]
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5011"]

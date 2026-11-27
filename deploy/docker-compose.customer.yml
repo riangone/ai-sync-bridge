@@ -1,0 +1,113 @@
+# =============================================================================
+# AI-Sync Bridge — Customer On-Premise Docker Compose Template
+# =============================================================================
+# Usage (from the deploy/ directory):
+#   1. cp .env.example .env && chmod 600 .env   # Fill in secrets & endpoints
+#   2. Place customer bridge.yaml at ./config/bridge.yaml
+#   3. docker compose -f docker-compose.customer.yml up -d
+#   4. Optional zero-intrusion sidebar proxy:
+#      docker compose -f docker-compose.customer.yml --profile embed up -d
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. Core AI-Sync Bridge API Server (ACL RAG / Sync / Audit Hash Chain / A2A)
+  # ---------------------------------------------------------------------------
+  aisb-bridge:
+    image: ${AISB_BRIDGE_IMAGE:-aisb-bridge:latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.bridge
+      args:
+        OFFLINE_WHEELS_DIR: "${AISB_OFFLINE_WHEELS_DIR:-}"
+    container_name: aisb-bridge-${AISB_INSTANCE:-customer}
+    restart: unless-stopped
+    # Bind strictly to loopback by default to avoid accidental public exposure.
+    # Put Caddy / Nginx / corporate reverse proxy in front for TLS & SSO headers.
+    ports:
+      - "127.0.0.1:${AISB_BRIDGE_PORT:-5011}:5011"
+    env_file:
+      - .env
+    environment:
+      AISB_INSTANCE: "${AISB_INSTANCE:-customer}"
+      AISB_BRIDGE_PROFILE: "/app/config/bridge.yaml"
+      AISB_DB_PATH: "/data/aisb_${AISB_INSTANCE:-customer}.db"
+      AISB_BRIDGE_DB_PATH: "/data/bridge_${AISB_INSTANCE:-customer}.db"
+    volumes:
+      # Customer bridge.yaml is mounted read-only (:ro) to prevent runtime tampering
+      - ./config/bridge.yaml:/app/config/bridge.yaml:ro
+      # Persistent volume for SQLite index, sync cursors, audit hash chain, A2A state
+      - aisb_data:/data
+    security_opt:
+      - no-new-privileges:true
+    # Container rootfs remains writable only where needed; /data holds SQLite WAL files.
+    # For stricter hardening in Swarm/Compose, configure memory limits below:
+    read_only: false
+    # mem_limit: 1g
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 1g
+    #       cpus: "1.0"
+
+  # ---------------------------------------------------------------------------
+  # 2. Optional Zero-Intrusion Sidebar Reverse Proxy (profiles: ["embed"])
+  #    Wraps an existing legacy web UI (AISB_UPSTREAM_URL) and injects the
+  #    AI side panel via aisb_embed without modifying legacy source code.
+  # ---------------------------------------------------------------------------
+  aisb-embed-host:
+    image: ${AISB_BRIDGE_IMAGE:-aisb-bridge:latest}
+    profiles:
+      - embed
+    container_name: aisb-embed-host-${AISB_INSTANCE:-customer}
+    depends_on:
+      - aisb-bridge
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AISB_EMBED_PORT:-5010}:5010"
+    env_file:
+      - .env
+    environment:
+      AISB_UPSTREAM_URL: "${AISB_UPSTREAM_URL:-http://host.docker.internal:8080}"
+      AISB_BRIDGE_INTERNAL_URL: "http://aisb-bridge:5011"
+      AISB_EMBED_SYSTEM_LABEL: "${AISB_EMBED_SYSTEM_LABEL:-Legacy System}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+    command:
+      - python
+      - -c
+      - |
+        import os, httpx, uvicorn
+        from fastapi import FastAPI, Request, Response
+        import aisb_embed
+        from aisb_embed.middleware import AisbEmbedMiddleware
+        from aisb_embed.profile import EmbedProfile
+        from aisb_embed import routes, _layered_static
+        upstream = os.environ["AISB_UPSTREAM_URL"].rstrip("/")
+        bridge_url = os.environ["AISB_BRIDGE_INTERNAL_URL"].rstrip("/")
+        profile = EmbedProfile(profile_dir=aisb_embed.Path("/tmp/aisb_embed_profile"), system_label=os.environ.get("AISB_EMBED_SYSTEM_LABEL", "Legacy System"))
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        app.add_middleware(AisbEmbedMiddleware, profile=profile)
+        app.include_router(routes.router)
+        app.mount("/aisb-embed/static", _layered_static(profile), name="aisb_embed_static")
+        ALLOWED_BRIDGE_PREFIXES = ("/api/chat", "/api/bridge/demo/", "/api/a2a/demo/")
+        @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
+        async def proxy(request: Request, path: str = ""):
+            full_path = "/" + path
+            target = bridge_url if full_path.startswith(ALLOWED_BRIDGE_PREFIXES) else upstream
+            url = f"{target}{full_path}"
+            if request.url.query:
+                url = f"{url}?{request.url.query}"
+            hdrs = {k: v for k, v in request.headers.items() if k.lower() not in ("host", "content-length")}
+            async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as cli:
+                resp = await cli.request(request.method, url, content=await request.body(), headers=hdrs)
+            resp_hdrs = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")}
+            return Response(content=resp.content, status_code=resp.status_code, headers=resp_hdrs, media_type=resp.headers.get("content-type"))
+        uvicorn.run(app, host="0.0.0.0", port=5010)
+
+volumes:
+  aisb_data:
+    driver: local

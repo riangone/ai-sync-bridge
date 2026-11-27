@@ -1,0 +1,34 @@
+# Docker build ignore rules for AI-Sync Bridge
+# Place or symlink at build context root if building from a custom path.
+.git
+.gitignore
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+
+# Runtime SQLite databases & secrets (never bake customer/demo data into images)
+ai-api-server/data/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+ops/secrets/
+**/.env
+**/.env.*
+!deploy/.env.example
+
+# Non-runtime directories not needed inside the bridge container
+demo-legacy-system/
+demo-legacy-system-*/
+chrome-extension/
+landing/
+presentation/
+dist/
+*.tar.gz
+aisb-offline-kit*
