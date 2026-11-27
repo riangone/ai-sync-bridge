@@ -27,7 +27,53 @@ window.AISB.uiBase = (function () {
     el.hidden = false;
   }
 
+  const PRIMARY_PRIORITY = ["chat", "bridge", "a2a", "nlsql"];
+  const PRIMARY_MAX = 4;
+  const TOOL_GROUPS = [
+    { label: "分析・検索", ids: ["analytics", "recommend", "search", "websearch"] },
+    { label: "在庫・調達", ids: ["inventory", "purchase"] },
+    { label: "財務・アラート", ids: ["profit", "arap", "alerts"] },
+    { label: "入力・業務支援", ids: ["ocr", "assistant", "convinput", "legacy", "customers", "workflows", "notifications", "admin"] },
+  ];
+
+  function partitionPanels(panelDefs) {
+    if (panelDefs.length <= 5) {
+      return { useDrawer: false, primaryPanels: panelDefs, extraPanels: [] };
+    }
+    const byId = Object.fromEntries(panelDefs.map((p) => [p.id, p]));
+    const primaryPanels = PRIMARY_PRIORITY.map((id) => byId[id]).filter(Boolean);
+    if (primaryPanels.length < PRIMARY_MAX) {
+      const picked = new Set(primaryPanels.map((p) => p.id));
+      for (const p of panelDefs) {
+        if (primaryPanels.length >= PRIMARY_MAX) break;
+        if (!picked.has(p.id)) {
+          primaryPanels.push(p);
+          picked.add(p.id);
+        }
+      }
+    }
+    const primaryIds = new Set(primaryPanels.map((p) => p.id));
+    const extraPanels = panelDefs.filter((p) => !primaryIds.has(p.id));
+    return { useDrawer: extraPanels.length > 0, primaryPanels, extraPanels };
+  }
+
+  function groupExtraPanels(extraPanels) {
+    const byId = Object.fromEntries(extraPanels.map((p) => [p.id, p]));
+    const assigned = new Set();
+    const groups = TOOL_GROUPS.map((g) => {
+      const items = g.ids.map((id) => byId[id]).filter(Boolean);
+      items.forEach((p) => assigned.add(p.id));
+      return { label: g.label, items };
+    }).filter((g) => g.items.length > 0);
+    const others = extraPanels.filter((p) => !assigned.has(p.id));
+    if (others.length > 0) {
+      groups.push({ label: "その他", items: others });
+    }
+    return groups;
+  }
+
   function initShell({ profile, sidebarOpen, panels, ctx }) {
+    const esc = window.AISB.domBase.escapeHtml;
     const host = document.createElement("div");
     host.id = "aisb-host";
     host.style.setProperty("--aisb-width", `${profile.sidebarWidthPx}px`);
@@ -45,6 +91,67 @@ window.AISB.uiBase = (function () {
     shadow.appendChild(root);
 
     const panelDefs = (profile.panels || []).filter((p) => p.enabled);
+    const { useDrawer, primaryPanels, extraPanels } = partitionPanels(panelDefs);
+    const extraMap = Object.fromEntries(extraPanels.map((p) => [p.id, p]));
+
+    const role = window.AISB_DEMO_ROLE;
+    const isDropdownRole = Boolean(role && role.selectable && Array.isArray(role.personas) && role.personas.length > 1);
+    const instanceBadge = String((ctx && ctx.INSTANCE) || "erp").toUpperCase();
+    const apiBaseClean = String((ctx && ctx.API_BASE) || "").replace(/\/+$/, "");
+    let onboardingUrl = `${apiBaseClean}/onboarding`;
+    const customOnboarding = window.AISB_PROFILE_CLIENT && window.AISB_PROFILE_CLIENT.onboarding_url;
+    if (customOnboarding && /^(https?:\/\/|\/)/.test(customOnboarding)) {
+      onboardingUrl = customOnboarding;
+    } else {
+      try {
+        const parsedApi = new URL(apiBaseClean, window.location.origin);
+        if (parsedApi.origin === window.location.origin && parsedApi.pathname && parsedApi.pathname !== "/") {
+          // 同一オリジンのサブパス中継 (例: /crm-ai, /logistics-ai) ではルート /onboarding を使う
+          onboardingUrl = `${window.location.origin}/onboarding`;
+        }
+      } catch (e) {
+        // 相対/不正URLはそのままフォールバック
+      }
+    }
+
+    const roleBadgeHtml = role && !isDropdownRole
+      ? `<span class="aisb-status-role" title="現在の権限ロールでアクセス可能なデータのみ表示されます">権限: ${esc(role.label || role.id)}</span>`
+      : "";
+
+    const statusBarHtml = `
+      <div id="aisb-status-bar">
+        <div class="aisb-status-left">
+          <span id="aisb-status-dot" class="aisb-status-dot aisb-status-dot--checking" title="接続確認中..."></span>
+          <span class="aisb-status-instance">${esc(instanceBadge)}</span>
+          <span id="aisb-status-summary" class="aisb-status-summary">接続確認中...</span>
+        </div>
+        <div class="aisb-status-right">
+          ${roleBadgeHtml}
+          <a id="aisb-onboarding-link" class="aisb-status-settings" href="${esc(onboardingUrl)}" target="_blank" rel="noopener" title="Bridge 接続設定ウィザード (Onboarding) を開く">⚙ 接続設定</a>
+        </div>
+      </div>
+    `;
+
+    const primaryTabsHtml = primaryPanels
+      .map((p, i) => `<button type="button" class="aisb-tab${i === 0 ? " active" : ""}" data-panel="${esc(p.id)}">${esc(p.label)}</button>`)
+      .join("");
+
+    const toolsBtnHtml = useDrawer
+      ? `<button type="button" id="aisb-tools-btn" class="aisb-tools-btn" aria-expanded="false" aria-controls="aisb-tools-drawer" title="その他の業務ツールを開く"><span class="aisb-tools-btn-label">業務ツール (${extraPanels.length})</span><span class="aisb-tools-caret" aria-hidden="true">▾</span></button>`
+      : "";
+
+    let drawerHtml = "";
+    if (useDrawer) {
+      const groupsHtml = groupExtraPanels(extraPanels)
+        .map((g) => {
+          const itemsHtml = g.items
+            .map((p) => `<button type="button" class="aisb-tab aisb-drawer-tab" data-panel="${esc(p.id)}">${esc(p.label)}</button>`)
+            .join("");
+          return `<div class="aisb-tools-group"><div class="aisb-tools-group-title">${esc(g.label)}</div><div class="aisb-tools-group-grid">${itemsHtml}</div></div>`;
+        })
+        .join("");
+      drawerHtml = `<div id="aisb-tools-drawer" class="aisb-tools-drawer" aria-hidden="true">${groupsHtml}</div>`;
+    }
 
     root.innerHTML = `
       <div id="aisb-toggle" title="AI-Sync Bridge">🤖</div>
@@ -58,9 +165,12 @@ window.AISB.uiBase = (function () {
             <button id="aisb-close" title="閉じる">×</button>
           </div>
         </div>
+        ${statusBarHtml}
         <div id="aisb-tabs">
-          ${panelDefs.map((p, i) => `<button class="aisb-tab${i === 0 ? " active" : ""}" data-panel="${window.AISB.domBase.escapeHtml(p.id)}">${window.AISB.domBase.escapeHtml(p.label)}</button>`).join("")}
+          ${primaryTabsHtml}
+          ${toolsBtnHtml}
         </div>
+        ${drawerHtml}
         <div id="aisb-notice" hidden></div>
         <div id="aisb-persona" hidden></div>
         <div id="aisb-body"></div>
@@ -69,12 +179,124 @@ window.AISB.uiBase = (function () {
 
     renderNotice(root.querySelector("#aisb-notice"), window.AISB_AI_NOTICE);
 
+    // ---- FDE リアルタイム接続状態チェック (非阻塞・サイレントフォールバック) ----
+    const statusDotEl = root.querySelector("#aisb-status-dot");
+    const statusSummaryEl = root.querySelector("#aisb-status-summary");
+
+    async function fetchBridgeStatus() {
+      try {
+        const res = await fetch(`${apiBaseClean}/api/bridge/status`);
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && typeof data === "object") {
+            return { state: "online", bridge: data };
+          }
+        }
+      } catch (e) {
+        // Bridge 未構成または到達不可の場合は /api/health へフォールバック
+      }
+      try {
+        const hRes = await fetch(`${apiBaseClean}/api/health`);
+        if (hRes.ok) {
+          return { state: "online", bridge: null };
+        }
+      } catch (e) {
+        // サブパス公開ゲートウェイ (/crm-ai 等) では /api/health が非公開の場合がある
+      }
+      try {
+        const dRes = await fetch(`${apiBaseClean}/api/bridge/demo/personas`);
+        if (dRes.ok) {
+          return { state: "online", bridge: null };
+        }
+      } catch (e) {
+        // オフライン扱い
+      }
+      return { state: "offline", bridge: null };
+    }
+
+    const statusPromise = fetchBridgeStatus();
+    if (ctx && !ctx.getBridgeStatus) {
+      ctx.getBridgeStatus = () => statusPromise;
+    }
+    statusPromise.then(({ state, bridge }) => {
+      if (!statusDotEl || !statusSummaryEl) return;
+      statusDotEl.classList.remove("aisb-status-dot--checking", "aisb-status-dot--online", "aisb-status-dot--offline");
+      if (state === "online") {
+        statusDotEl.classList.add("aisb-status-dot--online");
+        statusDotEl.title = "AI-Sync Bridge オンライン";
+        if (bridge) {
+          const srcCount = Array.isArray(bridge.sources) ? bridge.sources.length : null;
+          const docCount = typeof bridge.indexed_docs === "number" ? bridge.indexed_docs : null;
+          if (srcCount !== null && docCount !== null) {
+            statusSummaryEl.textContent = `${srcCount}ソース · ${docCount.toLocaleString()}件同期`;
+          } else if (docCount !== null) {
+            statusSummaryEl.textContent = `${docCount.toLocaleString()}件インデックス済`;
+          } else if (srcCount !== null) {
+            statusSummaryEl.textContent = `${srcCount}ソース接続`;
+          } else {
+            statusSummaryEl.textContent = "オンライン";
+          }
+        } else {
+          statusSummaryEl.textContent = "オンライン";
+        }
+      } else {
+        statusDotEl.classList.add("aisb-status-dot--offline");
+        statusDotEl.title = "APIサーバーに接続できません (オフライン / 縮退)";
+        statusSummaryEl.textContent = "オフライン";
+      }
+    });
+
     const bodyEl = root.querySelector("#aisb-body");
     const tabButtons = [...root.querySelectorAll(".aisb-tab")];
+    const toolsBtn = root.querySelector("#aisb-tools-btn");
+    const toolsDrawer = root.querySelector("#aisb-tools-drawer");
+
+    function setDrawerOpen(open) {
+      if (!toolsDrawer || !toolsBtn) return;
+      toolsDrawer.classList.toggle("aisb-tools-drawer--open", open);
+      toolsDrawer.setAttribute("aria-hidden", open ? "false" : "true");
+      toolsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toolsBtn.classList.toggle("open", open);
+    }
+
+    function syncToolsButton(activeId) {
+      if (!toolsBtn) return;
+      const activeExtra = extraMap[activeId];
+      const labelEl = toolsBtn.querySelector(".aisb-tools-btn-label");
+      if (activeExtra) {
+        toolsBtn.classList.add("active");
+        if (labelEl) labelEl.textContent = `業務ツール: ${activeExtra.label}`;
+        toolsBtn.title = `選択中: ${activeExtra.label} (クリックして他の業務ツールを切替)`;
+      } else {
+        toolsBtn.classList.remove("active");
+        if (labelEl) labelEl.textContent = `業務ツール (${extraPanels.length})`;
+        toolsBtn.title = "その他の業務ツールを開く";
+      }
+    }
+
+    if (toolsBtn && toolsDrawer) {
+      toolsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setDrawerOpen(!toolsDrawer.classList.contains("aisb-tools-drawer--open"));
+      });
+      root.addEventListener("click", (e) => {
+        if (!toolsDrawer.classList.contains("aisb-tools-drawer--open")) return;
+        if (!toolsDrawer.contains(e.target) && !toolsBtn.contains(e.target)) {
+          setDrawerOpen(false);
+        }
+      });
+      root.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && toolsDrawer.classList.contains("aisb-tools-drawer--open")) {
+          setDrawerOpen(false);
+        }
+      });
+    }
 
     const panelEls = {};
     function showPanel(id) {
       tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.panel === id));
+      syncToolsButton(id);
+      setDrawerOpen(false);
       Object.entries(panelEls).forEach(([pid, paneEl]) => {
         paneEl.style.display = pid === id ? "" : "none";
       });
@@ -92,9 +314,7 @@ window.AISB.uiBase = (function () {
     if (panelDefs[0]) showPanel(panelDefs[0].id);
 
     // ---- 利用者ロールの切り替え(ロールの入口を持たない導入先のみ。config-base.js selectPersona) ----
-    const role = window.AISB_DEMO_ROLE;
-    if (role && role.selectable && role.personas.length > 1) {
-      const esc = window.AISB.domBase.escapeHtml;
+    if (isDropdownRole) {
       const box = root.querySelector("#aisb-persona");
       box.innerHTML = `<label>利用者ロール:
           <select id="aisb-persona-select">${role.personas

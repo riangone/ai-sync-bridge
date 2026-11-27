@@ -17,36 +17,55 @@ window.AISB.panels = window.AISB.panels || {};
 
 window.AISB.panels.bridge = function renderBridgePanel(el, ctx) {
   const esc = ctx.escapeHtml;
-  const SAMPLE_QUERIES = window.AISB.configBase.BRIDGE_SAMPLE_QUERIES || ["経理部の従業員を教えて", "経理部 課長", "営業部 出荷", "未払い 請求"];
+  const SAMPLE_QUERIES = window.AISB.configBase.BRIDGE_SAMPLE_QUERIES || ctx.BRIDGE_SAMPLE_QUERIES || ["経理部の従業員を教えて", "経理部 課長", "営業部 出荷", "未払い 請求"];
   const ME = window.AISB_DEMO_ROLE || null;
   const AUDIT_NOTE = "すべての検索は監査ログに記録されます(公開デモのため、入力内容そのものは保存しません)。";
 
+  const roleSummaryHtml = ME
+    ? `<span class="aisb-badge aisb-bridge-role-badge">${esc(ME.label)}${ME.note ? ` (${esc(ME.note)})` : ""}</span><span class="aisb-bridge-acl-note">このロールで許可された行のみ検索されます</span>`
+    : `<span class="aisb-badge aisb-bridge-role-badge">権限比較モード</span><span class="aisb-bridge-acl-note">各ロールで許可された行のみ検索されます</span>`;
+
+  const actionBtnsHtml = ME
+    ? `<button id="aisb-bridge-self-run">検索</button>
+       <button id="aisb-bridge-self-ask" title="現在のロールの権限でAIに回答させる">AI回答</button>
+       <button id="aisb-bridge-a2a" style="display:none" title="連携先システムの Agent にも A2A で問い合わせる">A2A連携回答</button>`
+    : `<button id="aisb-bridge-run">比較検索</button>
+       <button id="aisb-bridge-ask" title="同じ質問を各利用者の権限でAIに回答させる">AI回答を比較</button>`;
+
+  const compareRowHtml = ME
+    ? `<div style="font-size:11px;color:#666;margin:4px 0">
+         権限比較:
+         <button id="aisb-bridge-run">比較検索</button>
+         <button id="aisb-bridge-ask" title="同じ質問を各利用者の権限でAIに回答させる">AI回答を比較</button>
+         (AI回答の比較は利用者の人数分の回数を消費します)
+       </div>`
+    : "";
+
+  const chipsHtml = SAMPLE_QUERIES
+    .map((q) => `<button type="button" class="aisb-chip aisb-bridge-chip" data-q="${esc(q)}">${esc(q)}</button>`)
+    .join("");
+
   el.innerHTML = `
-    <div class="aisb-bridge-intro" style="font-size:12px;color:#555;line-height:1.6;margin-bottom:8px">
-      ${ME
-        ? `<b>${esc(ME.label)}</b>(${esc(ME.note)})の権限で検索・AI回答します。業務画面と同じ権限が適用され、${AUDIT_NOTE}`
-        : `同じ質問を<b>権限の異なる利用者</b>で同時に検索・AI回答させます。レガシー側の権限(テナント/ロール/部署)が検索結果にそのまま反映され、${AUDIT_NOTE}`}
+    <div id="aisb-bridge-summary" class="aisb-card aisb-bridge-summary">
+      <div class="aisb-bridge-summary-head">
+        <span class="aisb-bridge-summary-title">🔒 Bridge 接続サマリー</span>
+        <span id="aisb-bridge-index-meta" class="aisb-bridge-meta">データ状態を確認中...</span>
+      </div>
+      <div class="aisb-bridge-acl-row">${roleSummaryHtml}</div>
+      <div class="aisb-bridge-audit-note">${AUDIT_NOTE}</div>
     </div>
     <div id="aisb-search-row">
-      <input id="aisb-bridge-q" type="text" value="${esc(SAMPLE_QUERIES[0] || "")}" placeholder="例: 経理部 課長" />
-      ${ME
-        ? `<button id="aisb-bridge-self-run">検索</button>
-           <button id="aisb-bridge-self-ask" title="現在のロールの権限でAIに回答させる">AI回答</button>
-           <button id="aisb-bridge-a2a" style="display:none" title="連携先システムの Agent にも A2A で問い合わせる">A2A連携回答</button>`
-        : ""}
-      ${ME ? "" : `<button id="aisb-bridge-run">比較検索</button>
-      <button id="aisb-bridge-ask" title="同じ質問を各利用者の権限でAIに回答させる">AI回答を比較</button>`}
+      <input id="aisb-bridge-q" type="text" value="" placeholder="例: ${esc(SAMPLE_QUERIES[0] || "経理部 課長")}" />
+      ${actionBtnsHtml}
     </div>
-    ${ME
-      ? `<div style="font-size:11px;color:#666;margin:4px 0">
-           権限比較:
-           <button id="aisb-bridge-run">比較検索</button>
-           <button id="aisb-bridge-ask" title="同じ質問を各利用者の権限でAIに回答させる">AI回答を比較</button>
-           (AI回答の比較は利用者の人数分の回数を消費します)
-         </div>`
-      : ""}
-    <div style="margin:4px 0 6px">${SAMPLE_QUERIES.map((q) => `<button class="aisb-bridge-chip" data-q="${esc(q)}" style="font-size:11px;padding:2px 8px;margin:0 4px 4px 0">${esc(q)}</button>`).join("")}</div>
-    <div id="aisb-bridge-results"></div>
+    ${compareRowHtml}
+    <div id="aisb-bridge-chips-box" class="aisb-bridge-chips-box">
+      <div class="aisb-bridge-chips-label">試せる検索例（クリックで入力して検索）:</div>
+      <div class="aisb-chip-row aisb-bridge-chips-row">${chipsHtml}</div>
+    </div>
+    <div id="aisb-bridge-results">
+      <div class="aisb-bridge-empty-hint">上の検索欄にキーワードを入力するか、検索例チップをクリックして権限フィルタ付き検索を実行できます。</div>
+    </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
       <button id="aisb-bridge-sync">差分同期を実行</button>
       <button id="aisb-bridge-audit">監査ログ</button>
@@ -70,6 +89,33 @@ window.AISB.panels.bridge = function renderBridgePanel(el, ctx) {
   const personasReady = call("GET", "/personas").then((d) => d.personas);
   const selfOnly = (all) => all.filter((p) => p.id === ME.id);
 
+  // Bridge 接続サマリーのデータソース数・同期件数を非阻塞で更新
+  const indexMetaEl = $("#aisb-bridge-index-meta");
+  const apiBaseClean = String(ctx.API_BASE || "").replace(/\/+$/, "");
+  const statusPromise = ctx.getBridgeStatus
+    ? ctx.getBridgeStatus()
+    : fetch(`${apiBaseClean}/api/bridge/status`)
+        .then((r) => (r.ok ? r.json().then((d) => ({ state: "online", bridge: d })) : { state: "online", bridge: null }))
+        .catch(() => ({ state: "offline", bridge: null }));
+
+  Promise.resolve(statusPromise).then((info) => {
+    if (!indexMetaEl) return;
+    const b = info && info.bridge;
+    if (b) {
+      const srcCount = Array.isArray(b.sources) ? b.sources.length : 0;
+      const docCount = typeof b.indexed_docs === "number" ? b.indexed_docs : 0;
+      indexMetaEl.textContent = `ソース ${srcCount}件 · 同期済 ${docCount.toLocaleString()}件`;
+      return;
+    }
+    personasReady
+      .then((all) => {
+        indexMetaEl.textContent = `接続中 · 検証可能ロール ${Array.isArray(all) ? all.length : 0}件`;
+      })
+      .catch(() => {
+        indexMetaEl.textContent = info && info.state === "online" ? "オンライン" : "オフライン";
+      });
+  });
+
   function refLabel(r) {
     return `<span class="aisb-badge">${esc(r.entity)}</span> ${esc(r.title || r.pk)}`;
   }
@@ -78,9 +124,13 @@ window.AISB.panels.bridge = function renderBridgePanel(el, ctx) {
   let resultsSeq = 0;
 
   async function compare(pick) {
-    const q = $("#aisb-bridge-q").value.trim();
+    const qInput = $("#aisb-bridge-q");
+    const q = qInput.value.trim();
     const out = $("#aisb-bridge-results");
-    if (!q) return;
+    if (!q) {
+      qInput.focus();
+      return;
+    }
     const seq = ++resultsSeq;
     out.textContent = "検索中...";
     let PRINCIPALS;
@@ -111,9 +161,13 @@ window.AISB.panels.bridge = function renderBridgePanel(el, ctx) {
 
   // AI回答の比較: LLM 呼び出しは数秒〜数十秒かかるため、返ってきた主体から順に描画する
   async function askCompare(pick) {
-    const q = $("#aisb-bridge-q").value.trim();
+    const qInput = $("#aisb-bridge-q");
+    const q = qInput.value.trim();
     const out = $("#aisb-bridge-results");
-    if (!q) return;
+    if (!q) {
+      qInput.focus();
+      return;
+    }
     const seq = ++resultsSeq;
     let PRINCIPALS;
     try {

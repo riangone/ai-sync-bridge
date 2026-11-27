@@ -15,16 +15,18 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-Sync Bridge デモ選択 ― レガシー業務システムにAIサイドパネル＆A2A連携を後付け</title>
+<title>AI-Sync Bridge ― 既存業務システムを無改造でAI化・接続ウィザード＆A2A 1.0連邦ガバナンス</title>
 <link rel="canonical" href="https://aisync.0101.click/">
-<meta name="description" content="AI-Sync Bridge デモ：既存の業務Web画面を改変せず、Chrome拡張でAIサイドパネルを後付けし、自然文検索・入力支援・要約・A2Aシステム間連携を追加します。製造業ERPとCRMの連携デモで試せます。">
+<meta name="description" content="AI-Sync Bridge：既存のレガシー業務システムを1行も改修せず、外付けAIサイドパネル・行レベルACL・ハッシュチェーン監査・A2A 1.0連邦ガバナンスを後付け。FDE駐在導入向けの接続ウィザード（DB/Shift_JIS固定長/API自動検出〜ZIP生成）とERP・CRM・物流の実機デモを今すぐ体験できます。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="0101.click">
-<meta property="og:title" content="AI-Sync Bridge デモ選択 ― レガシー業務システムにAIサイドパネル＆A2A連携を後付け">
-<meta property="og:description" content="AI-Sync Bridge デモ：既存の業務Web画面を改変せず、Chrome拡張でAIサイドパネルを後付けし、自然文検索・入力支援・要約・A2Aシステム間連携を追加します。製造業ERPとCRMの連携デモで試せます。">
+<meta property="og:title" content="AI-Sync Bridge ― 既存業務システムを無改造でAI化・接続ウィザード＆A2A 1.0連邦ガバナンス">
+<meta property="og:description" content="既存コード無改造でAIサイドパネルとA2A 1.0システム間連携を後付け。最短5分で接続・ACL検証・デプロイ資材を生成できる接続ウィザードと、ERP・CRM・物流の実機デモを公開中。">
 <meta property="og:url" content="https://aisync.0101.click/">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AI-Sync Bridge ― 既存業務システムを無改造でAI化・接続ウィザード＆A2A 1.0連邦ガバナンス">
+<meta name="twitter:description" content="無改造外付けAIサイドパネル、FDE向け旧システム接続ウィザード、A2A 1.0多段権限縮退・人間承認ガバナンスのライブデモポータル。">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,420 +34,1206 @@
   "name": "AI-Sync Bridge",
   "url": "https://aisync.0101.click/",
   "applicationCategory": "BusinessApplication",
-  "operatingSystem": "Web, Chrome Extension",
+  "operatingSystem": "Web, Reverse Proxy (Caddy/Nginx), Chrome Extension",
   "inLanguage": "ja",
-  "description": "既存のレガシー業務Webシステムを改修せず、AIサイドパネル・権限連動検索・A2A（Agent-to-Agent）システム間連携を後付けできるブリッジ基盤のライブデモ。"
+  "description": "既存のレガシー業務システムを改修せず、外付けAIサイドパネル・行レベル権限フィルタ(ACL)・ハッシュチェーン監査・旧システム接続ウィザード・A2A 1.0連邦ガバナンスを後付けできる導入基盤および実機デモポータル。",
+  "featureList": [
+    "ゼロ改造の外付け AI Side Panel（Caddy/Nginx/ラッパー/Chrome拡張）",
+    "旧システム接続ウィザード（SQLite/ODBC・Shift_JIS固定長・HTTP API 自動検出＆デプロイZIP生成）",
+    "行レベルACLフィルタリングとDry-Run多権限比較検証",
+    "A2A 1.0 連邦ガバナンス（多段ホップ権限縮退・機密防御・人間承認HITL・四眼統制・独立ハッシュチェーン監査）"
+  ]
 }
 </script>
 <style>
   :root {
     --blue: #2a78d6;
     --blue-dark: #17497e;
+    --navy: #0f2c52;
+    --teal: #0f9d78;
+    --teal-dark: #0a6c52;
+    --amber: #c8631f;
+    --red: #d1425f;
     --ink: #1b2430;
-    --sub: #5b6675;
-    --bg: #eef1f6;
+    --sub: #546072;
+    --bg: #eef2f7;
     --card: #ffffff;
-    --line: #d9dfe8;
+    --line: #d8e0eb;
+    --radius: 14px;
+    --shadow-sm: 0 4px 14px rgba(15, 44, 82, .06);
+    --shadow-md: 0 10px 28px rgba(15, 44, 82, .10);
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
     background: var(--bg);
     color: var(--ink);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
   }
-  .hero {
+
+  /* Topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    font-size: 15.5px;
+    color: var(--blue-dark);
+    text-decoration: none;
+    letter-spacing: -.01em;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     background: linear-gradient(135deg, var(--blue), var(--blue-dark));
     color: #fff;
-    padding: 56px 20px 64px;
+    font-size: 15px;
+    box-shadow: 0 2px 6px rgba(42, 120, 214, .3);
+  }
+  .top-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .top-nav a {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--sub);
+    text-decoration: none;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: all .15s ease;
+    white-space: nowrap;
+  }
+  .top-nav a:hover {
+    color: var(--blue-dark);
+    background: #edf4fd;
+    border-color: #c8dcf6;
+  }
+  .top-nav a.nav-cta {
+    background: var(--teal);
+    color: #fff;
+    border-color: var(--teal);
+  }
+  .top-nav a.nav-cta:hover {
+    background: var(--teal-dark);
+    border-color: var(--teal-dark);
+    color: #fff;
+  }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    background:
+      radial-gradient(circle at 82% 18%, rgba(15, 157, 120, .28), transparent 44%),
+      radial-gradient(circle at 14% 80%, rgba(42, 120, 214, .36), transparent 46%),
+      linear-gradient(135deg, #0d2544 0%, #17497e 56%, #2468bf 100%);
+    color: #fff;
+    padding: 50px 20px 64px;
+    overflow: hidden;
+  }
+  .hero-inner {
+    max-width: 1020px;
+    margin: 0 auto;
     text-align: center;
   }
   .hero-badge {
-    display: inline-block;
-    font-size: 12px;
-    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
     letter-spacing: .06em;
-    background: rgba(255,255,255,.18);
-    border: 1px solid rgba(255,255,255,.35);
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .30);
     border-radius: 999px;
     padding: 4px 14px;
     margin-bottom: 16px;
   }
   .hero h1 {
-    font-size: clamp(22px, 4vw, 32px);
-    margin: 0 0 12px;
-    line-height: 1.4;
+    font-size: clamp(24px, 4.1vw, 38px);
+    font-weight: 800;
+    margin: 0 0 14px;
+    line-height: 1.32;
+    letter-spacing: -.015em;
   }
-  .hero p {
-    max-width: 640px;
-    margin: 0 auto;
-    font-size: 14px;
-    line-height: 1.9;
-    color: rgba(255,255,255,.92);
+  .hero-lead {
+    max-width: 720px;
+    margin: 0 auto 26px;
+    font-size: clamp(13.5px, 1.8vw, 15.5px);
+    line-height: 1.8;
+    color: rgba(255, 255, 255, .92);
   }
-  .wrap {
-    max-width: 1180px;
-    margin: -32px auto 0;
-    padding: 0 20px 56px;
-  }
-  .arch-banner {
+  .hero-cta-primary-row {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    text-decoration: none;
-    background: linear-gradient(120deg, #2a78d6, #17497e);
-    color: #fff;
-    border-radius: 14px;
-    padding: 16px 22px;
-    margin-bottom: 20px;
-    box-shadow: 0 10px 28px rgba(23,73,126,.28);
-    transition: transform .15s ease, box-shadow .15s ease;
+    justify-content: center;
+    align-items: stretch;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
   }
-  .arch-banner:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 14px 34px rgba(23,73,126,.36);
-  }
-  .arch-banner-icon {
-    font-size: 26px;
-    flex: none;
-  }
-  .arch-banner-text {
-    flex: 1;
-    display: flex;
+  .hero-btn {
+    display: inline-flex;
     flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    border-radius: 11px;
+    padding: 13px 22px;
+    font-weight: 800;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
   }
-  .arch-banner-text b {
+  .hero-btn:hover {
+    transform: translateY(-2px);
+  }
+  .hero-btn-wizard {
+    background: linear-gradient(135deg, #10b981, #0c8f6c);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(10, 108, 82, .38);
+    border: 1px solid rgba(255, 255, 255, .28);
+    min-width: 310px;
+  }
+  .hero-btn-wizard:hover {
+    background: linear-gradient(135deg, #0fa874, #097a5c);
+    box-shadow: 0 14px 28px rgba(10, 108, 82, .48);
+  }
+  .hero-btn-wizard .btn-main {
+    font-size: 15.5px;
+    line-height: 1.3;
+  }
+  .hero-btn-wizard .btn-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .92);
+    margin-top: 3px;
+  }
+  .hero-btn-erp {
+    background: #ffffff;
+    color: var(--blue-dark);
+    box-shadow: 0 8px 20px rgba(13, 37, 68, .24);
+    border: 1px solid rgba(255, 255, 255, .9);
+    min-width: 240px;
+  }
+  .hero-btn-erp:hover {
+    background: #f2f7ff;
+    box-shadow: 0 12px 26px rgba(13, 37, 68, .32);
+  }
+  .hero-btn-erp .btn-main {
     font-size: 15px;
+    line-height: 1.3;
   }
-  .arch-banner-text small {
-    font-size: 12px;
-    color: rgba(255,255,255,.85);
+  .hero-btn-erp .btn-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sub);
+    margin-top: 3px;
   }
-  .arch-banner-arrow {
-    flex: none;
-    font-size: 13px;
-    font-weight: bold;
-    background: rgba(255,255,255,.18);
-    border: 1px solid rgba(255,255,255,.4);
+  .hero-cta-aux-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .hero-aux {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 8px 15px;
     border-radius: 999px;
-    padding: 7px 14px;
-    white-space: nowrap;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .28);
+    transition: background .15s ease, transform .15s ease;
   }
-  @media (max-width: 520px) {
-    .arch-banner { flex-wrap: wrap; }
-    .arch-banner-arrow { margin-left: 40px; }
+  .hero-aux:hover {
+    background: rgba(255, 255, 255, .22);
+    transform: translateY(-1px);
   }
-  .easy {
+  .hero-facts {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, .84);
+  }
+  .hero-facts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* Main Wrapper */
+  .wrap {
+    max-width: 1120px;
+    margin: -28px auto 0;
+    padding: 0 20px 44px;
+    position: relative;
+    z-index: 2;
+  }
+  .section {
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 22px 24px 20px;
-    box-shadow: 0 8px 24px rgba(23,73,126,.08);
+    border-radius: var(--radius);
+    padding: 28px 30px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
     margin-bottom: 20px;
   }
-  .easy h2 { font-size: 17px; margin: 0 0 4px; }
-  .easy-lead { font-size: 13px; color: var(--sub); margin: 0 0 18px; line-height: 1.8; }
-  .easy-flow {
+  .eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--blue-dark);
+    background: #e7f0fc;
+    border-radius: 6px;
+    padding: 3px 9px;
+    margin-bottom: 8px;
+  }
+  .eyebrow-teal {
+    color: var(--teal-dark);
+    background: #e4f7f1;
+  }
+  .eyebrow-amber {
+    color: #9a4612;
+    background: #fff2e6;
+  }
+  .section h2 {
+    font-size: clamp(18px, 2.4vw, 23px);
+    font-weight: 800;
+    margin: 0 0 6px;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .section-lead {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--sub);
+    line-height: 1.75;
+    max-width: 780px;
+  }
+
+  /* Section 1: 3-Step Architecture + 3 Core Value Cards */
+  .flow-grid {
     display: grid;
     grid-template-columns: 1fr auto 1fr auto 1fr;
     align-items: stretch;
     gap: 10px;
+    margin-bottom: 20px;
   }
-  .easy-box {
-    border-radius: 10px;
-    padding: 14px 14px 12px;
-    text-align: center;
-    font-size: 12.5px;
-    line-height: 1.7;
-    color: var(--sub);
-  }
-  .easy-box .ico { font-size: 28px; display: block; line-height: 1.2; }
-  .easy-box b { display: block; color: var(--ink); font-size: 14px; margin: 4px 0 2px; }
-  .easy-box .tag {
-    display: table; margin: 8px auto 0; font-size: 11px; font-weight: bold;
-    border-radius: 999px; padding: 2px 10px;
-  }
-  .easy-old { background: #f3f4f6; border: 1px dashed #b8c0cc; }
-  .easy-old .tag { background: #e5e7eb; color: #4b5563; }
-  .easy-new { background: #eaf2fd; border: 1px solid #b9d3f3; }
-  .easy-new .tag { background: var(--blue); color: #fff; }
-  .easy-arrow {
-    align-self: center; text-align: center; font-size: 11px; color: var(--sub);
-    line-height: 1.4; white-space: nowrap;
-  }
-  .easy-arrow span { display: block; font-size: 22px; color: var(--blue); }
-  .easy-steps {
-    list-style: none; margin: 18px 0 0; padding: 0;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
-    counter-reset: st;
-  }
-  .easy-steps li {
-    counter-increment: st;
-    background: #f5f8fc; border-radius: 8px; padding: 10px 12px 10px 44px;
-    position: relative; font-size: 12.5px; line-height: 1.7; color: var(--ink);
-  }
-  .easy-steps li::before {
-    content: counter(st);
-    position: absolute; left: 12px; top: 10px;
-    width: 22px; height: 22px; border-radius: 50%;
-    background: var(--blue); color: #fff; font-weight: bold; font-size: 12px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .easy-point {
-    margin: 14px 0 0; font-size: 12.5px; color: var(--sub); line-height: 1.8;
-    border-left: 3px solid var(--blue); padding-left: 10px;
-  }
-  .easy-point b { color: var(--ink); }
-  @media (max-width: 720px) {
-    .easy-flow { grid-template-columns: 1fr; }
-    .easy-arrow { padding: 2px 0; }
-    .easy-arrow span { transform: rotate(90deg); }
-    .easy-steps { grid-template-columns: 1fr; }
-  }
-  .concept {
-    background: var(--card);
-    border: 1px solid var(--line);
+  .flow-node {
     border-radius: 12px;
-    padding: 20px 24px;
-    box-shadow: 0 8px 24px rgba(23,73,126,.08);
-    font-size: 13px;
-    line-height: 1.9;
-    color: var(--sub);
-    margin-bottom: 32px;
-  }
-  .concept b { color: var(--ink); }
-  .concept-cols {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-top: 14px;
-  }
-  .concept-col {
-    background: #f5f8fc;
-    border-radius: 8px;
-    padding: 12px 14px;
-    font-size: 12.5px;
-  }
-  .concept-col b { display: block; color: var(--blue-dark); margin-bottom: 4px; font-size: 12px; }
-  .section-title {
-    text-align: center;
-    font-size: 13px;
-    font-weight: bold;
-    color: var(--sub);
-    letter-spacing: .04em;
-    margin: 0 0 18px;
-  }
-  .cards {
-    display: block;
-    max-width: 680px;
-    margin: 0 auto;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 28px 32px;
-    box-shadow: 0 6px 18px rgba(23,73,126,.06);
+    padding: 16px 16px 14px;
     display: flex;
     flex-direction: column;
+    position: relative;
   }
-  .card-tag {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: bold;
+  .flow-node-legacy {
+    background: #f5f7fa;
+    border: 1.5px dashed #b4bfd0;
+  }
+  .flow-node-panel {
+    background: #eef5fe;
+    border: 1.5px solid #b5d2f5;
+  }
+  .flow-node-bridge {
+    background: #edf9f5;
+    border: 1.5px solid #a6dfcd;
+  }
+  .flow-step-num {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .flow-node-legacy .flow-step-num { color: #475569; }
+  .flow-node-panel .flow-step-num { color: var(--blue-dark); }
+  .flow-node-bridge .flow-step-num { color: var(--teal-dark); }
+  .flow-node h3 {
+    font-size: 15px;
+    font-weight: 800;
+    margin: 0 0 4px;
+    color: var(--ink);
+  }
+  .flow-spec {
+    font-size: 12px;
+    font-weight: 700;
     color: var(--blue-dark);
-    background: #e4edfa;
-    border-radius: 4px;
-    padding: 2px 8px;
-    width: fit-content;
-    margin-bottom: 10px;
+    margin: 0 0 8px;
   }
-  .card h2 {
-    font-size: 18px;
-    margin: 0 0 6px;
-  }
-  .card .card-sub {
+  .flow-node-legacy .flow-spec { color: #334155; }
+  .flow-node-bridge .flow-spec { color: var(--teal-dark); }
+  .flow-node p {
+    margin: 0 0 10px;
     font-size: 12.5px;
     color: var(--sub);
-    margin: 0 0 14px;
-  }
-  .card ul {
-    font-size: 12.5px;
-    color: var(--ink);
-    line-height: 1.85;
-    margin: 0 0 18px;
-    padding-left: 18px;
+    line-height: 1.65;
     flex: 1;
   }
-  .card ul li b { color: var(--blue-dark); }
-  .card-actions {
+  .flow-pill {
+    display: inline-block;
+    width: fit-content;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .flow-node-legacy .flow-pill { background: #e2e8f0; color: #334155; }
+  .flow-node-panel .flow-pill { background: var(--blue); color: #fff; }
+  .flow-node-bridge .flow-pill { background: var(--teal); color: #fff; }
+  .flow-arrow {
+    align-self: center;
+    text-align: center;
+    color: var(--sub);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    padding: 0 2px;
+  }
+  .flow-arrow .arr {
+    display: block;
+    font-size: 22px;
+    color: var(--blue);
+    line-height: 1.1;
+  }
+
+  .value-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .value-card {
+    background: #f7faff;
+    border: 1px solid #dce6f4;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .value-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .value-ico {
+    font-size: 18px;
+    line-height: 1;
+  }
+  .value-card h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--blue-dark);
+  }
+  .value-sub {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .value-card p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--sub);
+    line-height: 1.65;
+  }
+
+  /* Section 2: Onboarding Wizard (FDE Flagship) */
+  .section-wizard {
+    background: linear-gradient(180deg, #ffffff 0%, #f5fbf9 100%);
+    border: 1.5px solid #9bdcc9;
+    box-shadow: 0 10px 28px rgba(15, 157, 120, .09);
+  }
+  .source-badges {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+    margin: 0 0 18px;
+  }
+  .source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    background: #ffffff;
+    border: 1px solid #c5e6dc;
+    border-radius: 8px;
+    padding: 6px 12px;
+  }
+  .source-badge small {
+    font-weight: 500;
+    color: var(--sub);
+  }
+  .wizard-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    list-style: none;
+    margin: 0 0 22px;
+    padding: 0;
+  }
+  .wizard-step {
+    background: #ffffff;
+    border: 1px solid #d5e7e1;
+    border-radius: 10px;
+    padding: 13px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .step-num {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--teal);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .wizard-step b {
+    display: block;
+    font-size: 13.5px;
+    color: var(--ink);
+    margin-bottom: 3px;
+    line-height: 1.35;
+  }
+  .wizard-step span {
+    display: block;
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 1.55;
+  }
+  .wizard-cta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: #e8f7f2;
+    border: 1px solid #b5e3d4;
+    border-radius: 11px;
+    padding: 14px 18px;
+  }
+  .wizard-cta-note {
+    font-size: 12.5px;
+    color: var(--teal-dark);
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  .wizard-cta-note b {
+    display: block;
+    font-size: 13.5px;
+    color: #084d3b;
+  }
+
+  /* Section 3 & 4: Live Demos Header & Cards */
+  .demos-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 30px 0 14px;
+    padding: 0 4px;
+  }
+  .demos-heading h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+  .demos-heading p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--sub);
+  }
+
+  /* Single ERP Demo Card */
+  .erp-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 16px 0 20px;
+  }
+  .erp-chip {
+    background: #f6f9fd;
+    border: 1px solid #dce6f3;
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+  .erp-chip b {
+    display: block;
+    font-size: 12.5px;
+    color: var(--blue-dark);
+    margin-bottom: 4px;
+  }
+  .erp-chip span {
+    display: block;
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 1.55;
+  }
+
+  /* A2A Topology & Governance */
+  .section-a2a {
+    border: 1.5px solid #bdd3f2;
+    box-shadow: var(--shadow-md);
+  }
+  .svg-frame {
+    margin: 18px 0 20px;
+    background: #f7faff;
+    border: 1px solid #d5e2f2;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .svg-frame svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .gov-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .gov-card {
+    background: #f8fafd;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 13px 15px;
+    display: flex;
+    gap: 11px;
+    align-items: flex-start;
+  }
+  .gov-ico {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: #eaf2fd;
+  }
+  .gov-card.gov-teal .gov-ico { background: #e6f7f2; }
+  .gov-card.gov-amber .gov-ico { background: #fff2e6; }
+  .gov-card.gov-red .gov-ico { background: #fff0f3; }
+  .gov-card b {
+    display: block;
+    font-size: 13.5px;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .gov-card p {
+    margin: 0;
+    font-size: 12.2px;
+    color: var(--sub);
+    line-height: 1.6;
+  }
+  .prompt-sample {
+    background: #eef5fe;
+    border-left: 3.5px solid var(--blue);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: var(--ink);
+    margin: 0 0 20px;
+    line-height: 1.65;
+  }
+  .prompt-sample b { color: var(--blue-dark); }
+
+  /* Buttons */
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
   }
   .btn {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     text-decoration: none;
     font-size: 13px;
-    font-weight: bold;
-    padding: 10px 16px;
-    border-radius: 7px;
+    font-weight: 700;
+    padding: 11px 18px;
+    border-radius: 9px;
+    transition: all .15s ease;
+    cursor: pointer;
     text-align: center;
   }
   .btn-primary {
     background: var(--blue);
     color: #fff;
-    flex: 1;
+    border: 1px solid var(--blue);
   }
-  .cards { margin: 0 auto; }
-  .card + .card { margin-top: 22px; }
-  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-primary:hover {
+    background: var(--blue-dark);
+    border-color: var(--blue-dark);
+    transform: translateY(-1px);
+  }
+  .btn-teal {
+    background: var(--teal);
+    color: #fff;
+    border: 1px solid var(--teal);
+    box-shadow: 0 6px 16px rgba(15, 157, 120, .24);
+  }
+  .btn-teal:hover {
+    background: var(--teal-dark);
+    border-color: var(--teal-dark);
+    transform: translateY(-1px);
+  }
   .btn-secondary {
     background: #fff;
     color: var(--blue-dark);
-    border: 1px solid var(--line);
+    border: 1px solid #c5d4e8;
   }
-  .btn-secondary:hover { border-color: var(--blue); }
-  .note {
-    margin-top: 28px;
+  .btn-secondary:hover {
+    border-color: var(--blue);
+    background: #f2f7ff;
+  }
+  .btn-guide {
+    background: #edf9f5;
+    color: var(--teal-dark);
+    border: 1px solid #9bdcc9;
+  }
+  .btn-guide:hover {
+    background: #dcf3ec;
+    border-color: var(--teal);
+  }
+  .btn-lg {
+    padding: 13px 22px;
+    font-size: 14px;
+  }
+
+  /* Footer & Compliance */
+  .demo-note {
+    text-align: center;
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 1.8;
+    margin: 12px 0 8px;
+  }
+  .ai-code-notice {
+    max-width: 820px;
+    margin: 14px auto 4px;
+    padding: 10px 16px;
+    background: rgba(255, 255, 255, .72);
+    border: 1px solid var(--line);
+    border-radius: 10px;
     text-align: center;
     font-size: 11.5px;
     color: var(--sub);
-    line-height: 1.8;
+    line-height: 1.7;
   }
-  @media (max-width: 720px) {
-    .card { padding: 20px; }
-    .concept-cols { grid-template-columns: 1fr; }
+  .ai-code-notice strong {
+    color: var(--ink);
+  }
+
+  /* Responsive */
+  @media (max-width: 920px) {
+    .erp-grid { grid-template-columns: repeat(2, 1fr); }
+    .wizard-steps { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .flow-grid { grid-template-columns: 1fr; gap: 8px; }
+    .flow-arrow { padding: 2px 0; }
+    .flow-arrow .arr { transform: rotate(90deg); display: inline-block; margin-right: 6px; }
+    .value-grid { grid-template-columns: 1fr; }
+    .gov-grid { grid-template-columns: 1fr; }
+    .section { padding: 20px 18px; }
+  }
+  @media (max-width: 560px) {
+    .topbar-inner { padding: 9px 14px; }
+    .top-nav { gap: 4px; }
+    .top-nav a { font-size: 11.5px; padding: 5px 8px; }
+    .hero { padding: 36px 16px 52px; }
+    .hero-btn-wizard, .hero-btn-erp { width: 100%; min-width: 0; }
+    .wrap { padding: 0 12px 32px; }
+    .wizard-steps { grid-template-columns: 1fr; }
+    .erp-grid { grid-template-columns: 1fr; }
+    .actions .btn { width: 100%; }
+    .svg-frame { padding: 6px; }
   }
 </style>
 </head>
-<body>
+<body id="top">
 
-  <div class="hero">
-    <span class="hero-badge">🤖 AI SIDE PANEL DEMO</span>
-    <h1>レガシー基幹システムはそのまま。<br>AIサイドパネルだけを後付けする。</h1>
-    <p>
-      既存のWeb画面を改変せず、🤖ボタンから自然文検索・入力支援・要約を追加する
-      「AI-Sync Bridge」。製造業の基幹システムを題材にしたデモで試せます。
-    </p>
-  </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">🤖</span>
+        <span>AI-Sync Bridge</span>
+      </a>
+      <nav class="top-nav" aria-label="主要ナビゲーション">
+        <a class="nav-cta" href="/onboarding">接続ウィザード</a>
+        <a href="#demos">実機デモ</a>
+        <a href="#a2a">A2A 連携</a>
+        <a href="/architecture.html">構成資料</a>
+      </nav>
+    </div>
+  </header>
 
-  <div class="wrap">
-
-    <a class="arch-banner" href="/architecture.html">
-      <span class="arch-banner-icon">🧭</span>
-      <span class="arch-banner-text">
-        <b>システムアーキテクチャ資料</b>
-        <small>AIサイドパネルの仕組みを11枚のスライドで図解</small>
-      </span>
-      <span class="arch-banner-arrow">見る →</span>
-    </a>
-
-
-    <section class="easy" aria-labelledby="easy-title">
-      <h2 id="easy-title">ひと目でわかる仕組み</h2>
-      <p class="easy-lead">
-        いま使っている業務画面の横に「AIの窓口」を足すだけ。
-        画面もデータベースも作り直さず、AIは別の場所で動きます。
+  <section class="hero" aria-label="製品概要と主要アクション">
+    <div class="hero-inner">
+      <span class="hero-badge">ZERO-MODIFICATION LEGACY AI · ONBOARDING WIZARD · A2A 1.0</span>
+      <h1>既存基幹システムは、1行も直さない。<br>AIサイドパネルとA2A連邦ガバナンスを後付け。</h1>
+      <p class="hero-lead">
+        既存の業務Web画面に外付けAIパネルを差し込み、行レベル権限（ACL）と監査チェーンを維持したまま自然文検索・入力支援・システム間A2A連携を実現。FDE駐在導入向けの接続ウィザードから3システム連携の実機デモまで今すぐ体験できます。
       </p>
 
-      <div class="easy-flow">
-        <div class="easy-box easy-old">
-          <span class="ico">🏢</span>
-          <b>いまの業務システム</b>
-          今までどおりの画面とデータ。
-          <span class="tag">手を加えない</span>
-        </div>
-        <div class="easy-arrow"><span>→</span>横に追加</div>
-        <div class="easy-box easy-new">
-          <span class="ico">🤖</span>
-          <b>AIパネル</b>
-          画面右側のボタンで開く小窓。ここに質問や指示を書く。
-          <span class="tag">後から追加</span>
-        </div>
-        <div class="easy-arrow"><span>→</span>質問を渡す</div>
-        <div class="easy-box easy-new">
-          <span class="ico">🧠</span>
-          <b>AIサーバー</b>
-          業務システムとは別の場所で、質問を理解して答えを作る。
-          <span class="tag">別の場所で動く</span>
+      <div class="hero-cta-primary-row">
+        <a class="hero-btn hero-btn-wizard" href="/onboarding">
+          <span class="btn-main">🛠 旧システム接続ウィザードを開く</span>
+          <span class="btn-sub">登録不要・Sandbox Demo・最短5分で接続〜ACL検証〜デプロイ一式生成</span>
+        </a>
+        <a class="hero-btn hero-btn-erp" href="/erp/ai-panel">
+          <span class="btn-main">▶ ERP + AIパネル実機デモ</span>
+          <span class="btn-sub">13エンティティ・ロール切替・自然文検索を即体験</span>
+        </a>
+      </div>
+
+      <div class="hero-cta-aux-row">
+        <a class="hero-aux" href="/a2a-demo-guide.html">📋 A2A 5分間デモガイド</a>
+        <a class="hero-aux" href="/architecture.html">🧭 アーキテクチャ資料（11スライド）</a>
+      </div>
+
+      <div class="hero-facts">
+        <span>✓ 既存コード改修 0 行</span>
+        <span>✓ 行レベルACL・ハッシュチェーン監査</span>
+        <span>✓ SQLite / ODBC / Shift_JIS固定長 / HTTP API 対応</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+
+    <!-- 1. Zero-Modification 3-Step Mechanism & Core Values -->
+    <section class="section" id="how-it-works" aria-labelledby="how-title">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">HOW IT WORKS</span>
+          <h2 id="how-title">ゼロ改造で導入できる 3 ステップ仕組み</h2>
+          <p class="section-lead">
+            既存画面とDBには手を加えず、別プロセスの AI Bridge と外付けサイドパネルを追加するだけ。AIを停止しても基幹業務はこれまでどおり動き続けます。
+          </p>
         </div>
       </div>
 
-      <ol class="easy-steps">
-        <li>画面右側の 🤖 ボタンを押して、AIパネルを開く。</li>
-        <li>「延滞している請求を見せて」のように、ふつうの言葉で質問する。</li>
-        <li>AIが業務データを読み取り、結果や要約をパネルに表示する。</li>
-      </ol>
+      <div class="flow-grid">
+        <div class="flow-node flow-node-legacy">
+          <span class="flow-step-num">① 既存環境</span>
+          <h3>既存の業務システム</h3>
+          <p class="flow-spec">無改造・DB / CSV / API 読取専用</p>
+          <p>稼働中のERP・CRM・物流画面とデータをそのまま維持。既存コード改修やDB再設計は一切不要です。</p>
+          <span class="flow-pill">既存コード変更 0 行</span>
+        </div>
 
-      <p class="easy-point">
-        <b>ポイント：</b>AIを止めても、業務システムはこれまでどおり動きます。
-        パネルの入れ方は「ブラウザ拡張機能」と「サーバー側で自動で差し込む方式」の2通りから選べます。
-      </p>
+        <div class="flow-arrow" aria-hidden="true">
+          <span class="arr">→</span>
+          画面へ外付け
+        </div>
+
+        <div class="flow-node flow-node-panel">
+          <span class="flow-step-num">② UI レイヤー</span>
+          <h3>外付け AI Side Panel</h3>
+          <p class="flow-spec">Caddy / Nginx / ラッパー / Chrome拡張 / 1行タグ</p>
+          <p>画面右端の 🤖 ボタンから起動する小窓を自動差し込み。運用ポリシーに合わせて5方式から導入可能です。</p>
+          <span class="flow-pill">5つの搭載方式を選択</span>
+        </div>
+
+        <div class="flow-arrow" aria-hidden="true">
+          <span class="arr">→</span>
+          権限付き実行
+        </div>
+
+        <div class="flow-node flow-node-bridge">
+          <span class="flow-step-num">③ ガバナンス基盤</span>
+          <h3>Bridge + ACL &amp; 監査</h3>
+          <p class="flow-spec">行レベル権限フィルタ・ハッシュチェーン監査</p>
+          <p>既存ログインのロールを継承して権限内データのみを処理。全クエリと委譲を改ざん検知ログに記録します。</p>
+          <span class="flow-pill">独立プロセス稼働</span>
+        </div>
+      </div>
+
+      <div class="value-grid">
+        <div class="value-card">
+          <div class="value-card-head">
+            <span class="value-ico" aria-hidden="true">🔍</span>
+            <h3>探す・聞く</h3>
+          </div>
+          <span class="value-sub">自然文検索・根拠付き回答</span>
+          <p>「延滞請求」「与信超過顧客」などを日常の言葉で横断検索。類似検索・滞留債権レポートも根拠付きで即提示。</p>
+        </div>
+        <div class="value-card">
+          <div class="value-card-head">
+            <span class="value-ico" aria-hidden="true">✍️</span>
+            <h3>入力を楽にする</h3>
+          </div>
+          <span class="value-sub">自然言語入力・OCR取込</span>
+          <p>自然文の指示や帳票OCRから既存フォームへ自動入力。会社・物件情報の登録作業と転記ミスを大幅削減。</p>
+        </div>
+        <div class="value-card">
+          <div class="value-card-head">
+            <span class="value-ico" aria-hidden="true">🛡️</span>
+            <h3>守る・つなぐ</h3>
+          </div>
+          <span class="value-sub">行レベルACL・A2A権限縮退・人間承認</span>
+          <p>ロール別の厳格なデータ遮断、システム越境時の権限縮退、書き込み前の人間承認（HITL）で安全に連携。</p>
+        </div>
+      </div>
     </section>
 
-    <div class="concept">
-      <b>このデモについて</b> —
-      Chrome拡張（または埋め込みスクリプト）がレガシー画面にAIサイドパネルを注入し、
-      別プロセスのAI APIサーバーが機能を提供します。Chrome拡張ならレガシー側のコード変更は不要で、埋め込み方式はアプリの起動処理に数行の追加が必要です。
-      <div class="concept-cols">
-        <div class="concept-col"><b>探す・聞く</b>自然文検索・類似検索・AIチャット</div>
-        <div class="concept-col"><b>入力を楽にする</b>自然言語入力・OCR取込</div>
-        <div class="concept-col"><b>見落とさない</b>予測分析・アラート・与信/滞留債権レポート</div>
-      </div>
-    </div>
-
-    <p class="section-title">デモ環境</p>
-
-    <div class="cards">
-
-      <div class="card">
-        <span class="card-tag">LEGACY ERP</span>
-        <h2>製造業向け基幹システム</h2>
-        <p class="card-sub">顧客・受注・在庫・仕入・売掛買掛を扱う、BtoB向け一般ERP業務のデモです。</p>
-        <ul>
-          <li><b>業務データ:</b> 顧客/受注/商品在庫/仕入先/見積/請求/発注/物件 など13エンティティ</li>
-          <li><b>AI検索の例:</b> 「与信限度額が100万円を超える顧客を、限度額の高い順に5件」</li>
-          <li><b>専用機能:</b> 会社検索・物件検索(外部情報から登録用データを自動生成)</li>
-          <li><b>権限:</b> 入る前にロール(営業/経理/管理者など)を選び、画面の表示とAI検索の対象範囲が変わります</li>
-        </ul>
-        <div class="card-actions">
-          <a class="btn btn-primary" href="/erp/ai-panel">ERPデモを開く</a>
-          <a class="btn btn-secondary" href="/erp/home">メインメニュー</a>
+    <!-- 2. Featured FDE Tool: Onboarding Wizard -->
+    <section class="section section-wizard" id="onboarding" aria-labelledby="wizard-title">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow eyebrow-teal">FDE 駐在交付・導入ウィザード · ONBOARDING WIZARD</span>
+          <h2 id="wizard-title">現場の旧システムへ、6ステップで接続・ACL検証・資材生成まで完結</h2>
+          <p class="section-lead">
+            導入エンジニア（FDE）や情報システム部門が、手作業の設定ファイル記述なしで接続設計から権限差シミュレーション、デプロイ一式の出力までを一気通貫で完了できます。
+          </p>
         </div>
       </div>
 
-      <div class="card">
-        <span class="card-tag">A2A 連携 · LEGACY CRM ＋ 物流</span>
-        <h2>システムをまたぐ質問を、データを渡さずに答える</h2>
-        <p class="card-sub">営業・クレーム管理の CRM と、出荷・倉庫を扱う物流システムを ERP とは別のシステムとして置き、Agent 同士(A2A)で問い合わせるデモです。DB や権限は共有しません。</p>
-        <ul>
-          <li><b>連携の例:</b> 「山田商事の ORD1015 にクレームは来ている？顧客ランクは？」— ERP の営業担当が、CRM の Agent に聞いて答えを並べます</li>
-          <li><b>境界:</b> 相手の DB や検索には触れず、相手 Agent が自分の権限の範囲で出した結論だけを受け取ります。機密契約(違約金)や人事情報は相手に渡りません</li>
-          <li><b>委譲の方針:</b> どのロールが相手システムに問い合わせられるかを導入先で決めます(営業は可、人事・法務は不可)</li>
-          <li><b>多段委譲:</b> CRM と物流は直接つながっていません。CRM の質問は ERP が物流へ中継し、物流は中継された依頼を<b>権限を縮退</b>して評価します(配送状況は見せるが倉庫在庫は見せない)</li>
-          <li><b>統合回答:</b> 3つの Agent の結論だけから1つの回答を作り、根拠の Agent を文ごとに示します</li>
-          <li><b>監査:</b> 各システムがそれぞれのハッシュチェーン監査ログに委譲・中継を記録します</li>
-          <li><b>旧システムは無改造:</b> CRM・物流の業務画面のコードには手を入れず、起動コマンドの差し替えだけで ERP と同じ AI パネルを外付けしています(右下の 🤖 から開きます)</li>
-        </ul>
-        <div class="card-actions">
-          <a class="btn btn-primary" href="/crm/">CRM × A2A デモを開く</a>
-          <a class="btn btn-primary" href="/logistics/">物流 × A2A デモを開く</a>
-          <a class="btn btn-secondary" href="/erp/">ERP 側から試す(権限検索タブ)</a>
+      <div class="source-badges" aria-label="対応データソース">
+        <span class="source-badge">🗄️ SQLite / ODBC <small>既存RDB読取接続</small></span>
+        <span class="source-badge">📄 Shift_JIS (cp932) 夜間バッチ固定長 <small>桁位置・文字コード自動解析</small></span>
+        <span class="source-badge">🔌 HTTP / REST API <small>既存内部APIスキーマ連携</small></span>
+      </div>
+
+      <ol class="wizard-steps">
+        <li class="wizard-step">
+          <span class="step-num">1</span>
+          <div>
+            <b>搭載方式選択</b>
+            <span>Caddy・Nginx・起動ラッパー・Chrome拡張・1行タグから現場制約に合う差し込み方式を選択。</span>
+          </div>
+        </li>
+        <li class="wizard-step">
+          <span class="step-num">2</span>
+          <div>
+            <b>認証引継ぎ</b>
+            <span>既存Cookie・認証ヘッダー・SSOセッションからユーザーIDとロールを安全に継承。</span>
+          </div>
+        </li>
+        <li class="wizard-step">
+          <span class="step-num">3</span>
+          <div>
+            <b>DB / 固定長 / API 自動検出</b>
+            <span>SQLite/ODBC・Shift_JIS(cp932)固定長・HTTP APIを読み取り、項目定義を自動推定。</span>
+          </div>
+        </li>
+        <li class="wizard-step">
+          <span class="step-num">4</span>
+          <div>
+            <b>クリックで項目 &amp; ACL設定</b>
+            <span>画面クリックだけで検索対象カラム・機密マスク・ロール別の閲覧許可ルールを設定。</span>
+          </div>
+        </li>
+        <li class="wizard-step">
+          <span class="step-num">5</span>
+          <div>
+            <b>Dry-Run 多権限比較</b>
+            <span>営業・経理・管理者など複数ロールの検索結果を並べて比較し、権限漏れを事前検証。</span>
+          </div>
+        </li>
+        <li class="wizard-step">
+          <span class="step-num">6</span>
+          <div>
+            <b>ライブ体験 &amp; ZIP一括ダウンロード</b>
+            <span>Sandboxで即座に動作を確認し、本番導入用の設定・プロキシ資材一式をZIPで出力。</span>
+          </div>
+        </li>
+      </ol>
+
+      <div class="wizard-cta-bar">
+        <div class="wizard-cta-note">
+          <b>まずは登録不要の Sandbox Demo で6ステップを一通り体験</b>
+          サンプルDB・固定長データ内蔵。最短5分で接続設定から権限比較・ZIP出力まで試せます。
+        </div>
+        <a class="btn btn-teal btn-lg" href="/onboarding">🛠 旧システム接続ウィザードを開く →</a>
+      </div>
+    </section>
+
+    <!-- 3. Live Demos Section Header -->
+    <div class="demos-heading" id="demos">
+      <h2>実機ライブデモ環境</h2>
+      <p>画面右端の 🤖 ボタンから AI サイドパネルの全機能をブラウザ上でそのまま試せます</p>
+    </div>
+
+    <!-- 3A. Single-System Legacy ERP Demo -->
+    <section class="section" aria-labelledby="erp-demo-title">
+      <span class="eyebrow">SINGLE SYSTEM · LEGACY ERP</span>
+      <h2 id="erp-demo-title">製造業向け基幹システム（ERP）＋ 外付けAIサイドパネル</h2>
+      <p class="section-lead">
+        顧客・受注・在庫・仕入・売掛買掛を扱う BtoB 一般ERPのライブ環境。既存画面はそのままに、ロール連動の自然文検索と登録支援を実機で体験できます。
+      </p>
+
+      <div class="erp-grid">
+        <div class="erp-chip">
+          <b>13エンティティ横断</b>
+          <span>顧客・受注・在庫・仕入先・見積・請求・発注・物件などを自然文で一括検索。</span>
+        </div>
+        <div class="erp-chip">
+          <b>ロール別 ACL 連動</b>
+          <span>営業・経理・管理者などのロール切替で画面表示とAI検索対象範囲が即変化。</span>
+        </div>
+        <div class="erp-chip">
+          <b>自然文検索の例</b>
+          <span>「与信限度額が100万円を超える顧客を、限度額の高い順に5件」</span>
+        </div>
+        <div class="erp-chip">
+          <b>会社・物件登録支援</b>
+          <span>外部情報や自然文指示から、会社・物件マスタ登録用データを自動生成。</span>
         </div>
       </div>
 
-    </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="/erp/ai-panel">▶ ERPデモを開く</a>
+        <a class="btn btn-secondary" href="/erp/home">メインメニュー</a>
+      </div>
+    </section>
 
-    <p class="note">
-      データは自動生成されたデモ用サンプルであり、実在の企業・個人とは関係ありません。<br>
-      画面右側の🤖ボタンから、AIサイドパネルの全機能をいつでも試せます。
+    <!-- 3B. A2A 1.0 Federated 3-System Demo -->
+    <section class="section section-a2a" id="a2a" aria-labelledby="a2a-demo-title">
+      <span class="eyebrow eyebrow-amber">A2A 1.0 連邦ガバナンス · ERP × CRM × 物流（3システム独立）</span>
+      <h2 id="a2a-demo-title">システムをまたぐ質問を、データも権限も渡さずに答える</h2>
+      <p class="section-lead">
+        営業・クレーム管理の CRM、基幹の ERP、出荷・倉庫の物流を独立システムとして配置し、Agent 同士（A2A）で問い合わせる実機デモ。DB・権限は一切共有せず、既存コード無改造のまま外付け AI パネルで連邦連携します。
+      </p>
+
+      <!-- Responsive Inline SVG Topology Diagram -->
+      <div class="svg-frame">
+        <svg viewBox="0 0 880 390" role="img" aria-labelledby="a2a-svg-title a2a-svg-desc" xmlns="http://www.w3.org/2000/svg">
+          <title id="a2a-svg-title">A2A 1.0 連邦3システム連携アーキテクチャ図（CRM → ERP → 物流）</title>
+          <desc id="a2a-svg-desc">CRMと物流は直接接続されておらず、CRMからのA2A委譲はERP基幹ハブを介して多段中継され、物流側で権限縮退されます。配送状況は回答許可されますが、倉庫在庫・機密契約・人事情報は境界で自動遮断され、各システムは独立したDBとハッシュチェーン監査を保持します。</desc>
+          <defs>
+            <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="122%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f2c52" flood-opacity="0.09"/>
+            </filter>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2a78d6"/>
+            </marker>
+            <marker id="arrowBlueLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7aaae3"/>
+            </marker>
+            <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f9d78"/>
+            </marker>
+            <marker id="arrowTealLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#6cc9ae"/>
+            </marker>
+          </defs>
+
+          <!-- Canvas background -->
+          <rect x="0" y="0" width="880" height="390" rx="12" fill="#f7faff"/>
+
+          <!-- NO DIRECT CONNECTION ARC: CRM <-> Logistics -->
+          <path d="M 135 84 C 135 20, 745 20, 745 84" fill="none" stroke="#d1425f" stroke-width="2.2" stroke-dasharray="7 5"/>
+          <circle cx="135" cy="84" r="4" fill="#d1425f"/>
+          <circle cx="745" cy="84" r="4" fill="#d1425f"/>
+          <rect x="295" y="13" width="290" height="28" rx="14" fill="#fff1f3" stroke="#f0a8b8" stroke-width="1.3"/>
+          <text x="440" y="31.5" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="12.5" font-weight="800" fill="#b91c41">✕ 直接接続なし（CRM ↔ 物流）</text>
+
+          <!-- LEFT NODE: CRM -->
+          <g filter="url(#cardShadow)">
+            <rect x="24" y="88" width="222" height="158" rx="12" fill="#ffffff" stroke="#2a78d6" stroke-width="1.8"/>
+            <path d="M 36 88 H 234 A 12 12 0 0 1 246 100 V 122 H 24 V 100 A 12 12 0 0 1 36 88 Z" fill="#eaf2fd"/>
+          </g>
+          <text x="135" y="110" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="14" font-weight="800" fill="#17497e">CRM（営業・クレーム）</text>
+          <rect x="38" y="132" width="194" height="24" rx="6" fill="#f2f7fe"/>
+          <text x="135" y="148" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.5" font-weight="700" fill="#1b2430">営業ロール起点 · クレーム管理</text>
+          <text x="135" y="175" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.2" fill="#546072">既存画面無改造 · 🤖外付けパネル</text>
+          <line x1="40" y1="189" x2="230" y2="189" stroke="#e4ecf6" stroke-width="1"/>
+          <rect x="36" y="198" width="198" height="36" rx="8" fill="#f0f5fb" stroke="#d4e0ef" stroke-width="1"/>
+          <text x="135" y="213" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11" font-weight="800" fill="#17497e">🗄️ 独立 DB（非共有）</text>
+          <text x="135" y="227" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#546072">独立ハッシュチェーン監査</text>
+
+          <!-- ARROW 1: CRM -> ERP -->
+          <rect x="250" y="121" width="75" height="22" rx="11" fill="#eaf2fd" stroke="#b9d3f3" stroke-width="1"/>
+          <text x="287.5" y="136" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11" font-weight="800" fill="#17497e">A2A 委譲</text>
+          <line x1="250" y1="154" x2="321" y2="154" stroke="#2a78d6" stroke-width="2.6" marker-end="url(#arrowBlue)"/>
+          <text x="287.5" y="172" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" font-weight="600" fill="#546072">結論のみ返却</text>
+          <line x1="323" y1="185" x2="253" y2="185" stroke="#7aaae3" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arrowBlueLight)"/>
+
+          <!-- CENTER NODE: ERP (Hub) -->
+          <g filter="url(#cardShadow)">
+            <rect x="329" y="88" width="222" height="158" rx="12" fill="#ffffff" stroke="#17497e" stroke-width="2.2"/>
+            <path d="M 341 88 H 539 A 12 12 0 0 1 551 100 V 122 H 329 V 100 A 12 12 0 0 1 341 88 Z" fill="#17497e"/>
+          </g>
+          <text x="440" y="110" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="14" font-weight="800" fill="#ffffff">ERP（基幹 Hub）</text>
+          <rect x="343" y="132" width="194" height="24" rx="6" fill="#eaf2fd"/>
+          <text x="440" y="148" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.5" font-weight="800" fill="#17497e">多段中継 · 委譲ポリシー判定</text>
+          <text x="440" y="175" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.2" fill="#546072">受注・与信・請求・契約 (13系統)</text>
+          <line x1="345" y1="189" x2="535" y2="189" stroke="#e4ecf6" stroke-width="1"/>
+          <rect x="341" y="198" width="198" height="36" rx="8" fill="#f0f5fb" stroke="#d4e0ef" stroke-width="1"/>
+          <text x="440" y="213" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11" font-weight="800" fill="#17497e">🗄️ 独立 DB（非共有）</text>
+          <text x="440" y="227" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#546072">独立ハッシュチェーン監査</text>
+
+          <!-- ARROW 2: ERP -> Logistics (Attenuated Relay) -->
+          <rect x="554" y="115" width="77" height="30" rx="8" fill="#e6f7f2" stroke="#9bdcc9" stroke-width="1"/>
+          <text x="592.5" y="128" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" font-weight="800" fill="#0a6c52">多段中継</text>
+          <text x="592.5" y="141" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" font-weight="800" fill="#c8631f">権限縮退</text>
+          <line x1="555" y1="154" x2="626" y2="154" stroke="#0f9d78" stroke-width="2.6" marker-end="url(#arrowTeal)"/>
+          <text x="592.5" y="172" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" font-weight="600" fill="#546072">権限を縮退</text>
+          <line x1="628" y1="185" x2="558" y2="185" stroke="#6cc9ae" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arrowTealLight)"/>
+
+          <!-- Vertical dotted drop connecting relay boundary to governance panel -->
+          <line x1="592.5" y1="192" x2="592.5" y2="264" stroke="#c8631f" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <circle cx="592.5" cy="264" r="3.5" fill="#c8631f"/>
+
+          <!-- RIGHT NODE: Logistics -->
+          <g filter="url(#cardShadow)">
+            <rect x="634" y="88" width="222" height="158" rx="12" fill="#ffffff" stroke="#0f9d78" stroke-width="1.8"/>
+            <path d="M 646 88 H 844 A 12 12 0 0 1 856 100 V 122 H 634 V 100 A 12 12 0 0 1 646 88 Z" fill="#e6f7f2"/>
+          </g>
+          <text x="745" y="110" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="14" font-weight="800" fill="#0a6c52">Logistics（出荷・倉庫）</text>
+          <rect x="648" y="132" width="194" height="24" rx="6" fill="#edf9f5"/>
+          <text x="745" y="148" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.5" font-weight="700" fill="#0a6c52">中継依頼を縮退権限で評価</text>
+          <text x="745" y="175" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.2" fill="#546072">出荷手配・配送追跡・倉庫在庫</text>
+          <line x1="650" y1="189" x2="840" y2="189" stroke="#e4ecf6" stroke-width="1"/>
+          <rect x="646" y="198" width="198" height="36" rx="8" fill="#edf8f4" stroke="#c5e8dc" stroke-width="1"/>
+          <text x="745" y="213" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11" font-weight="800" fill="#0a6c52">🗄️ 独立 DB（非共有）</text>
+          <text x="745" y="227" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#546072">独立ハッシュチェーン監査</text>
+
+          <!-- PERMISSION ATTENUATION & ACL BOUNDARY PANEL -->
+          <rect x="24" y="266" width="832" height="76" rx="10" fill="#ffffff" stroke="#c8631f" stroke-width="1.6" stroke-dasharray="6 4"/>
+          <!-- Left Label -->
+          <rect x="38" y="282" width="178" height="44" rx="8" fill="#fff4eb" stroke="#f0c8a0" stroke-width="1"/>
+          <text x="127" y="301" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="12" font-weight="800" fill="#9a4612">🔒 権限縮退 &amp; ACL 境界</text>
+          <text x="127" y="317" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#9a4612">越境・中継時の自動制御</text>
+          <!-- Allowed Pill -->
+          <rect x="228" y="282" width="232" height="44" rx="8" fill="#eafaf4" stroke="#9bdcc9" stroke-width="1"/>
+          <text x="344" y="301" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="12" font-weight="800" fill="#0a6c52">✓ 配送状況 OK（結論のみ統合）</text>
+          <text x="344" y="317" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#1b5e4b">配送状況・顧客ランク・クレーム有無</text>
+          <!-- Blocked Pill -->
+          <rect x="472" y="282" width="370" height="44" rx="8" fill="#fff1f3" stroke="#f0a8b8" stroke-width="1"/>
+          <text x="657" y="301" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="12" font-weight="800" fill="#b91c41">✕ 倉庫在庫・機密契約・人事情報 遮断</text>
+          <text x="657" y="317" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="10.5" fill="#931c36">倉庫在庫 · 違約金等の機密契約 · 人事情報 · 相手DB参照</text>
+
+          <!-- Footer isolation note inside SVG -->
+          <text x="440" y="370" text-anchor="middle" font-family="-apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-size="11.5" font-weight="600" fill="#546072">※ 各システムは DB・権限を一切共有せず独立稼働。3つの Agent の結論のみを統合し、文ごとに根拠システムを明示します。</text>
+        </svg>
+      </div>
+
+      <!-- 4 Governance Badge Cards -->
+      <div class="gov-grid">
+        <div class="gov-card gov-teal">
+          <span class="gov-ico" aria-hidden="true">📉</span>
+          <div>
+            <b>多段ホップ権限縮退</b>
+            <p>CRM と物流は非接続。ERP 経由で中継された問い合わせは物流側で権限を自動縮退し、配送状況のみ回答して倉庫在庫は遮断します。</p>
+          </div>
+        </div>
+        <div class="gov-card gov-red">
+          <span class="gov-ico" aria-hidden="true">🛡️</span>
+          <div>
+            <b>機密攻防（ACL Probe）</b>
+            <p>相手の DB や検索画面には一切触れず、委譲ポリシー（営業可・人事/法務不可）と機密境界で違約金・人事情報の漏洩を防御します。</p>
+          </div>
+        </div>
+        <div class="gov-card gov-amber">
+          <span class="gov-ico" aria-hidden="true">✋</span>
+          <div>
+            <b>書き込み人間承認（HITL）</b>
+            <p>データ更新を伴うシステム間連携は即時実行せず承認キューで一時保留。担当者の明示的承認後にのみ反映されます。</p>
+          </div>
+        </div>
+        <div class="gov-card">
+          <span class="gov-ico" aria-hidden="true">👁️</span>
+          <div>
+            <b>四眼統制 &amp; 独立監査チェーン</b>
+            <p>委譲ポリシー変更時の起案・承認分離（四眼統制）と、各システム独立の改ざん検知ハッシュチェーン監査ログを標準実装しています。</p>
+          </div>
+        </div>
+      </div>
+
+      <p class="prompt-sample">
+        <b>💬 質問デモ例：</b>「山田商事の ORD1015 にクレームは来ている？顧客ランクと配送状況は？」— ERP・CRM・物流それぞれの Agent が自権限の範囲で出した結論だけを統合し、回答の各文に根拠システムを表示します。
+      </p>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="/crm/">CRM × A2A デモを開く</a>
+        <a class="btn btn-primary" href="/logistics/">物流 × A2A デモを開く</a>
+        <a class="btn btn-secondary" href="/erp/">ERP 側から試す (権限検索タブ)</a>
+        <a class="btn btn-guide" href="/a2a-demo-guide.html">📋 5分間ライブデモ手順書を見る</a>
+      </div>
+    </section>
+
+    <p class="demo-note">
+      表示データは自動生成されたデモ用サンプルであり、実在の企業・個人とは関係ありません。<br>
+      各デモ画面の右側にある 🤖 ボタンから、AIサイドパネルの全機能をいつでも操作できます。
     </p>
 
-  </div>
+    <div class="ai-code-notice">
+      <strong>※ 本サイトおよびデモシステムのコードはすべて AI によって生成されています / 本网站及演示系统的所有代码均由 AI 生成</strong>
+    </div>
 
+  </main>
 
-<div class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:16px 12px 20px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.9"><a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">隐私政策 / プライバシー</a> · <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">关于 / 運営者情報</a> · <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">联系 / お問い合わせ</a> · <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a></div>
+  <footer class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:14px 12px 24px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.92">
+    <a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">隐私政策 / プライバシー</a> ·
+    <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">关于 / 運営者情報</a> ·
+    <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">联系 / お問い合わせ</a> ·
+    <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a>
+  </footer>
+
 </body>
 </html>

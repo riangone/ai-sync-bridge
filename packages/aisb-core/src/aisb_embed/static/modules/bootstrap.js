@@ -40,6 +40,7 @@
     renderStatusDistributionChart: window.AISB.domBase.renderStatusDistributionChart,
     LEGACY_ENTITIES: window.AISB.configBase.LEGACY_ENTITIES,
     INSTANCE: window.AISB.configBase.INSTANCE,
+    BRIDGE_SAMPLE_QUERIES: window.AISB.configBase.BRIDGE_SAMPLE_QUERIES || null,
     detectLegacyContext: () => window.AISB.domBase.detectLegacyContext(window.AISB.configBase.LEGACY_ENTITIES),
     runInsight: client.runInsight,
     postJson: client.postJson,
