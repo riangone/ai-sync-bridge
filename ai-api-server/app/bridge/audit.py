@@ -30,6 +30,12 @@ class AuditLog:
 
     def append(self, kind: str, actor: str, *, source=None, entity=None, ref=None, detail: dict | None = None) -> str:
         """呼び出し側のトランザクション内でも単独でも使える(RLockで直列化)。"""
+        return self.append_receipt(kind, actor, source=source, entity=entity, ref=ref, detail=detail)["hash"]
+
+    def append_receipt(self, kind: str, actor: str, *, source=None, entity=None, ref=None,
+                       detail: dict | None = None) -> dict:
+        """append と同じだが {seq, hash} を返す。A2A では相手にこの「受領証」を返し、相手は自分の
+        チェーンに書き留める(相互アンカー: どちらか片方だけ書き換えても突き合わせで分かる)。"""
         with self.store.lock:
             row = self.store.conn.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
             prev = row["hash"] if row else GENESIS
@@ -38,12 +44,25 @@ class AuditLog:
                 "source": source, "entity": entity, "ref": ref, "detail": detail or {},
             }
             h = _digest(prev, body)
-            self.store.conn.execute(
+            cur = self.store.conn.execute(
                 "INSERT INTO audit(ts, kind, actor, source, entity, ref, detail, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?,?)",
                 (body["ts"], kind, actor, source, entity, ref,
                  json.dumps(body["detail"], ensure_ascii=False, sort_keys=True), prev, h),
             )
-            return h
+            return {"seq": cur.lastrowid, "hash": h}
+
+    def by_ref(self, ref: str, limit: int = 200) -> list[dict]:
+        """ref(A2A では trace_id)で引く。古い順。"""
+        with self.store.lock:
+            rows = self.store.conn.execute(
+                "SELECT * FROM audit WHERE ref=? ORDER BY seq LIMIT ?", (ref, max(1, min(limit, 1000)))
+            ).fetchall()
+        return [{**dict(r), "detail": json.loads(r["detail"])} for r in rows]
+
+    def record(self, seq: int) -> dict | None:
+        with self.store.lock:
+            r = self.store.conn.execute("SELECT * FROM audit WHERE seq=?", (seq,)).fetchone()
+        return {**dict(r), "detail": json.loads(r["detail"])} if r else None
 
     def query(self, kind: str | None = None, limit: int = 100, since_seq: int = 0) -> list[dict]:
         sql = "SELECT * FROM audit WHERE seq > ?"

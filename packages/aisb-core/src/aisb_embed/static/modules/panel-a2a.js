@@ -66,8 +66,9 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
 
   el.innerHTML = `
     <div style="display:flex;gap:4px;margin-bottom:8px">
-      <button type="button" class="aisb-a2a-subtab" data-sub="ask" style="flex:1;font-size:11.5px;font-weight:700;padding:5px 8px">🤝 連携デモ</button>
-      <button type="button" class="aisb-a2a-subtab" data-sub="gov" style="flex:1;font-size:11.5px;font-weight:700;padding:5px 8px">🛡️ 発見・認証・管理</button>
+      <button type="button" class="aisb-a2a-subtab" data-sub="ask" style="flex:1;font-size:11px;font-weight:700;padding:5px 6px">🤝 連携デモ</button>
+      <button type="button" class="aisb-a2a-subtab" data-sub="ctrl" style="flex:1;font-size:11px;font-weight:700;padding:5px 6px">⚡ 承認・統制</button>
+      <button type="button" class="aisb-a2a-subtab" data-sub="gov" style="flex:1;font-size:11px;font-weight:700;padding:5px 6px">🛡️ 発見・管理</button>
     </div>
 
     <!-- サブビュー1: 連携デモ -->
@@ -99,7 +100,57 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
       <div id="aisb-a2a-results"></div>
     </div>
 
-    <!-- サブビュー2: 発見・認証・管理（ライフサイクル実操台） -->
+    <!-- サブビュー2: 承認・統制・可観測性 (Playbook / 書込承認 / 四眼方針 / 監査チェーン) -->
+    <div id="aisb-a2a-view-ctrl" style="display:none;font-size:11.5px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="color:#444"><b>実行統制・承認・可観測性</b></span>
+        <button id="aisb-ctrl-refresh" type="button" style="font-size:10.5px;padding:2px 8px">↻ すべて更新</button>
+      </div>
+
+      <!-- A. Playbook (照会→書込提案) -->
+      <div class="aisb-card" style="margin-bottom:8px">
+        <b>① 業務 Playbook（照会 → 書込提案）</b>
+        <div style="color:#555;margin:4px 0">複数システムを横断して照会し、必要な更新を「承認待ちの書込提案」として起票します。</div>
+        <div id="aisb-ctrl-playbooks"></div>
+        <div id="aisb-ctrl-pb-out" style="margin-top:6px"></div>
+      </div>
+
+      <!-- B. 書込アクション承認 (Human-in-the-Loop) -->
+      <div class="aisb-card" style="margin-bottom:8px">
+        <b>② 書込アクション承認 (Human-in-the-Loop)</b>
+        <div style="color:#555;margin:4px 0">他 Agent からの書込提案は自動実行せず、受信側担当者の承認後に実行・取消(Undo)できます。</div>
+        <div style="display:flex;gap:4px;align-items:center;margin-bottom:6px">
+          <span style="font-size:10.5px;color:#555">承認者ロール:</span>
+          <select id="aisb-ctrl-approver" style="font-size:11px;padding:2px 4px"></select>
+        </div>
+        <div id="aisb-ctrl-approvals"></div>
+        <div id="aisb-ctrl-outbound" style="margin-top:6px"></div>
+      </div>
+
+      <!-- C. 方針変更の四眼承認 (Policy Governance) -->
+      <div class="aisb-card" style="margin-bottom:8px">
+        <b>③ 方針変更の四眼承認 (4-Eyes Policy)</b>
+        <div style="color:#555;margin:4px 0">信頼ルール変更は申請者と別の承認者が必要です（同一人物の自己承認は拒否されます）。</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+          <select id="aisb-ctrl-pol-actor" style="font-size:10.5px;padding:2px 4px"></select>
+          <select id="aisb-ctrl-pol-peer" style="font-size:10.5px;padding:2px 4px"></select>
+          <select id="aisb-ctrl-pol-field" style="font-size:10.5px;padding:2px 4px"></select>
+          <input id="aisb-ctrl-pol-val" type="text" placeholder="新しい値 (例: active / 2)" style="font-size:10.5px;padding:2px 4px;width:130px" />
+          <button id="aisb-ctrl-pol-propose" type="button" style="font-size:10.5px;padding:2px 8px">📝 変更申請</button>
+        </div>
+        <div id="aisb-ctrl-pol-msg" style="margin-bottom:4px"></div>
+        <div id="aisb-ctrl-pol-list"></div>
+      </div>
+
+      <!-- D. 可観測性 & 監査チェーン -->
+      <div class="aisb-card" style="margin-bottom:4px">
+        <b>④ 可観測性 ＆ 監査ハッシュチェーン</b>
+        <div style="color:#555;margin:4px 0">A2A 呼び出し件数・拒否/遮断数・改ざん検知チェーンの検証状態を表示します。</div>
+        <div id="aisb-ctrl-metrics"></div>
+      </div>
+    </div>
+
+    <!-- サブビュー3: 発見・認証・管理（ライフサイクル実操台） -->
     <div id="aisb-a2a-view-gov" style="display:none;font-size:11.5px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <span style="color:#444"><b>Agent ライフサイクル操作デモ</b></span>
@@ -218,16 +269,17 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
   }
 
   function switchSubtab(sub) {
-    const isAsk = sub === "ask";
-    $("#aisb-a2a-view-ask").style.display = isAsk ? "" : "none";
-    $("#aisb-a2a-view-gov").style.display = isAsk ? "none" : "";
+    $("#aisb-a2a-view-ask").style.display = sub === "ask" ? "" : "none";
+    $("#aisb-a2a-view-ctrl").style.display = sub === "ctrl" ? "" : "none";
+    $("#aisb-a2a-view-gov").style.display = sub === "gov" ? "" : "none";
     el.querySelectorAll(".aisb-a2a-subtab").forEach((b) => {
       const active = b.dataset.sub === sub;
       b.style.background = active ? "#1e3a5f" : "#f1f5f9";
       b.style.color = active ? "#fff" : "#334155";
       b.style.border = "1px solid " + (active ? "#1e3a5f" : "#cbd5e1");
     });
-    if (isAsk) loadPeers();
+    if (sub === "ask") loadPeers();
+    else if (sub === "ctrl") loadControlPlane();
     else loadGovernance();
   }
 
@@ -605,23 +657,58 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
       return;
     }
     const seq = ++reqSeq;
+    const KIND = { local: "自システム検索", delegate: "A2A 委譲", relay: "中継", synthesize: "統合回答" };
     const peerNames = (peerInfo.peers || []).map((p) => peerLabel(p.name)).join(" / ") || "Peer";
     const synthesize = $("#aisb-a2a-synth").checked;
-    out.innerHTML = `<div class="aisb-card"><b>A2A 連携回答を実行中...</b>
-      <div style="color:#666;font-size:11.5px;margin-top:4px">① 自システム(${esc(peerInfo.agent || SELF)})の権限検索と、② ${esc(peerNames)} Agent への A2A 質問委譲を並列実行しています...</div></div>`;
+    const live = new Map();
+    const paintLive = () => {
+      const items = [...live.values()];
+      const cards = items.map((h) => `<div style="padding:6px 8px;border-radius:6px;background:${h.state === "completed" ? "#ecfdf5" : h.state === "working" ? "#eff6ff" : "#fef2f2"};border:1px solid #e2e8f0">
+        <b>${esc(peerLabel(h.agent || h.hop || "Agent"))}</b> <span style="font-size:10px;color:#475569">${esc(KIND[h.kind] || h.kind || "A2A")}</span>
+        <span style="float:right;font-size:10px">${h.state === "working" ? "⏳ 実行中" : h.state === "completed" ? "✓ 完了" : `⚠ ${esc(h.state || "更新")}`}</span>
+        ${h.attenuated ? `<div style="font-size:10px;margin-top:3px">権限縮退: <code>${esc((h.effective_roles || []).join(", "))}</code></div>` : ""}
+      </div>`).join("");
+      const liveContent = cards || "開始しています...";
+      out.innerHTML = `<div class="aisb-card"><b>🔄 A2A 実行中</b><div style="font-size:10.5px;color:#64748b;margin:3px 0 6px">ローカル検索と各 Agent への委譲を並行処理しています。</div><div style="display:grid;gap:4px">${liveContent}</div></div>`;
+    };
+    const consumeEvent = (ev) => {
+      if (!ev || ev.type !== "hop") return;
+      const key = `${ev.kind}:${ev.agent || ev.hop || ""}`;
+      live.set(key, ev);
+      paintLive();
+    };
 
     try {
-      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/federated-ask`, {
+      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/federated-ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ persona: ME.id, question: q, synthesize }),
       });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`${res.status} ${d.detail || ""}`.trim());
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(`${res.status} ${err.detail || ""}`.trim());
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "", d = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n"); buffer = frames.pop() || "";
+        for (const frame of frames) {
+          const line = frame.split("\n").find((x) => x.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === "error") throw new Error(`${ev.status} ${ev.detail}`);
+          if (ev.type === "result") d = ev.result;
+          else consumeEvent(ev);
+        }
+      }
+      if (!d) throw new Error("A2A stream ended without a result");
       if (seq !== reqSeq) return;
 
       const loc = d.local || {};
-      const KIND = { local: "自システム検索", delegate: "A2A 委譲", relay: "中継", synthesize: "統合回答" };
       const traceRowsHtml = (d.trace || [])
         .map((t) => {
           const ok = t.status === "completed";
@@ -640,6 +727,26 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
             <td style="padding:2px 4px;color:#555">${extraHtml}</td></tr>`;
         })
         .join("");
+      const hops = [];
+      for (const t of (d.trace || [])) {
+        const path = Array.isArray(t.path) ? t.path : [];
+        const node = path[path.length - 1] || t.agent || t.peer;
+        if (node && !hops.includes(node)) hops.push(node);
+      }
+      if (!hops.length) hops.push(peerInfo.agent || SELF);
+      const hopCards = hops.map((name, idx) => {
+        const related = (d.trace || []).filter((t) => (t.path || []).includes(name));
+        const denied = related.some((t) => ["rejected", "blocked", "forbidden", "failed"].includes(t.status));
+        const attenuation = related.find((t) => t.attenuated);
+        const title = idx === 0 ? "依頼元" : (idx === hops.length - 1 ? "回答先" : "中継Agent");
+        return `<div style="flex:1;min-width:118px;padding:8px;border:1px solid ${denied ? "#fecaca" : "#bfdbfe"};border-radius:8px;background:${denied ? "#fef2f2" : "#eff6ff"}">
+          <div style="font-size:10px;color:#64748b">${esc(title)} · ${idx + 1}</div><b style="font-size:12px">${esc(peerLabel(name))}</b>
+          <div style="font-size:10px;margin-top:4px;color:${denied ? "#b91c1c" : "#166534"}">${denied ? "判定あり" : "独立して権限判定"}</div>
+          ${attenuation ? `<div style="font-size:10px;margin-top:3px">縮退ロール: <code>${esc((attenuation.effective_roles || []).join(", "))}</code></div>` : ""}
+        </div>${idx < hops.length - 1 ? `<div aria-hidden="true" style="align-self:center;color:#64748b;font-size:18px">→</div>` : ""}`;
+      }).join("");
+      const safeHopCards = hopCards;
+      const routeHtml = `<div class="aisb-card" style="margin-bottom:6px"><b>今回の通信経路</b><div style="display:flex;align-items:stretch;gap:5px;overflow-x:auto;margin-top:7px">${safeHopCards}</div><div style="font-size:10.5px;color:#64748b;margin-top:6px">各システムは自分のDBだけを検索し、受け取った結論だけを次のAgentへ渡します。</div></div>`;
       const traceHtml = traceRowsHtml
         ? `<div class="aisb-card" style="font-size:11px">
             <b>🧭 実行トレース</b> <span style="color:#666">（各ホップは相手側で独立に権限判定・監査されます）</span>
@@ -655,7 +762,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
         : "";
       const cites = (loc.citations || []).map((c) => `<li>[${esc(String(c.n))}] ${refLabel(c)}</li>`).join("");
 
-      let html = synthHtml + traceHtml + `
+      let html = routeHtml + synthHtml + traceHtml + `
         <div class="aisb-card" style="border-left:3px solid #2563eb">
           <div><b>① ${esc(d.agent || SELF_LOCAL)}</b> <span style="color:#666;font-size:11px">(${esc(ME.label)}の権限で回答)</span></div>
           <div style="white-space:pre-wrap;font-size:12px;margin:6px 0">${esc(loc.answer || "(回答なし)")}</div>
@@ -704,6 +811,261 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
     }
   }
 
+  // ---------------- サブビュー2: 承認・統制・可観測性 ----------------
+  async function loadControlPlane() {
+    await Promise.all([loadPlaybooks(), loadApprovals(), loadPolicy(), loadMetrics()]);
+  }
+
+  async function loadPlaybooks() {
+    const box = $("#aisb-ctrl-playbooks");
+    try {
+      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/playbooks`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+      const pbs = d.playbooks || [];
+      if (!pbs.length) {
+        box.innerHTML = `<div style="color:#64748b">このシステムには Playbook が定義されていません（ERP 側から実行できます）。</div>`;
+        return;
+      }
+      box.innerHTML = pbs
+        .map((pb) => {
+          const stepsText = (pb.steps || []).map((s) => `${s.label || s.id}`).join(" → ");
+          return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:6px;margin-top:4px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <b>${esc(pb.name || pb.id)}</b>
+              <button class="aisb-ctrl-pb-run" data-id="${esc(pb.id)}" type="button" style="font-size:10.5px;padding:2px 8px">▶ 実行</button>
+            </div>
+            <div style="font-size:10.5px;color:#555;margin-top:2px">${esc(pb.description || "")}</div>
+            <div style="font-size:10px;color:#64748b;margin-top:2px">手順: ${esc(stepsText)}</div>
+          </div>`;
+        })
+        .join("");
+      box.querySelectorAll(".aisb-ctrl-pb-run").forEach((btn) =>
+        btn.addEventListener("click", () => runPlaybook(btn.dataset.id)),
+      );
+    } catch (e) {
+      box.innerHTML = `<div style="color:#d03b3b">取得エラー: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function runPlaybook(playbookId) {
+    const out = $("#aisb-ctrl-pb-out");
+    const personaId = (ME && ME.id) || "sales";
+    out.innerHTML = `<div style="color:#1d4ed8">⏳ Playbook (${esc(playbookId)}) を実行中...</div>`;
+    try {
+      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/playbooks/${encodeURIComponent(playbookId)}/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ persona: personaId, inputs: {} }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      let finalRes = null;
+      const logs = [];
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const frames = buf.split("\n\n");
+        buf = frames.pop() || "";
+        for (const frame of frames) {
+          const line = frame.split("\n").find((x) => x.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === "error") throw new Error(`${ev.status} ${ev.detail}`);
+          if (ev.type === "result") finalRes = ev.result;
+          else if (ev.step) {
+            logs.push(`${ev.step}: ${ev.state || ev.status || "updated"}`);
+            out.innerHTML = `<div style="font-size:10.5px;color:#334155">${esc(logs.join(" / "))}</div>`;
+          }
+        }
+      }
+      const stepRowsHtml = ((finalRes && finalRes.steps) || [])
+        .map((s) => `<li><b>${esc(s.id || "")}</b>: ${esc(s.status || "")} ${s.error ? `(${esc(s.error)})` : ""}</li>`)
+        .join("");
+      out.innerHTML = `<div style="padding:6px;border-radius:4px;background:#ecfdf5;border:1px solid #a7f3d0">
+        <b style="color:#0a7d34">✓ Playbook 完了</b>
+        <ul style="margin:4px 0 0 16px;padding:0;font-size:10.5px">${stepRowsHtml}</ul>
+      </div>`;
+      await loadApprovals();
+    } catch (e) {
+      out.innerHTML = `<div style="color:#d03b3b">実行エラー: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function loadApprovals() {
+    const box = $("#aisb-ctrl-approvals");
+    const outBox = $("#aisb-ctrl-outbound");
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`${ctx.API_BASE}/api/a2a/demo/approvals`),
+        fetch(`${ctx.API_BASE}/api/a2a/demo/outbound`),
+      ]);
+      const d = await r1.json().catch(() => ({}));
+      const ob = await r2.json().catch(() => ({}));
+      if (!r1.ok) throw new Error(d.detail || `HTTP ${r1.status}`);
+      const sel = $("#aisb-ctrl-approver");
+      const approvers = d.approvers || [];
+      if (approvers.length) {
+        sel.innerHTML = approvers.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
+      } else {
+        sel.innerHTML = `<option value="${esc((ME && ME.id) || "admin")}">${esc((ME && ME.label) || "担当者")}</option>`;
+      }
+      const items = d.items || [];
+      if (!items.length) {
+        box.innerHTML = `<div style="color:#64748b">受信した書込提案はありません。</div>`;
+      } else {
+        box.innerHTML = items
+          .map((it) => {
+            const st = String(it.state || it.status || "");
+            const btnsHtml =
+              st === "input-required" || st === "pending"
+                ? `<button class="aisb-ctrl-act-dec" data-id="${esc(it.id)}" data-dec="approve" type="button" style="font-size:10px;padding:2px 6px">✅ 承認</button>
+                   <button class="aisb-ctrl-act-dec" data-id="${esc(it.id)}" data-dec="reject" type="button" style="font-size:10px;padding:2px 6px">✖ 却下</button>`
+                : st === "completed" && it.undoable
+                  ? `<button class="aisb-ctrl-act-undo" data-id="${esc(it.id)}" type="button" style="font-size:10px;padding:2px 6px">↩ 取消(Undo)</button>`
+                  : "";
+            return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:5px 6px;margin-top:4px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                <div><b>${esc(it.action || "")}</b> <span class="aisb-badge">${esc(st)}</span></div>
+                <div style="display:flex;gap:4px">${btnsHtml}</div>
+              </div>
+              <div style="font-size:10px;color:#555;margin-top:2px">依頼元: <code>${esc(it.from_peer || "")}</code> · ID: <code>${esc(String(it.id || "").slice(0, 10))}</code></div>
+            </div>`;
+          })
+          .join("");
+        box.querySelectorAll(".aisb-ctrl-act-dec").forEach((b) =>
+          b.addEventListener("click", async () => {
+            const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/approvals/${encodeURIComponent(b.dataset.id)}/decide`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ persona: sel.value, decision: b.dataset.dec }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              alert(err.detail || `HTTP ${res.status}`);
+            }
+            await loadApprovals();
+          }),
+        );
+        box.querySelectorAll(".aisb-ctrl-act-undo").forEach((b) =>
+          b.addEventListener("click", async () => {
+            const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/approvals/${encodeURIComponent(b.dataset.id)}/undo`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ persona: sel.value }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              alert(err.detail || `HTTP ${res.status}`);
+            }
+            await loadApprovals();
+          }),
+        );
+      }
+      const obItems = (ob && ob.items) || [];
+      const obSummary = obItems.map((x) => `${x.peer}:${x.action}(${x.state || x.status})`).join(" / ");
+      outBox.innerHTML = obItems.length
+        ? `<div style="border-top:1px dashed #cbd5e1;padding-top:4px;font-size:10.5px;color:#475569"><b>送信済み書込提案:</b> ${esc(obSummary)}</div>`
+        : "";
+    } catch (e) {
+      box.innerHTML = `<div style="color:#d03b3b">取得エラー: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function loadPolicy() {
+    const listBox = $("#aisb-ctrl-pol-list");
+    try {
+      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/policy`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+      const actors = d.actors || [];
+      const actorSel = $("#aisb-ctrl-pol-actor");
+      if (!actorSel.options.length && actors.length) {
+        actorSel.innerHTML = actors.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
+      }
+      const peers = Object.keys((d.effective && d.effective.peers) || {});
+      const peerSel = $("#aisb-ctrl-pol-peer");
+      if (!peerSel.options.length) {
+        peerSel.innerHTML = peers.map((p) => `<option value="${esc(p)}">${esc(peerLabel(p))}</option>`).join("");
+      }
+      const fields = Object.keys(d.editable_fields || {});
+      const fieldSel = $("#aisb-ctrl-pol-field");
+      if (!fieldSel.options.length) {
+        fieldSel.innerHTML = fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join("");
+      }
+      const changes = d.changes || [];
+      if (!changes.length) {
+        listBox.innerHTML = `<div style="color:#64748b">方針変更の申請履歴はありません。</div>`;
+        return;
+      }
+      listBox.innerHTML = changes
+        .slice(0, 8)
+        .map((c) => {
+          const btnsHtml =
+            c.status === "pending"
+              ? `<button class="aisb-ctrl-pol-dec" data-id="${esc(c.id)}" data-dec="approve" type="button" style="font-size:10px;padding:2px 6px">✅ 承認</button>
+                 <button class="aisb-ctrl-pol-dec" data-id="${esc(c.id)}" data-dec="reject" type="button" style="font-size:10px;padding:2px 6px">✖ 却下</button>`
+              : "";
+          return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:5px 6px;margin-top:4px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+              <div><code>${esc(c.peer)}.${esc(c.field)}</code> → <b>${esc(JSON.stringify(c.new_value))}</b> <span class="aisb-badge">${esc(c.status)}</span></div>
+              <div style="display:flex;gap:4px">${btnsHtml}</div>
+            </div>
+            <div style="font-size:10px;color:#64748b">申請者: ${esc(c.proposed_by || "")}${c.decided_by ? ` · 承認者: ${esc(c.decided_by)}` : ""}</div>
+          </div>`;
+        })
+        .join("");
+      listBox.querySelectorAll(".aisb-ctrl-pol-dec").forEach((b) =>
+        b.addEventListener("click", async () => {
+          const msg = $("#aisb-ctrl-pol-msg");
+          const res2 = await fetch(`${ctx.API_BASE}/api/a2a/demo/policy/changes/${encodeURIComponent(b.dataset.id)}/decide`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: actorSel.value, decision: b.dataset.dec }),
+          });
+          const d2 = await res2.json().catch(() => ({}));
+          if (!res2.ok) {
+            const errMsg = d2.detail || ("HTTP " + res2.status);
+            msg.innerHTML = `<div style="color:#b91c1c;font-size:10.5px">拒否: ${esc(errMsg)}</div>`;
+          } else {
+            msg.innerHTML = `<div style="color:#0a7d34;font-size:10.5px">更新しました (${esc(b.dataset.dec)})</div>`;
+            await loadPolicy();
+          }
+        }),
+      );
+    } catch (e) {
+      listBox.innerHTML = `<div style="color:#d03b3b">取得エラー: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function loadMetrics() {
+    const box = $("#aisb-ctrl-metrics");
+    try {
+      const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/metrics`);
+      const m = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(m.detail || `HTTP ${res.status}`);
+      const chain = m.audit_chain || {};
+      const chainColor = chain.ok ? "#0a7d34" : "#b91c1c";
+      const counts = m.counts || {};
+      const countText = Object.entries(counts)
+        .slice(0, 6)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(" · ");
+      box.innerHTML = `<div style="padding:6px;border-radius:4px;background:#f8fafc;border:1px solid #e2e8f0">
+        <div>監査ハッシュチェーン: <b style="color:${esc(chainColor)}">${chain.ok ? "✔ 改ざんなし (OK)" : "⚠ 不整合検出"}</b>（検証済 <b>${esc(String(chain.checked ?? 0))}</b> 件）</div>
+        <div style="font-size:10.5px;color:#555;margin-top:3px">${esc(countText || "メトリクス集計中")}</div>
+      </div>`;
+    } catch (e) {
+      box.innerHTML = `<div style="color:#d03b3b">取得エラー: ${esc(e.message)}</div>`;
+    }
+  }
+
   // Event bindings
   el.querySelectorAll(".aisb-a2a-subtab").forEach((b) =>
     b.addEventListener("click", () => switchSubtab(b.dataset.sub)),
@@ -718,6 +1080,36 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
       $("#aisb-a2a-synth").checked = !!s.synthesize;
       runA2A();
     });
+  });
+
+  $("#aisb-ctrl-refresh").addEventListener("click", () => loadControlPlane());
+  $("#aisb-ctrl-pol-propose").addEventListener("click", async () => {
+    const msg = $("#aisb-ctrl-pol-msg");
+    const raw = $("#aisb-ctrl-pol-val").value.trim();
+    let val = raw;
+    if (raw === "true") val = true;
+    else if (raw === "false") val = false;
+    else if (/^\d+$/.test(raw)) val = Number(raw);
+    else if (raw.includes(",")) val = raw.split(",").map((s) => s.trim()).filter(Boolean);
+    const res = await fetch(`${ctx.API_BASE}/api/a2a/demo/policy/changes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        actor: $("#aisb-ctrl-pol-actor").value,
+        peer: $("#aisb-ctrl-pol-peer").value,
+        field: $("#aisb-ctrl-pol-field").value,
+        value: val,
+        reason: "demo governance change",
+      }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg = d.detail || ("HTTP " + res.status);
+      msg.innerHTML = `<div style="color:#b91c1c;font-size:10.5px">申請エラー: ${esc(errMsg)}</div>`;
+    } else {
+      msg.innerHTML = `<div style="color:#1d4ed8;font-size:10.5px">申請を起票しました。別の承認者を選んで承認してください。</div>`;
+      await loadPolicy();
+    }
   });
 
   $("#aisb-gov-pub-on").addEventListener("click", () => togglePublish(true));

@@ -24,18 +24,22 @@ Peer に対応づける。遮断・未承認の Peer は 403、Peer ごとの回
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.bridge import a2a_protocol as proto
 from app.bridge import demo as demo_api
 from app.bridge.a2a import A2AGateError
-from app.bridge.acl import ANONYMOUS, Principal
+from app.bridge.a2a_auth import TOKEN_PATH, looks_like_jwt, parse_basic
+from app.bridge.a2a_policy import PolicyError
+from app.bridge.acl import ANONYMOUS, Principal, require_admin
 from app.bridge.demo import DemoGateway, Persona, client_ip
 from app.bridge.runtime import BridgeRuntime
 from app.deps import get_bridge
@@ -56,11 +60,35 @@ def _gate(bridge: BridgeRuntime, principal: Principal, purpose: str):
         raise HTTPException(status_code=e.status, detail=e.message) from None
 
 
+def _bearer(request: Request) -> str:
+    auth = request.headers.get("authorization") or ""
+    return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
+
 def _principal_dep(request: Request, bridge: BridgeRuntime = Depends(get_bridge)) -> Principal:
+    """A2A の入口の主体。Peer は OAuth2 の短命トークン(JWT)で来る。固定キーは
+    a2a.auth.accept_static_keys が true のときだけ(移行期間用)。運用者キーは従来どおり。"""
+    token = _bearer(request)
+    if token and looks_like_jwt(token):
+        try:
+            return bridge.a2a.principal_from_token(token)
+        except A2AGateError as e:
+            raise HTTPException(status_code=e.status, detail=e.message,
+                                headers={"WWW-Authenticate": 'Bearer error="invalid_token"'}) from None
     principal = bridge.resolver.resolve(request)
     if principal is ANONYMOUS:
         raise HTTPException(status_code=401, detail="API key required")
+    if not bridge.a2a.tokens.accept_static_keys and bridge.a2a.peer_for_principal(principal) is not None:
+        bridge.a2a.runtime.audit.append("a2a.auth.static_key_refused", principal.user_id, detail={})
+        raise HTTPException(status_code=401,
+                            detail=f"static peer keys are disabled; obtain a token at {TOKEN_PATH} (client_credentials)",
+                            headers={"WWW-Authenticate": 'Bearer error="invalid_token"'})
     return principal
+
+
+def _trace_of(request: Request) -> str | None:
+    tp = proto.parse_traceparent(request.headers.get(proto.TRACEPARENT))
+    return tp[0] if tp else None
 
 
 class FederatedAskRequest(BaseModel):
@@ -105,7 +133,79 @@ async def a2a_rpc(
         return proto.rpc_err(req_id, proto.ERR_VERSION_NOT_SUPPORTED,
                              f"A2A version {raw!r} is not supported (supported: {', '.join(proto.SUPPORTED_VERSIONS)})",
                              proto.SPEC_VERSION, {"supported": ",".join(proto.SUPPORTED_VERSIONS)})
-    return await bridge.a2a.handle_rpc(principal, payload, peer, version)
+    trace_id = _trace_of(request)
+    if bridge.a2a.is_stream_method(payload, version):
+        # SendStreamingMessage / SubscribeToTask: JSON-RPC 応答を SSE の data: 行で順に返す
+        async def gen():
+            async for msg in bridge.a2a.stream_rpc(principal, payload, peer, version, trace_id=trace_id):
+                yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return await bridge.a2a.handle_rpc(principal, payload, peer, version, trace_id=trace_id)
+
+
+_token_limiter = SlidingWindowLimiter(60, 60)
+
+
+@router.post(TOKEN_PATH)
+async def a2a_token(request: Request, bridge: BridgeRuntime = Depends(get_bridge)):
+    """OAuth 2.0 client_credentials(RFC 6749 4.4)。client_secret_basic と client_secret_post の両方を受ける。"""
+    if not bridge.a2a.enabled:
+        raise HTTPException(status_code=404, detail="A2A adapter is disabled")
+    if not _token_limiter.allow(client_ip(request)):
+        return JSONResponse({"error": "slow_down"}, status_code=429)
+    ctype = request.headers.get("content-type", "")
+    form: dict[str, Any] = {}
+    if "application/json" in ctype:
+        try:
+            form = dict(await request.json())
+        except Exception:
+            form = {}
+    else:
+        form = dict(await request.form())
+    basic = parse_basic(request.headers.get("authorization") or "")
+    client_id, secret = (basic if basic else (str(form.get("client_id") or ""), str(form.get("client_secret") or "")))
+    if str(form.get("grant_type") or "") != "client_credentials":
+        return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
+    if form.get("scope") and "a2a" not in str(form["scope"]).split():
+        return JSONResponse({"error": "invalid_scope"}, status_code=400)
+    try:
+        tok = bridge.a2a.issue_token(client_id or str(form.get("client_id") or ""), secret)
+    except A2AGateError as e:
+        return JSONResponse({"error": "invalid_client" if e.status == 401 else "access_denied",
+                             "error_description": e.message}, status_code=e.status,
+                            headers={"WWW-Authenticate": "Basic"} if e.status == 401 else None)
+    return JSONResponse(tok, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+
+
+@router.post("/a2a/push")
+async def a2a_receive_push(
+    payload: dict[str, Any],
+    request: Request,
+    principal: Principal = Depends(_principal_dep),
+    bridge: BridgeRuntime = Depends(get_bridge),
+):
+    """相手 Agent からの Push 通知(こちらが送った書き込み提案の承認・実行・取り消しの結果)。"""
+    peer = _gate(bridge, principal, "task")
+    if peer is None:
+        raise HTTPException(status_code=403, detail="push notifications are accepted from registered peers only")
+    rec = bridge.a2a.receive_push(peer, request.headers.get("x-a2a-notification-token") or "", payload)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="no matching outbound task")
+    return {"acknowledged": True}
+
+
+@router.get("/a2a/audit/trace/{trace_id}")
+async def a2a_trace(
+    trace_id: str,
+    principal: Principal = Depends(_principal_dep),
+    bridge: BridgeRuntime = Depends(get_bridge),
+):
+    """相手 Agent 向け: この trace で相手が関わった自分の監査記録(本文なし)と、その先の受領証。"""
+    peer = _gate(bridge, principal, "task")
+    if peer is None or not proto._TP_RE.match(f"00-{trace_id}-{'1' * 16}-01"):
+        raise HTTPException(status_code=404, detail="not found")
+    return await bridge.a2a.collect_trace(trace_id, for_peer=peer.name, depth=bridge.a2a.max_hops - 1)
 
 
 class InboundInvitationRequest(BaseModel):
@@ -232,7 +332,7 @@ def _public_local(res: dict) -> dict:
 _RELAY_KEYS = ("peer", "status", "answer", "acl_filtered", "audit_id", "path", "attenuated",
                "effective_roles", "latency_ms", "error")
 _TRACE_KEYS = ("step", "kind", "agent", "path", "status", "latency_ms", "acl_filtered", "audit_id",
-               "attenuated", "effective_roles", "error")
+               "attenuated", "effective_roles", "error", "audit_receipt")
 
 
 def _public_peer(name: str, res: dict) -> dict:
@@ -285,7 +385,7 @@ class DemoPeerActionRequest(BaseModel):
 
 class DemoVerifyAuthRequest(BaseModel):
     peer: str = Field(min_length=1, max_length=50)
-    mode: str = Field(default="valid", pattern="^(valid|anonymous|invalid)$")
+    mode: str = Field(default="valid", pattern="^(valid|static|anonymous|invalid)$")
 
 
 @router.get("/api/a2a/demo/governance")
@@ -512,35 +612,25 @@ def demo_reset_governance(
     }
 
 
-@router.post("/api/a2a/demo/federated-ask")
-async def demo_federated_ask(body: DemoFederatedAskRequest, request: Request,
-                             demo: DemoGateway = Depends(_demo_dep),
-                             bridge: BridgeRuntime = Depends(get_bridge)):
-    persona = _persona(demo, body.persona)
-    principal = persona.principal
-    bridge.a2a.maybe_expire_governance()
+def _ask_budget(demo: DemoGateway, bridge: BridgeRuntime, principal: Principal, synthesize: bool,
+                request: Request) -> None:
     # LLM はローカル1回 + 実際に委譲する(連携中かつ委譲上限内の)Peer ごとに1回 + 統合1回。
     # 比較ボタンと同じ予算から消費する。中継先の消費は中継先の Peer 別上限で絞られる
+    overlay = bridge.a2a.demo_overlay()
     calls = 1 + sum(1 for p in bridge.a2a.peers.values()
-                    if bridge.a2a._demo_peer_status.get(p.name, p.status) == "active" and p.allows(principal))
-    calls += 1 if body.synthesize else 0
+                    if bridge.a2a._effective(p, overlay)[0] == "active"
+                    and (not bridge.a2a._effective(p, overlay)[1]
+                         or bridge.a2a._effective(p, overlay)[1] & set(principal.roles)))
+    calls += 1 if synthesize else 0
     ip = client_ip(request)
     if not all(demo.ask_limiter.allow(ip) for _ in range(calls)):
         raise HTTPException(status_code=429, detail="AI回答の利用回数の上限に達しました。しばらくしてからお試しください")
-    # ペルソナは全訪問者で共有するため、推測できないセッションを毎回発行して終了後に破棄する
-    session_id = f"demo-a2a-{uuid.uuid4().hex}"
-    try:
-        res = await bridge.a2a.federated_ask(principal, body.question, session_id=session_id,
-                                             synthesize=body.synthesize)
-    except AIRateLimitError:
-        raise HTTPException(status_code=429, detail=AI_RATE_LIMITED) from None
-    except AIProviderError as e:
-        log_upstream("demo a2a answer failed", e)
-        raise HTTPException(status_code=502, detail=AI_UNAVAILABLE) from None
-    finally:
-        bridge.reset_conversation(principal, session_id)
+
+
+def _public_fed(res: dict, persona: Persona) -> dict:
     return {
         "agent": res["agent"],
+        "trace_id": res.get("trace_id"),
         "persona": {"id": persona.id, "label": persona.label},
         "local": _public_local(res["local"]),
         "peers": [_public_peer(name, r) for name, r in res["peers"].items()],
@@ -548,6 +638,86 @@ async def demo_federated_ask(body: DemoFederatedAskRequest, request: Request,
         "synthesis": ({"answer": res["synthesis"]["answer"], "latency_ms": res["synthesis"]["latency_ms"]}
                       if res.get("synthesis") else None),
     }
+
+
+@router.post("/api/a2a/demo/federated-ask")
+async def demo_federated_ask(body: DemoFederatedAskRequest, request: Request,
+                             demo: DemoGateway = Depends(_demo_dep),
+                             bridge: BridgeRuntime = Depends(get_bridge)):
+    persona = _persona(demo, body.persona)
+    principal = persona.principal
+    _ask_budget(demo, bridge, principal, body.synthesize, request)
+    # ペルソナは全訪問者で共有するため、推測できないセッションを毎回発行して終了後に破棄する
+    session_id = f"demo-a2a-{uuid.uuid4().hex}"
+    try:
+        res = await bridge.a2a.federated_ask(principal, body.question, session_id=session_id,
+                                             synthesize=body.synthesize, overlay=bridge.a2a.demo_overlay())
+    except AIRateLimitError:
+        raise HTTPException(status_code=429, detail=AI_RATE_LIMITED) from None
+    except AIProviderError as e:
+        log_upstream("demo a2a answer failed", e)
+        raise HTTPException(status_code=502, detail=AI_UNAVAILABLE) from None
+    finally:
+        bridge.reset_conversation(principal, session_id)
+    return _public_fed(res, persona)
+
+
+def _sse(gen_events):
+    async def gen():
+        async for ev in gen_events:
+            yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def _pump(coro_factory):
+    """on_event で届く途中経過と、最後の結果(または失敗)を順に流す。"""
+    q: asyncio.Queue = asyncio.Queue()
+
+    async def run():
+        try:
+            res = await coro_factory(lambda ev: q.put_nowait(ev))
+            q.put_nowait({"type": "result", "result": res})
+        except HTTPException as e:
+            q.put_nowait({"type": "error", "status": e.status_code, "detail": e.detail})
+        except AIRateLimitError:
+            q.put_nowait({"type": "error", "status": 429, "detail": AI_RATE_LIMITED})
+        except AIProviderError as e:
+            log_upstream("demo a2a stream failed", e)
+            q.put_nowait({"type": "error", "status": 502, "detail": AI_UNAVAILABLE})
+        except Exception as e:  # pragma: no cover
+            log_upstream("demo a2a stream failed", e)
+            q.put_nowait({"type": "error", "status": 500, "detail": "処理に失敗しました"})
+        finally:
+            q.put_nowait(None)
+    task = asyncio.ensure_future(run())
+    while True:
+        ev = await q.get()
+        if ev is None:
+            break
+        yield ev
+    await task
+
+
+@router.post("/api/a2a/demo/federated-ask/stream")
+async def demo_federated_ask_stream(body: DemoFederatedAskRequest, request: Request,
+                                    demo: DemoGateway = Depends(_demo_dep),
+                                    bridge: BridgeRuntime = Depends(get_bridge)):
+    """連携デモのリアルタイム版: 各段(自分・委譲先・その先の中継)の開始と終了を SSE で逐次返す。"""
+    persona = _persona(demo, body.persona)
+    principal = persona.principal
+    _ask_budget(demo, bridge, principal, body.synthesize, request)
+
+    async def work(emit):
+        session_id = f"demo-a2a-{uuid.uuid4().hex}"
+        try:
+            res = await bridge.a2a.federated_ask(principal, body.question, session_id=session_id,
+                                                 synthesize=body.synthesize, overlay=bridge.a2a.demo_overlay(),
+                                                 on_event=emit)
+        finally:
+            bridge.reset_conversation(principal, session_id)
+        return _public_fed(res, persona)
+    return _sse(_pump(work))
 
 
 @router.get("/api/a2a/demo/topology")
@@ -582,3 +752,241 @@ async def demo_acl_probe(body: DemoAclProbeRequest, request: Request,
         return await bridge.a2a.acl_probe(body.peer)
     except KeyError:
         raise HTTPException(status_code=404, detail="この Peer には ACL 検証が設定されていません") from None
+
+
+# ---------------- 分散トレース・可観測性(公開デモ) ----------------
+@router.get("/api/a2a/demo/trace/{trace_id}")
+async def demo_trace(trace_id: str, request: Request, demo: DemoGateway = Depends(_demo_dep),
+                     bridge: BridgeRuntime = Depends(get_bridge)):
+    """trace_id(128bit 乱数。実行した本人しか知らない)で、各システムの監査記録と受領証の突き合わせを返す。
+    相手システムの記録は、この Bridge が自分の Peer 資格情報で相手の /a2a/audit/trace から取る。"""
+    if not demo.read_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="リクエストが多すぎます")
+    if not proto.parse_traceparent(f"00-{trace_id}-{'1' * 16}-01"):
+        raise HTTPException(status_code=404, detail="not found")
+    return await bridge.a2a.collect_trace(trace_id)
+
+
+@router.get("/api/a2a/demo/metrics")
+def demo_metrics(request: Request, demo: DemoGateway = Depends(_demo_dep),
+                 bridge: BridgeRuntime = Depends(get_bridge)):
+    if not demo.read_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="リクエストが多すぎます")
+    m = bridge.a2a.metrics()
+    m["audit_chain"] = {k: m["audit_chain"].get(k) for k in ("ok", "checked")}
+    return m
+
+
+# ---------------- 書き込み提案の承認(受信側の担当者) ----------------
+class DemoDecideRequest(BaseModel):
+    persona: str = Field(max_length=50)
+    decision: str = Field(default="approve", pattern="^(approve|reject)$")
+
+
+class DemoUndoRequest(BaseModel):
+    persona: str = Field(max_length=50)
+
+
+@router.get("/api/a2a/demo/approvals")
+def demo_approvals(request: Request, demo: DemoGateway = Depends(_demo_dep),
+                   bridge: BridgeRuntime = Depends(get_bridge)):
+    if not demo.read_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="リクエストが多すぎます")
+    return {
+        "agent_id": bridge.a2a.agent_id,
+        "actions": [a.public() for a in bridge.a2a.actions.specs.values()],
+        "approvers": [{"id": p.id, "label": p.label, "roles": list(p.principal.roles)}
+                      for p in demo.personas.values()
+                      if any(set(a.approver_roles) & set(p.principal.roles) for a in bridge.a2a.actions.specs.values())],
+        "items": bridge.a2a.list_actions(limit=20),
+    }
+
+
+@router.post("/api/a2a/demo/approvals/{action_id}/decide")
+async def demo_decide(action_id: str, body: DemoDecideRequest, request: Request,
+                      demo: DemoGateway = Depends(_demo_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    _check_gov_limit(request)
+    persona = _persona(demo, body.persona)
+    try:
+        return await bridge.a2a.decide_action(action_id, body.decision, persona.principal)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="unknown action") from None
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from None
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@router.post("/api/a2a/demo/approvals/{action_id}/undo")
+async def demo_undo(action_id: str, body: DemoUndoRequest, request: Request,
+                    demo: DemoGateway = Depends(_demo_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    _check_gov_limit(request)
+    persona = _persona(demo, body.persona)
+    from app.bridge.a2a_actions import ActionError
+    try:
+        return await bridge.a2a.undo_action(action_id, persona.principal)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="unknown action") from None
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from None
+    except (ValueError, ActionError) as e:
+        raise HTTPException(status_code=409, detail=getattr(e, "reason", str(e))) from None
+
+
+@router.get("/api/a2a/demo/outbound")
+def demo_outbound(request: Request, trace_id: str | None = None, demo: DemoGateway = Depends(_demo_dep),
+                  bridge: BridgeRuntime = Depends(get_bridge)):
+    """こちらから送った書き込み提案の状態(相手の承認・実行は Push で更新される)。"""
+    if not demo.read_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="リクエストが多すぎます")
+    return {"agent_id": bridge.a2a.agent_id, "items": bridge.a2a.list_outbound(limit=12, trace_id=trace_id)}
+
+
+# ---------------- Playbook(照会 → 書き込み提案を複数 Agent に順に) ----------------
+class DemoPlaybookRequest(BaseModel):
+    persona: str = Field(max_length=50)
+    inputs: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/api/a2a/demo/playbooks")
+def demo_playbooks(bridge: BridgeRuntime = Depends(get_bridge), _: DemoGateway = Depends(_demo_dep)):
+    return {"agent_id": bridge.a2a.agent_id, "playbooks": [
+        {"id": pb["id"], "name": pb.get("name"), "description": pb.get("description", ""),
+         "persona": pb.get("persona"),
+         "inputs": {k: {"default": (v or {}).get("default"), "pattern": (v or {}).get("pattern")}
+                    for k, v in (pb.get("inputs") or {}).items()},
+         "steps": [{"id": st.get("id"), "kind": "ask" if "ask" in st else "action",
+                    "peer": (st.get("ask") or st.get("action") or {}).get("peer"),
+                    "action": (st.get("action") or {}).get("action"),
+                    "label": st.get("label", "")} for st in pb.get("steps") or []]}
+        for pb in bridge.a2a.playbooks.values()]}
+
+
+@router.post("/api/a2a/demo/playbooks/{playbook_id}/stream")
+async def demo_playbook_stream(playbook_id: str, body: DemoPlaybookRequest, request: Request,
+                               demo: DemoGateway = Depends(_demo_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    if playbook_id not in bridge.a2a.playbooks:
+        raise HTTPException(status_code=404, detail="unknown playbook")
+    persona = _persona(demo, body.persona)
+    _check_gov_limit(request)
+    ip = client_ip(request)
+    asks = sum(1 for st in bridge.a2a.playbooks[playbook_id].get("steps") or [] if "ask" in st)
+    if not all(demo.ask_limiter.allow(ip) for _ in range(max(1, asks))):
+        raise HTTPException(status_code=429, detail="AI回答の利用回数の上限に達しました。しばらくしてからお試しください")
+
+    async def work(emit):
+        try:
+            return await bridge.a2a.run_playbook(playbook_id, body.inputs, principal=persona.principal,
+                                                 overlay=bridge.a2a.demo_overlay(), on_event=emit)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+    return _sse(_pump(work))
+
+
+# ---------------- ガバナンス: 方針の変更申請 → 別の人が承認(公開デモは demo 層) ----------------
+DEMO_GOV_ACTORS = {
+    "requester": {"id": "requester", "label": "申請者: 田中(情報システム部)"},
+    "approver": {"id": "approver", "label": "承認者: 鈴木(CISO)"},
+    "approver2": {"id": "approver2", "label": "承認者: 高橋(監査室)"},
+}
+
+
+class PolicyProposeRequest(BaseModel):
+    actor: str = Field(max_length=40)
+    peer: str = Field(max_length=40)
+    field: str = Field(max_length=40)
+    value: Any = None
+    reason: str = Field(default="", max_length=300)
+
+
+class PolicyDecideRequest(BaseModel):
+    actor: str = Field(max_length=40)
+    decision: str = Field(pattern="^(approve|reject)$")
+
+
+def _policy_view(bridge: BridgeRuntime, scope: str) -> dict:
+    return {
+        "scope": scope,
+        "agent_id": bridge.a2a.agent_id,
+        "effective": bridge.a2a.effective_policy(scope),
+        "editable_fields": __import__("app.bridge.a2a_policy", fromlist=["EDITABLE"]).EDITABLE,
+        "known_roles": sorted({r for p in bridge.a2a.peers.values() for r in p.allowed_roles}
+                              | ({r for per in bridge.demo.personas.values() for r in per.principal.roles}
+                                 if bridge.demo else set())),
+        "known_actions": sorted(bridge.a2a.actions.specs),
+        "changes": bridge.a2a.list_policy_changes(scope),
+        "yaml": bridge.a2a.policy_yaml(scope),
+        "governance_expires_in": bridge.a2a.governance_expires_in() if scope == "demo" else None,
+    }
+
+
+@router.get("/api/a2a/demo/policy")
+def demo_policy(request: Request, demo: DemoGateway = Depends(_demo_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    if not demo.read_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="リクエストが多すぎます")
+    bridge.a2a.maybe_expire_governance()
+    return {**_policy_view(bridge, "demo"), "actors": list(DEMO_GOV_ACTORS.values())}
+
+
+@router.post("/api/a2a/demo/policy/changes")
+def demo_policy_propose(body: PolicyProposeRequest, request: Request, demo: DemoGateway = Depends(_demo_dep),
+                        bridge: BridgeRuntime = Depends(get_bridge)):
+    _check_gov_limit(request)
+    if body.actor not in DEMO_GOV_ACTORS:
+        raise HTTPException(status_code=404, detail="unknown actor")
+    try:
+        ch = bridge.a2a.propose_policy_change("demo", body.peer, body.field, body.value, body.reason, body.actor)
+    except PolicyError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    return {"change": ch.to_dict(), **_policy_view(bridge, "demo")}
+
+
+@router.post("/api/a2a/demo/policy/changes/{change_id}/decide")
+def demo_policy_decide(change_id: str, body: PolicyDecideRequest, request: Request,
+                       demo: DemoGateway = Depends(_demo_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    _check_gov_limit(request)
+    if body.actor not in DEMO_GOV_ACTORS:
+        raise HTTPException(status_code=404, detail="unknown actor")
+    try:
+        ch = bridge.a2a.decide_policy_change(change_id, body.decision, body.actor)
+    except PolicyError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    return {"change": ch.to_dict(), **_policy_view(bridge, "demo")}
+
+
+# ---------------- 運用者向け(実際の方針。bridge_admin のキーが2人分あれば四つの目で変更できる) ----------------
+def _admin_dep(principal: Principal = Depends(_not_peer_dep)) -> Principal:
+    require_admin(principal)
+    return principal
+
+
+@router.get("/api/a2a/admin/policy")
+def admin_policy(_: Principal = Depends(_admin_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    return {**_policy_view(bridge, "live"), "keys": bridge.resolver.key_inventory(),
+            "token_signing_kid": bridge.a2a.tokens.signing_kid}
+
+
+@router.post("/api/a2a/admin/policy/changes")
+def admin_policy_propose(body: PolicyProposeRequest, principal: Principal = Depends(_admin_dep),
+                         bridge: BridgeRuntime = Depends(get_bridge)):
+    try:
+        ch = bridge.a2a.propose_policy_change("live", body.peer, body.field, body.value, body.reason,
+                                              principal.user_id)
+    except PolicyError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    return {"change": ch.to_dict()}
+
+
+@router.post("/api/a2a/admin/policy/changes/{change_id}/decide")
+def admin_policy_decide(change_id: str, body: PolicyDecideRequest, principal: Principal = Depends(_admin_dep),
+                        bridge: BridgeRuntime = Depends(get_bridge)):
+    try:
+        ch = bridge.a2a.decide_policy_change(change_id, body.decision, principal.user_id)
+    except PolicyError as e:
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    return {"change": ch.to_dict()}
+
+
+@router.get("/api/a2a/admin/metrics")
+def admin_metrics(_: Principal = Depends(_admin_dep), bridge: BridgeRuntime = Depends(get_bridge)):
+    return bridge.a2a.metrics()

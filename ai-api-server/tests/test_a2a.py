@@ -7,6 +7,7 @@ Run:
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 import tempfile
@@ -179,6 +180,9 @@ async def run_tests():
             for k in ("description", "version", "capabilities", "defaultInputModes", "defaultOutputModes", "skills"):
                 assert k in card, k
             assert card["securitySchemes"]["bearer"]["httpAuthSecurityScheme"]["scheme"] == "Bearer"
+            flow = card["securitySchemes"]["oauth2"]["oauth2SecurityScheme"]["flows"]["clientCredentials"]
+            assert flow["tokenUrl"] == "http://erp.local/a2a/oauth/token"
+            assert card["capabilities"]["streaming"] is True and card["capabilities"]["pushNotifications"] is True
             assert all({"id", "name", "description", "tags"} <= set(sk) for sk in card["skills"])
             # キャッシュ(仕様 8.6): ETag 一致で 304
             r304 = await erp_client.get("/.well-known/agent-card.json", headers={"If-None-Match": r.headers["etag"]})
@@ -249,13 +253,23 @@ async def run_tests():
             r = await erp_client.post("/a2a", headers={"Authorization": "Bearer crm-to-erp-key"}, json={
                 "jsonrpc": "2.0", "id": "v5", "method": "tasks/get", "params": {"id": t03["id"]}})
             assert r.json()["result"]["status"]["state"] == "completed"
-            # 非対応の機能は仕様のエラーコードで断る
+            # ストリーミング(SSE): Task → 途中状態 → 成果物 → final の順に JSON-RPC 応答が届く
+            r = await erp_client.post("/a2a", headers={**V1, "Accept": "text/event-stream"},
+                                      json={**send_body("s", "山田商事 ORD1001 納期"), "method": "SendStreamingMessage"})
+            assert r.headers["content-type"].startswith("text/event-stream"), r.text
+            evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
+            assert "task" in evs[0]["result"], evs[0]
+            assert any("artifactUpdate" in e["result"] for e in evs)
+            assert evs[-1]["result"]["statusUpdate"]["status"]["state"] == "TASK_STATE_COMPLETED"
+            assert evs[-1]["result"]["statusUpdate"]["metadata"]["audit_receipt"]["agent"] == "erp"
             r = await erp_client.post("/a2a", headers=V1, json={
                 "jsonrpc": "2.0", "id": "s", "method": "SendStreamingMessage", "params": {}})
-            assert r.json()["error"]["code"] == -32004
+            evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
+            assert evs[-1]["error"]["code"] == -32602
+            # Push 設定は自分のタスクにだけ(存在しないタスクは TaskNotFound)
             r = await erp_client.post("/a2a", headers=V1, json={
                 "jsonrpc": "2.0", "id": "p", "method": "CreateTaskPushNotificationConfig", "params": {}})
-            assert r.json()["error"]["code"] == -32003
+            assert r.json()["error"]["code"] == -32001
 
             # 5. Bidirectional ACL isolation:
             # 5a. CRM peer tries to read ERP HR Employee record -> MUST NOT leak
@@ -283,7 +297,7 @@ async def run_tests():
             )
             assert fed["agent"] == "CRM Support & Sales Agent"
             assert "ORD1001" in fed["local"]["answer"]
-            assert fed["peers"]["erp"]["status"] == "completed"
+            assert fed["peers"]["erp"]["status"] == "completed", fed["peers"]["erp"]
             assert "ORD1001" in fed["peers"]["erp"]["answer"]
 
             # 7. Audit hash chain integrity on BOTH systems

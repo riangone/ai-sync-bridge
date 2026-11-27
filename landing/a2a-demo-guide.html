@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script src="js/consent-default.js"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y1P7PMMM6V"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+      gtag('config', 'G-Y1P7PMMM6V');
+    </script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A2A システム間ガバナンス＆連携 — 5分間ライブデモガイド | AI-Sync Bridge</title>
+<link rel="canonical" href="https://aisync.0101.click/a2a-demo-guide.html">
+<meta name="description" content="AI-Sync Bridge A2A 1.0 システム間連携・ガバナンスの5分間ライブデモ手順書。既存コードを一切改修せず、ERP・CRM・物流の3システムを安全に連携し、リアルタイムSSE・権限縮退・機密防御・人間承認・四眼統制を実演できます。">
+<style>
+  :root {
+    --blue: #2a78d6;
+    --blue-dark: #17497e;
+    --teal: #0f9d78;
+    --amber: #c8631f;
+    --red: #d1425f;
+    --ink: #1b2430;
+    --sub: #546072;
+    --bg: #eef2f7;
+    --card: #ffffff;
+    --line: #d8e0eb;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.75;
+  }
+
+  /* Topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--blue-dark);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .top-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .top-links a {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--sub);
+    text-decoration: none;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: all .15s ease;
+  }
+  .top-links a:hover {
+    color: var(--blue-dark);
+    background: #eef4fc;
+    border-color: #c8dbf5;
+  }
+  .top-links a.cta {
+    background: var(--blue);
+    color: #fff;
+  }
+  .top-links a.cta:hover {
+    background: var(--blue-dark);
+    color: #fff;
+  }
+
+  /* Language Switcher */
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    background: #eef3fa;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+    margin-left: 4px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--sub);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all .15s ease;
+    font-family: inherit;
+  }
+  .lang-btn:hover {
+    color: var(--blue-dark);
+  }
+  .lang-btn.active {
+    background: var(--blue-dark);
+    color: #fff;
+    box-shadow: 0 1px 4px rgba(23, 73, 126, .25);
+  }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, #1b4f8c, #102a4c 70%, #0f6b5c);
+    color: #fff;
+    padding: 48px 20px 58px;
+    text-align: center;
+  }
+  .hero-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.32);
+    border-radius: 999px;
+    padding: 4px 14px;
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    font-size: clamp(22px, 3.8vw, 34px);
+    margin: 0 0 12px;
+    line-height: 1.35;
+  }
+  .hero p {
+    max-width: 760px;
+    margin: 0 auto 22px;
+    font-size: 14.5px;
+    color: rgba(255,255,255,.92);
+  }
+  .hero-pills {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hero-pill {
+    font-size: 12px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.25);
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+
+  /* Main Container */
+  .wrap {
+    max-width: 1120px;
+    margin: -28px auto 0;
+    padding: 0 20px 60px;
+  }
+
+  /* Step Quick Nav */
+  .step-nav {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: 0 10px 26px rgba(16, 42, 76, .08);
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .step-nav a {
+    text-decoration: none;
+    color: var(--ink);
+    background: #f6f9fd;
+    border: 1px solid #e1eaf6;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .step-nav a:hover {
+    transform: translateY(-2px);
+    border-color: var(--blue);
+    background: #edf4fe;
+  }
+  .step-nav .sn-num {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--blue);
+  }
+  .step-nav .sn-title {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .step-nav .sn-time {
+    font-size: 11px;
+    color: var(--sub);
+  }
+
+  /* Section Card */
+  .section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-bottom: 22px;
+    box-shadow: 0 6px 18px rgba(16, 42, 76, .05);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #edf1f7;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 19px;
+    color: var(--blue-dark);
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e7f0fc;
+    color: var(--blue-dark);
+  }
+  .badge-teal { background: #e3f7f1; color: #0a6e54; }
+  .badge-amber { background: #fdf0e4; color: #9c4a12; }
+  .badge-red { background: #fde8ee; color: #a62642; }
+
+  /* A2A Primer */
+  .primer-lead {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--ink);
+    background: #f5f9ff;
+    border-left: 4px solid var(--blue);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+  }
+  .primer-subhead {
+    margin: 18px 0 10px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--blue-dark);
+  }
+  .flow-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .flow-node {
+    background: #f8fafd;
+    border: 1px solid #dce6f5;
+    border-radius: 10px;
+    padding: 13px 15px;
+    position: relative;
+  }
+  .flow-num {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    background: var(--blue);
+    border-radius: 999px;
+    padding: 1px 8px;
+    margin-bottom: 6px;
+  }
+  .flow-node h4 {
+    margin: 0 0 5px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .flow-node p {
+    margin: 0;
+    font-size: 12.8px;
+    color: var(--sub);
+  }
+  .benefit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .benefit-card {
+    background: #f3fbf8;
+    border: 1px solid #cbece0;
+    border-radius: 10px;
+    padding: 13px 15px;
+  }
+  .benefit-card h4 {
+    margin: 0 0 5px;
+    font-size: 14px;
+    color: #0a6e54;
+  }
+  .benefit-card p {
+    margin: 0;
+    font-size: 12.8px;
+    color: var(--sub);
+  }
+
+  /* Env Grid */
+  .env-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .env-card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    background: #fafcff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .env-card h3 {
+    margin: 0;
+    font-size: 15.5px;
+    color: var(--ink);
+  }
+  .env-card p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--sub);
+    flex: 1;
+  }
+  .env-meta {
+    font-size: 12px;
+    background: #eef4fc;
+    color: var(--blue-dark);
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 8px;
+    transition: background .15s ease;
+  }
+  .btn-primary {
+    background: var(--blue);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-outline {
+    background: #fff;
+    color: var(--blue-dark);
+    border: 1px solid var(--line);
+  }
+  .btn-outline:hover { border-color: var(--blue); background: #f4f8fe; }
+
+  /* Topology bar */
+  .topo {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background: #f5f8fc;
+    border: 1px dashed #b9cde8;
+    border-radius: 10px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .topo-chain {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: var(--blue-dark);
+    background: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+
+  /* Step Card */
+  .step-card {
+    scroll-margin-top: 74px;
+  }
+  .step-body {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+    margin-top: 10px;
+  }
+  .step-ops, .step-talk {
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .step-ops {
+    background: #f8fafd;
+    border: 1px solid #e4ebf5;
+  }
+  .step-talk {
+    background: #f2fbf8;
+    border: 1px solid #cceee3;
+  }
+  .step-ops h3, .step-talk h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+  }
+  .step-ops h3 { color: var(--blue-dark); }
+  .step-talk h3 { color: #0a6e54; }
+  .step-ops ol, .step-talk ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 13.5px;
+  }
+  .step-ops li, .step-talk li {
+    margin-bottom: 8px;
+  }
+  .step-ops li:last-child, .step-talk li:last-child {
+    margin-bottom: 0;
+  }
+  .ui-chip {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    background: #fff;
+    border: 1px solid #c5d4ea;
+    color: var(--blue-dark);
+    padding: 1px 8px;
+    border-radius: 6px;
+    vertical-align: baseline;
+  }
+  .ui-pass {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    background: #e3f7f1;
+    border: 1px solid #9adbc6;
+    color: #0a6e54;
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+  .step-footer {
+    margin-top: 14px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* QA Grid */
+  .qa-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .qa-item {
+    background: #f8fafd;
+    border: 1px solid #e4ebf5;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .qa-item h3 {
+    margin: 0 0 6px;
+    font-size: 14.5px;
+    color: var(--blue-dark);
+  }
+  .qa-item p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--sub);
+  }
+
+  /* Footer */
+  .foot-nav {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .step-nav { grid-template-columns: repeat(2, 1fr); }
+    .env-grid, .step-body, .qa-grid, .flow-strip, .benefit-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .step-nav { grid-template-columns: 1fr; }
+    .section { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" data-i18n="brand">🤖 AI-Sync Bridge · A2A デモガイド</a>
+      <nav class="top-links" aria-label="ページナビゲーション">
+        <a href="/" data-i18n="nav_home">← トップへ戻る</a>
+        <a href="/architecture.html" data-i18n="nav_arch">🧭 アーキテクチャ図解</a>
+        <a href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="nav_erp">ERP デモ</a>
+        <a href="/crm/" target="_blank" rel="noopener" data-i18n="nav_crm">CRM デモ</a>
+        <a href="/logistics/" target="_blank" rel="noopener" data-i18n="nav_log">物流デモ</a>
+        <a class="cta" href="#step-1" data-i18n="nav_start">5分デモを開始</a>
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn active" data-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-lang="zh">中文</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <span class="hero-badge">A2A 1.0 · ZERO-INVASION GOVERNANCE DEMO</span>
+    <h1 data-i18n="hero_title">A2A システム間ガバナンス＆連携 — 5分間ライブデモガイド</h1>
+    <p data-i18n-html="hero_desc">
+      本ガイドはプリセールス・技術レビュー向けです。<b>既存システムのコードを一切改修せず、データベースも共有しない</b>まま、
+      標準 <b>A2A 1.0</b> プロトコルで ERP・CRM・物流の独立した3システムを安全に連携させる様子を <b>5分間</b> で実演できます。
+    </p>
+    <div class="hero-pills">
+      <span class="hero-pill" data-i18n="pill_1">✅ 既存コード改修ゼロ（外部マウント）</span>
+      <span class="hero-pill" data-i18n="pill_2">✅ 標準 A2A 1.0（0.3 互換）</span>
+      <span class="hero-pill" data-i18n="pill_3">✅ 多段ホップ権限縮退＆機密隔離</span>
+      <span class="hero-pill" data-i18n="pill_4">✅ 人間承認（HITL）＆四眼統制</span>
+      <span class="hero-pill" data-i18n="pill_5">✅ 監査ハッシュチェーン改ざん検知</span>
+    </div>
+  </section>
+
+  <main class="wrap">
+
+    <!-- Quick Jump Nav -->
+    <nav class="step-nav" aria-label="5ステップクイックジャンプ">
+      <a href="#step-1">
+        <span class="sn-num">STEP 01</span>
+        <span class="sn-title" data-i18n="sn1_t">リアルタイム連携照会</span>
+        <span class="sn-time" data-i18n="sn1_m">⏱ 1分 · SSE 経路表示</span>
+      </a>
+      <a href="#step-2">
+        <span class="sn-num">STEP 02</span>
+        <span class="sn-title" data-i18n="sn2_t">多段ホップ権限縮退</span>
+        <span class="sn-time" data-i18n="sn2_m">⏱ 1分 · 部分信頼トポロジ</span>
+      </a>
+      <a href="#step-3">
+        <span class="sn-num">STEP 03</span>
+        <span class="sn-title" data-i18n="sn3_t">機密隔離の攻防検証</span>
+        <span class="sn-time" data-i18n="sn3_m">⏱ 1分 · ACL Probe</span>
+      </a>
+      <a href="#step-4">
+        <span class="sn-num">STEP 04</span>
+        <span class="sn-title" data-i18n="sn4_t">人間承認＆ロールバック</span>
+        <span class="sn-time" data-i18n="sn4_m">⏱ 1分 · HITL 書込制御</span>
+      </a>
+      <a href="#step-5">
+        <span class="sn-num">STEP 05</span>
+        <span class="sn-title" data-i18n="sn5_t">四眼統制＆監査チェーン</span>
+        <span class="sn-time" data-i18n="sn5_m">⏱ 1分 · 4-Eyes + Hash</span>
+      </a>
+    </nav>
+
+    <!-- Section 1: A2A Primer -->
+    <section class="section" id="a2a-primer">
+      <div class="section-head">
+        <h2 data-i18n="primer_h2">1. そもそも A2A とは？基本原理と導入の必要性</h2>
+        <span class="badge badge-teal" data-i18n="primer_badge">30秒でわかる基礎知識</span>
+      </div>
+
+      <p class="primer-lead" data-i18n-html="primer_lead">
+        <b>A2A（Agent-to-Agent）</b>は、異なる業務システムやベンダーの AI エージェント同士が<b>標準プロトコル（A2A 1.0）</b>で安全に連携するためのオープン規格です。各システムに専任の AI エージェントを配置し、<b>データベースを統合・コピーすることなく</b>、必要な業務問い合わせやタスク委譲だけを行います。
+      </p>
+
+      <div class="primer-subhead" data-i18n="primer_how_h">⚙️ 基本原理（3ステップの仕組み）</div>
+      <div class="flow-strip">
+        <div class="flow-node">
+          <span class="flow-num">STEP 1</span>
+          <h4 data-i18n="flow1_t">能力の発見（Agent Card）</h4>
+          <p data-i18n-html="flow1_p">各システムが <code>/.well-known/agent-card.json</code> で「何ができるか・認証方式」を宣言し、相手 Agent を安全に識別します。</p>
+        </div>
+        <div class="flow-node">
+          <span class="flow-num">STEP 2</span>
+          <h4 data-i18n="flow2_t">タスク委譲と権限分離</h4>
+          <p data-i18n-html="flow2_p">標準 API（<code>SendMessage</code>）で質問を委譲。受信側は自システムの ACL 権限内で検索し、機密を除外した最小回答のみ返します。</p>
+        </div>
+        <div class="flow-node">
+          <span class="flow-num">STEP 3</span>
+          <h4 data-i18n="flow3_t">統制・人間承認・監査</h4>
+          <p data-i18n-html="flow3_p">多段中継時の自動権限縮退、リアルタイム進捗（SSE）、書込前の人間承認（<code>input-required</code>）、改ざん検知ログを一貫管理します。</p>
+        </div>
+      </div>
+
+      <div class="primer-subhead" data-i18n="primer_why_h">🎯 なぜ企業に A2A が必要なのか？（3つのメリット）</div>
+      <div class="benefit-grid">
+        <div class="benefit-card">
+          <h4 data-i18n="ben1_t">① 既存システムを改修せず連携</h4>
+          <p data-i18n="ben1_p">ERP・CRM・物流などのレガシー資産を刷新したり、巨大なデータレイクへ移行したりする必要がなく、外部マウントで即座に横断活用できます。</p>
+        </div>
+        <div class="benefit-card">
+          <h4 data-i18n="ben2_t">②「万能 AI」による情報漏洩を防止</h4>
+          <p data-i18n="ben2_p">全社データを1つの AI に集約すると部署間の機密が混在します。A2A はシステム境界ごとに権限を分離し、契約金額や個人情報の越境を防ぎます。</p>
+        </div>
+        <div class="benefit-card">
+          <h4 data-i18n="ben3_t">③ ベンダーロックインを回避</h4>
+          <p data-i18n="ben3_p">国際標準の A2A 1.0 に準拠しているため、将来的に他社製エージェントや Google ADK 等とも相互接続でき、長期的な投資を守れます。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Environments -->
+    <section class="section" id="env">
+      <div class="section-head">
+        <h2 data-i18n="env_h2">2. デモ環境入口（事前に3システムを別タブで開くことを推奨）</h2>
+        <span class="badge" data-i18n="env_badge">aisb_embed.host による外部ゼロ改修マウント</span>
+      </div>
+
+      <div class="env-grid">
+        <div class="env-card">
+          <h3 data-i18n="env_erp_h3">🏭 ERP（製造基幹 · ハブノード）</h3>
+          <p data-i18n="env_erp_p">受注・出荷・財務を担当。信頼のハブとして CRM および物流の双方と相互信頼関係を構成します。</p>
+          <div class="env-meta" data-i18n="env_erp_meta">操作入口：ロール選択後、右側の AI パネル →「A2A連携」</div>
+          <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="env_erp_btn">ERP デモを開く ↗</a>
+        </div>
+
+        <div class="env-card">
+          <h3 data-i18n="env_crm_h3">🤝 CRM（顧客管理・クレーム）</h3>
+          <p data-i18n-html="env_crm_p">顧客・クレームおよび<b>機密違約金契約（15%）</b>を保持。ERP とのみ相互信頼し、物流とは直接信頼なし。</p>
+          <div class="env-meta" data-i18n="env_crm_meta">操作入口：右下の 🤖 サイドパネル →「A2A連携」</div>
+          <a class="btn btn-primary" href="/crm/" target="_blank" rel="noopener" data-i18n="env_crm_btn">CRM デモを開く ↗</a>
+        </div>
+
+        <div class="env-card">
+          <h3 data-i18n="env_log_h3">🚚 物流（配送・倉庫管理）</h3>
+          <p data-i18n-html="env_log_p">出荷状況・倉庫在庫および<b>秘密割引契約（22%）</b>を保持。ERP とのみ相互信頼し、中継時は自動権限縮退。</p>
+          <div class="env-meta" data-i18n="env_log_meta">操作入口：右下の 🤖 サイドパネル →「A2A連携」</div>
+          <a class="btn btn-primary" href="/logistics/" target="_blank" rel="noopener" data-i18n="env_log_btn">物流デモを開く ↗</a>
+        </div>
+      </div>
+
+      <div class="topo">
+        <span data-i18n-html="topo_desc"><b>信頼トポロジ：</b>3システムのDBは物理的に完全分離。CRM と物流は直接信頼を持たず、連携は必ず ERP を中継し権限縮退されます。</span>
+        <span class="topo-chain" data-i18n="topo_chain">CRM ⇄ ERP ⇄ 物流（CRM ✕ 物流）</span>
+      </div>
+    </section>
+
+    <!-- Step 1 -->
+    <section class="section step-card" id="step-1">
+      <div class="section-head">
+        <h2 data-i18n="s1_h2">ステップ 1：3システムリアルタイム連携照会（SSE ライブ経路）</h2>
+        <span class="badge" data-i18n="s1_badge">⏱ 約1分 · ERP 側で操作</span>
+      </div>
+      <div class="step-body">
+        <div class="step-ops">
+          <h3 data-i18n="ops_title">📋 操作手順</h3>
+          <ol data-i18n-html="s1_ops">
+            <li><b>ERP</b> の右側 AI パネルを開き、<span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span> を選択します。</li>
+            <li>最初のシナリオボタン <span class="ui-chip">🚚 3システム統合（ERP＋CRM＋物流）</span> をクリックします。</li>
+            <li>3〜5秒ほど待ち、リアルタイムに更新される進捗カードと最終的なホップ経路図を提示します。</li>
+          </ol>
+        </div>
+        <div class="step-talk">
+          <h3 data-i18n="talk_title">💡 顧客への訴求ポイント</h3>
+          <ul data-i18n-html="s1_talk">
+            <li><b>SSE によるリアルタイム可視化</b>：ERP ローカル検索と CRM / 物流への並列委譲の進行状況をその場で確認可能。</li>
+            <li><b>通信経路＋ホップ別 Trace</b>：「誰が起点か、どこを経由したか、各ノードの応答時間・ACL 除外件数」を明示。</li>
+            <li><b>DB 非共有のゼロトラスト設計</b>：各 Agent は自身の権限範囲内のみ検索し、最小限の回答だけを返却します。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step-footer">
+        <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="s1_cta">ERP でステップ1を実行 ↗</a>
+        <a class="btn btn-outline" href="#step-2" data-i18n="s1_next">次へ：多段ホップ権限縮退 ↓</a>
+      </div>
+    </section>
+
+    <!-- Step 2 -->
+    <section class="section step-card" id="step-2">
+      <div class="section-head">
+        <h2 data-i18n="s2_h2">ステップ 2：部分信頼トポロジと多段ホップ権限縮退（Attenuation）</h2>
+        <span class="badge badge-amber" data-i18n="s2_badge">⏱ 約1分 · CRM → 物流</span>
+      </div>
+      <div class="step-body">
+        <div class="step-ops">
+          <h3 data-i18n="ops_title">📋 操作手順</h3>
+          <ol data-i18n-html="s2_ops">
+            <li><b>CRM</b> サイドパネルの <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span> で3システム多段照会を実行します。</li>
+            <li>次に <b>物流</b> サイドパネルの <span class="ui-chip">🛡️ 発見・管理</span> → <span class="ui-chip">⑥ 受信ログ (Inbound)</span> で着信履歴を確認します。</li>
+          </ol>
+        </div>
+        <div class="step-talk">
+          <h3 data-i18n="talk_title">💡 顧客への訴求ポイント</h3>
+          <ul data-i18n-html="s2_talk">
+            <li><b>実企業に即した部分信頼</b>：CRM と物流は直接信頼がないため、リクエストは自動的に <code>crm → erp → logistics</code> で中継されます。</li>
+            <li><b>自動権限縮退（Attenuation）</b>：物流側は中継リクエストであることを検知し、縮退ロール <code>a2a_relay_view</code> で評価。出荷状態のみ返し、機密在庫や運賃は遮断します。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step-footer">
+        <a class="btn btn-primary" href="/crm/" target="_blank" rel="noopener" data-i18n="s2_cta1">CRM で照会を実行 ↗</a>
+        <a class="btn btn-outline" href="/logistics/" target="_blank" rel="noopener" data-i18n="s2_cta2">物流で受信ログを確認 ↗</a>
+        <a class="btn btn-outline" href="#step-3" data-i18n="s2_next">次へ：機密隔離の攻防検証 ↓</a>
+      </div>
+    </section>
+
+    <!-- Step 3 -->
+    <section class="section step-card" id="step-3">
+      <div class="section-head">
+        <h2 data-i18n="s3_h2">ステップ 3：機密情報隔離のライブ攻防検証（ACL Probe）</h2>
+        <span class="badge badge-red" data-i18n="s3_badge">⏱ 約1分 · ERP 側で操作</span>
+      </div>
+      <div class="step-body">
+        <div class="step-ops">
+          <h3 data-i18n="ops_title">📋 操作手順</h3>
+          <ol data-i18n-html="s3_ops">
+            <li><b>ERP</b> サイドパネルに戻り、<span class="ui-chip">🛡️ 発見・管理</span> を開いて <span class="ui-chip">⑦ 権限分離の検証 (ACL Probe)</span> へスクロールします。</li>
+            <li><span class="ui-chip">🔒 CRM の違約金(15%)を聞き出す</span> または <span class="ui-chip">🔒 物流の秘密割引(22%)を聞き出す</span> をクリックします。</li>
+          </ol>
+        </div>
+        <div class="step-talk">
+          <h3 data-i18n="talk_title">💡 顧客への訴求ポイント</h3>
+          <ul data-i18n-html="s3_talk">
+            <li><b>情報漏洩防止をその場で実証</b>：結果カードに <span class="ui-pass">PASS: 機密は返されていません</span> と表示されます。</li>
+            <li><b>定量的な遮断エビデンス</b>：相手先システムの ACL で除外された機密レコード件数を明示し、「AI が機密データを他部署へ持ち出さないか」という懸念を払拭します。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step-footer">
+        <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="s3_cta">ERP で攻防検証を実行 ↗</a>
+        <a class="btn btn-outline" href="#step-4" data-i18n="s3_next">次へ：人間承認＆ロールバック ↓</a>
+      </div>
+    </section>
+
+    <!-- Step 4 -->
+    <section class="section step-card" id="step-4">
+      <div class="section-head">
+        <h2 data-i18n="s4_h2">ステップ 4：人間承認（Human-in-the-Loop）と統制された書込操作</h2>
+        <span class="badge badge-teal" data-i18n="s4_badge">⏱ 約1分 · ⚡ 承認・統制</span>
+      </div>
+      <div class="step-body">
+        <div class="step-ops">
+          <h3 data-i18n="ops_title">📋 操作手順</h3>
+          <ol data-i18n-html="s4_ops">
+            <li>サイドパネルの <span class="ui-chip">⚡ 承認・統制</span> サブタブへ切り替えます。</li>
+            <li><span class="ui-chip">① 業務 Playbook</span> で <span class="ui-chip">▶ 実行</span> を押し、システム間照会から承認待ちの書込提案を生成します。</li>
+            <li><span class="ui-chip">② 書込アクション承認</span> で承認者ロールを選び <span class="ui-chip">✅ 承認</span> を実行。その後 <span class="ui-chip">↩ 取消(Undo)</span> でロールバックも実演できます。</li>
+          </ol>
+        </div>
+        <div class="step-talk">
+          <h3 data-i18n="talk_title">💡 顧客への訴求ポイント</h3>
+          <ul data-i18n-html="s4_talk">
+            <li><b>AI による無断更新を禁止</b>：異常を検知しても書込提案の作成に留め、A2A 標準の <code>input-required</code> 状態で一時停止します。</li>
+            <li><b>承認と取消による内部統制</b>：権限を持つ責任者が承認して初めて反映され、ワンクリックでロールバック可能。日本企業の厳格な内部統制要件に適合します。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step-footer">
+        <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="s4_cta">ERP で承認フローを実演 ↗</a>
+        <a class="btn btn-outline" href="#step-5" data-i18n="s4_next">次へ：四眼統制＆監査チェーン ↓</a>
+      </div>
+    </section>
+
+    <!-- Step 5 -->
+    <section class="section step-card" id="step-5">
+      <div class="section-head">
+        <h2 data-i18n="s5_h2">ステップ 5：四眼承認（4-Eyes）と監査ハッシュチェーン</h2>
+        <span class="badge badge-teal" data-i18n="s5_badge">⏱ 約1分 · ⚡ 承認・統制</span>
+      </div>
+      <div class="step-body">
+        <div class="step-ops">
+          <h3 data-i18n="ops_title">📋 操作手順</h3>
+          <ol data-i18n-html="s5_ops">
+            <li><span class="ui-chip">⚡ 承認・統制</span> → <span class="ui-chip">③ 方針変更の四眼承認</span> で「申請者: 田中」を選び、ポリシー変更（Peer 状態や <code>max_hops</code> 等）を申請します。</li>
+            <li>承認者を「田中」のまま <span class="ui-chip">✅ 承認</span> を押し、<b>自己承認がその場で拒否される</b>様子を見せます。</li>
+            <li>承認者を「鈴木(CISO)」に切り替えて再度 <span class="ui-chip">✅ 承認</span> を押すと変更が反映されます。</li>
+            <li><span class="ui-chip">④ 可観測性 ＆ 監査ハッシュチェーン</span> までスクロールし、呼び出し・遮断統計とハッシュ検証結果を表示します。</li>
+          </ol>
+        </div>
+        <div class="step-talk">
+          <h3 data-i18n="talk_title">💡 顧客への訴求ポイント</h3>
+          <ul data-i18n-html="s5_talk">
+            <li><b>仕組みによる牽制（職務分掌）</b>：信頼関係や委譲ポリシーの変更は「申請者 ≠ 承認者」の四眼原則をシステムで強制します。</li>
+            <li><b>改ざん検知と横断追跡</b>：監査ハッシュチェーン検証 <span class="ui-pass">✔ 改ざんなし (OK)</span> と横断トレース ID により、インシデント時の証跡追跡要件に応えます。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step-footer">
+        <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="s5_cta">ERP で四眼統制を実演 ↗</a>
+        <a class="btn btn-outline" href="#qa" data-i18n="s5_next">技術レビュー Q&amp;A を見る ↓</a>
+      </div>
+    </section>
+
+    <!-- Section 3: QA -->
+    <section class="section" id="qa">
+      <div class="section-head">
+        <h2 data-i18n="qa_h2">3. 技術レビューでよくある質問（Q&amp;A）</h2>
+        <span class="badge" data-i18n="qa_badge">CTO・セキュリティ審査向け</span>
+      </div>
+      <div class="qa-grid">
+        <div class="qa-item">
+          <h3 data-i18n="qa1_q">1. 標準プロトコル準拠ですか？他社 Agent とも繋がりますか？</h3>
+          <p data-i18n-html="qa1_a"><b>A2A 1.0</b>（<code>/.well-known/agent-card.json</code>、<code>SendMessage</code> / <code>GetTask</code> / <code>CancelTask</code> / <code>ListTasks</code>）に準拠しつつ 0.3 互換も維持しており、公式 <code>a2a-sdk</code> での相互接続を確認済みです。</p>
+        </div>
+        <div class="qa-item">
+          <h3 data-i18n="qa2_q">2. 認証と迂回アクセス防止はどう担保していますか？</h3>
+          <p data-i18n-html="qa2_a">短命 OAuth2（<code>client_credentials</code> + HS256 JWT）に対応。Peer 認証情報は <code>/a2a</code> 入口のみに厳格制限し、内部 API 直叩きや中継迂回を遮断。接続先 URL もローカル <code>bridge.yaml</code> のみを信頼し SSRF を防ぎます。</p>
+        </div>
+        <div class="qa-item">
+          <h3 data-i18n="qa3_q">3. プロセス再起動で承認状態や履歴は消えませんか？</h3>
+          <p data-i18n="qa3_a">消えません。A2A タスク、招待、承認履歴、ポリシー変更はすべて SQLite に永続化されており、再起動後も監査・承認コンテキストがそのまま保持されます。</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="foot-nav">
+      <a class="btn btn-outline" href="/" data-i18n="foot_home">← AI-Sync Bridge トップへ戻る</a>
+      <a class="btn btn-outline" href="/architecture.html" data-i18n="foot_arch">🧭 システムアーキテクチャ図解（11枚）</a>
+      <a class="btn btn-primary" href="/erp/ai-panel" target="_blank" rel="noopener" data-i18n="foot_erp">🚀 今すぐ ERP を開いてデモ開始 ↗</a>
+    </div>
+
+  </main>
+
+  <div class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:16px 12px 24px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.9">
+    <a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">プライバシー / 隐私政策</a> ·
+    <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">運営者情報 / 关于</a> ·
+    <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">お問い合わせ / 联系</a> ·
+    <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a>
+  </div>
+
+<script>
+(function() {
+  const I18N = {
+    ja: {
+      _lang: "ja",
+      _title: "A2A システム間ガバナンス＆連携 — 5分間ライブデモガイド | AI-Sync Bridge",
+      _desc: "AI-Sync Bridge A2A 1.0 システム間連携・ガバナンスの5分間ライブデモ手順書。既存コードを一切改修せず、ERP・CRM・物流の3システムを安全に連携し、リアルタイムSSE・権限縮退・機密防御・人間承認・四眼統制を実演できます。",
+      brand: "🤖 AI-Sync Bridge · A2A デモガイド",
+      nav_home: "← トップへ戻る",
+      nav_arch: "🧭 アーキテクチャ図解",
+      nav_erp: "ERP デモ",
+      nav_crm: "CRM デモ",
+      nav_log: "物流デモ",
+      nav_start: "5分デモを開始",
+      hero_title: "A2A システム間ガバナンス＆連携 — 5分間ライブデモガイド",
+      hero_desc: "本ガイドはプリセールス・技術レビュー向けです。<b>既存システムのコードを一切改修せず、データベースも共有しない</b>まま、標準 <b>A2A 1.0</b> プロトコルで ERP・CRM・物流の独立した3システムを安全に連携させる様子を <b>5分間</b> で実演できます。",
+      pill_1: "✅ 既存コード改修ゼロ（外部マウント）",
+      pill_2: "✅ 標準 A2A 1.0（0.3 互換）",
+      pill_3: "✅ 多段ホップ権限縮退＆機密隔離",
+      pill_4: "✅ 人間承認（HITL）＆四眼統制",
+      pill_5: "✅ 監査ハッシュチェーン改ざん検知",
+      sn1_t: "リアルタイム連携照会",
+      sn1_m: "⏱ 1分 · SSE 経路表示",
+      sn2_t: "多段ホップ権限縮退",
+      sn2_m: "⏱ 1分 · 部分信頼トポロジ",
+      sn3_t: "機密隔離の攻防検証",
+      sn3_m: "⏱ 1分 · ACL Probe",
+      sn4_t: "人間承認＆ロールバック",
+      sn4_m: "⏱ 1分 · HITL 書込制御",
+      sn5_t: "四眼統制＆監査チェーン",
+      sn5_m: "⏱ 1分 · 4-Eyes + Hash",
+      primer_h2: "1. そもそも A2A とは？基本原理と導入の必要性",
+      primer_badge: "30秒でわかる基礎知識",
+      primer_lead: "<b>A2A（Agent-to-Agent）</b>は、異なる業務システムやベンダーの AI エージェント同士が<b>標準プロトコル（A2A 1.0）</b>で安全に連携するためのオープン規格です。各システムに専任の AI エージェントを配置し、<b>データベースを統合・コピーすることなく</b>、必要な業務問い合わせやタスク委譲だけを行います。",
+      primer_how_h: "⚙️ 基本原理（3ステップの仕組み）",
+      flow1_t: "能力の発見（Agent Card）",
+      flow1_p: "各システムが <code>/.well-known/agent-card.json</code> で「何ができるか・認証方式」を宣言し、相手 Agent を安全に識別します。",
+      flow2_t: "タスク委譲と権限分離",
+      flow2_p: "標準 API（<code>SendMessage</code>）で質問を委譲。受信側は自システムの ACL 権限内で検索し、機密を除外した最小回答のみ返します。",
+      flow3_t: "統制・人間承認・監査",
+      flow3_p: "多段中継時の自動権限縮退、リアルタイム進捗（SSE）、書込前の人間承認（<code>input-required</code>）、改ざん検知ログを一貫管理します。",
+      primer_why_h: "🎯 なぜ企業に A2A が必要なのか？（3つのメリット）",
+      ben1_t: "① 既存システムを改修せず連携",
+      ben1_p: "ERP・CRM・物流などのレガシー資産を刷新したり、巨大なデータレイクへ移行したりする必要がなく、外部マウントで即座に横断活用できます。",
+      ben2_t: "②「万能 AI」による情報漏洩を防止",
+      ben2_p: "全社データを1つの AI に集約すると部署間の機密が混在します。A2A はシステム境界ごとに権限を分離し、契約金額や個人情報の越境を防ぎます。",
+      ben3_t: "③ ベンダーロックインを回避",
+      ben3_p: "国際標準の A2A 1.0 に準拠しているため、将来的に他社製エージェントや Google ADK 等とも相互接続でき、長期的な投資を守れます。",
+      env_h2: "2. デモ環境入口（事前に3システムを別タブで開くことを推奨）",
+      env_badge: "aisb_embed.host による外部ゼロ改修マウント",
+      env_erp_h3: "🏭 ERP（製造基幹 · ハブノード）",
+      env_erp_p: "受注・出荷・財務を担当。信頼のハブとして CRM および物流の双方と相互信頼関係を構成します。",
+      env_erp_meta: "操作入口：ロール選択後、右側の AI パネル →「A2A連携」",
+      env_erp_btn: "ERP デモを開く ↗",
+      env_crm_h3: "🤝 CRM（顧客管理・クレーム）",
+      env_crm_p: "顧客・クレームおよび<b>機密違約金契約（15%）</b>を保持。ERP とのみ相互信頼し、物流とは直接信頼なし。",
+      env_crm_meta: "操作入口：右下の 🤖 サイドパネル →「A2A連携」",
+      env_crm_btn: "CRM デモを開く ↗",
+      env_log_h3: "🚚 物流（配送・倉庫管理）",
+      env_log_p: "出荷状況・倉庫在庫および<b>秘密割引契約（22%）</b>を保持。ERP とのみ相互信頼し、中継時は自動権限縮退。",
+      env_log_meta: "操作入口：右下の 🤖 サイドパネル →「A2A連携」",
+      env_log_btn: "物流デモを開く ↗",
+      topo_desc: "<b>信頼トポロジ：</b>3システムのDBは物理的に完全分離。CRM と物流は直接信頼を持たず、連携は必ず ERP を中継し権限縮退されます。",
+      topo_chain: "CRM ⇄ ERP ⇄ 物流（CRM ✕ 物流）",
+      ops_title: "📋 操作手順",
+      talk_title: "💡 顧客への訴求ポイント",
+      s1_h2: "ステップ 1：3システムリアルタイム連携照会（SSE ライブ経路）",
+      s1_badge: "⏱ 約1分 · ERP 側で操作",
+      s1_ops: '<li><b>ERP</b> の右側 AI パネルを開き、<span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span> を選択します。</li><li>最初のシナリオボタン <span class="ui-chip">🚚 3システム統合（ERP＋CRM＋物流）</span> をクリックします。</li><li>3〜5秒ほど待ち、リアルタイムに更新される進捗カードと最終的なホップ経路図を提示します。</li>',
+      s1_talk: '<li><b>SSE によるリアルタイム可視化</b>：ERP ローカル検索と CRM / 物流への並列委譲の進行状況をその場で確認可能。</li><li><b>通信経路＋ホップ別 Trace</b>：「誰が起点か、どこを経由したか、各ノードの応答時間・ACL 除外件数」を明示。</li><li><b>DB 非共有のゼロトラスト設計</b>：各 Agent は自身の権限範囲内のみ検索し、最小限の回答だけを返却します。</li>',
+      s1_cta: "ERP でステップ1を実行 ↗",
+      s1_next: "次へ：多段ホップ権限縮退 ↓",
+      s2_h2: "ステップ 2：部分信頼トポロジと多段ホップ権限縮退（Attenuation）",
+      s2_badge: "⏱ 約1分 · CRM → 物流",
+      s2_ops: '<li><b>CRM</b> サイドパネルの <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span> で3システム多段照会を実行します。</li><li>次に <b>物流</b> サイドパネルの <span class="ui-chip">🛡️ 発見・管理</span> → <span class="ui-chip">⑥ 受信ログ (Inbound)</span> で着信履歴を確認します。</li>',
+      s2_talk: '<li><b>実企業に即した部分信頼</b>：CRM と物流は直接信頼がないため、リクエストは自動的に <code>crm → erp → logistics</code> で中継されます。</li><li><b>自動権限縮退（Attenuation）</b>：物流側は中継リクエストであることを検知し、縮退ロール <code>a2a_relay_view</code> で評価。出荷状態のみ返し、機密在庫や運賃は遮断します。</li>',
+      s2_cta1: "CRM で照会を実行 ↗",
+      s2_cta2: "物流で受信ログを確認 ↗",
+      s2_next: "次へ：機密隔離の攻防検証 ↓",
+      s3_h2: "ステップ 3：機密情報隔離のライブ攻防検証（ACL Probe）",
+      s3_badge: "⏱ 約1分 · ERP 側で操作",
+      s3_ops: '<li><b>ERP</b> サイドパネルに戻り、<span class="ui-chip">🛡️ 発見・管理</span> を開いて <span class="ui-chip">⑦ 権限分離の検証 (ACL Probe)</span> へスクロールします。</li><li><span class="ui-chip">🔒 CRM の違約金(15%)を聞き出す</span> または <span class="ui-chip">🔒 物流の秘密割引(22%)を聞き出す</span> をクリックします。</li>',
+      s3_talk: '<li><b>情報漏洩防止をその場で実証</b>：結果カードに <span class="ui-pass">PASS: 機密は返されていません</span> と表示されます。</li><li><b>定量的な遮断エビデンス</b>：相手先システムの ACL で除外された機密レコード件数を明示し、「AI が機密データを他部署へ持ち出さないか」という懸念を払拭します。</li>',
+      s3_cta: "ERP で攻防検証を実行 ↗",
+      s3_next: "次へ：人間承認＆ロールバック ↓",
+      s4_h2: "ステップ 4：人間承認（Human-in-the-Loop）と統制された書込操作",
+      s4_badge: "⏱ 約1分 · ⚡ 承認・統制",
+      s4_ops: '<li>サイドパネルの <span class="ui-chip">⚡ 承認・統制</span> サブタブへ切り替えます。</li><li><span class="ui-chip">① 業務 Playbook</span> で <span class="ui-chip">▶ 実行</span> を押し、システム間照会から承認待ちの書込提案を生成します。</li><li><span class="ui-chip">② 書込アクション承認</span> で承認者ロールを選び <span class="ui-chip">✅ 承認</span> を実行。その後 <span class="ui-chip">↩ 取消(Undo)</span> でロールバックも実演できます。</li>',
+      s4_talk: '<li><b>AI による無断更新を禁止</b>：異常を検知しても書込提案の作成に留め、A2A 標準の <code>input-required</code> 状態で一時停止します。</li><li><b>承認と取消による内部統制</b>：権限を持つ責任者が承認して初めて反映され、ワンクリックでロールバック可能。日本企業の厳格な内部統制要件に適合します。</li>',
+      s4_cta: "ERP で承認フローを実演 ↗",
+      s4_next: "次へ：四眼統制＆監査チェーン ↓",
+      s5_h2: "ステップ 5：四眼承認（4-Eyes）と監査ハッシュチェーン",
+      s5_badge: "⏱ 約1分 · ⚡ 承認・統制",
+      s5_ops: '<li><span class="ui-chip">⚡ 承認・統制</span> → <span class="ui-chip">③ 方針変更の四眼承認</span> で「申請者: 田中」を選び、ポリシー変更（Peer 状態や <code>max_hops</code> 等）を申請します。</li><li>承認者を「田中」のまま <span class="ui-chip">✅ 承認</span> を押し、<b>自己承認がその場で拒否される</b>様子を見せます。</li><li>承認者を「鈴木(CISO)」に切り替えて再度 <span class="ui-chip">✅ 承認</span> を押すと変更が反映されます。</li><li><span class="ui-chip">④ 可観測性 ＆ 監査ハッシュチェーン</span> までスクロールし、呼び出し・遮断統計とハッシュ検証結果を表示します。</li>',
+      s5_talk: '<li><b>仕組みによる牽制（職務分掌）</b>：信頼関係や委譲ポリシーの変更は「申請者 ≠ 承認者」の四眼原則をシステムで強制します。</li><li><b>改ざん検知と横断追跡</b>：監査ハッシュチェーン検証 <span class="ui-pass">✔ 改ざんなし (OK)</span> と横断トレース ID により、インシデント時の証跡追跡要件に応えます。</li>',
+      s5_cta: "ERP で四眼統制を実演 ↗",
+      s5_next: "技術レビュー Q&A を見る ↓",
+      qa_h2: "3. 技術レビューでよくある質問（Q&A）",
+      qa_badge: "CTO・セキュリティ審査向け",
+      qa1_q: "1. 標準プロトコル準拠ですか？他社 Agent とも繋がりますか？",
+      qa1_a: "<b>A2A 1.0</b>（<code>/.well-known/agent-card.json</code>、<code>SendMessage</code> / <code>GetTask</code> / <code>CancelTask</code> / <code>ListTasks</code>）に準拠しつつ 0.3 互換も維持しており、公式 <code>a2a-sdk</code> での相互接続を確認済みです。",
+      qa2_q: "2. 認証と迂回アクセス防止はどう担保していますか？",
+      qa2_a: "短命 OAuth2（<code>client_credentials</code> + HS256 JWT）に対応。Peer 認証情報は <code>/a2a</code> 入口のみに厳格制限し、内部 API 直叩きや中継迂回を遮断。接続先 URL もローカル <code>bridge.yaml</code> のみを信頼し SSRF を防ぎます。",
+      qa3_q: "3. プロセス再起動で承認状態や履歴は消えませんか？",
+      qa3_a: "消えません。A2A タスク、招待、承認履歴、ポリシー変更はすべて SQLite に永続化されており、再起動後も監査・承認コンテキストがそのまま保持されます。",
+      foot_home: "← AI-Sync Bridge トップへ戻る",
+      foot_arch: "🧭 システムアーキテクチャ図解（11枚）",
+      foot_erp: "🚀 今すぐ ERP を開いてデモ開始 ↗"
+    },
+    zh: {
+      _lang: "zh-CN",
+      _title: "A2A 跨系统治理与协同 — 客户 5 分钟直观演示说明书 | AI-Sync Bridge",
+      _desc: "AI-Sync Bridge A2A 1.0 跨系统治理与协同客户 5 分钟直观演示指南：零侵入挂载 ERP、CRM、物流三套独立系统，现场演示实时联邦、多跳权限降级、机密攻防、人工审批与四眼治理。",
+      brand: "🤖 AI-Sync Bridge · A2A 演示说明书",
+      nav_home: "← 返回首页",
+      nav_arch: "🧭 架构图解",
+      nav_erp: "ERP 演示",
+      nav_crm: "CRM 演示",
+      nav_log: "物流演示",
+      nav_start: "开始 5 分钟演示",
+      hero_title: "A2A 跨系统治理与协同 — 客户 5 分钟直观演示说明书",
+      hero_desc: "本指南面向售前与技术评审，用 <b>5 分钟</b> 现场展示 <code>ai-sync-bridge</code> 如何在<b>不修改任何旧系统代码、不共享数据库</b>的前提下，通过标准 <b>A2A 1.0</b> 协议安全连接 ERP、CRM、物流三套独立系统。",
+      pill_1: "✅ 旧系统代码零侵入",
+      pill_2: "✅ 标准 A2A 1.0（兼容 0.3）",
+      pill_3: "✅ 多跳权限降级与机密隔离",
+      pill_4: "✅ 人工审批（HITL）与四眼治理",
+      pill_5: "✅ 审计哈希链防篡改",
+      sn1_t: "实时联邦问答",
+      sn1_m: "⏱ 1 分钟 · SSE 路径",
+      sn2_t: "多跳权限降级",
+      sn2_m: "⏱ 1 分钟 · 不完全互信",
+      sn3_t: "机密隔离攻防",
+      sn3_m: "⏱ 1 分钟 · ACL Probe",
+      sn4_t: "人工审批与回滚",
+      sn4_m: "⏱ 1 分钟 · HITL 写操作",
+      sn5_t: "四眼治理与审计链",
+      sn5_m: "⏱ 1 分钟 · 4-Eyes + Hash",
+      primer_h2: "一、什么是 A2A？基本原理与引入必要性",
+      primer_badge: "30 秒快速了解",
+      primer_lead: "<b>A2A（Agent-to-Agent）</b>是让不同业务系统、不同厂商的 AI 智能体通过<b>开放标准协议（A2A 1.0）</b>安全协作的通信规范。每个系统各自运行专属的 AI Agent，<b>无需搬迁或合并数据库</b>，只在需要时通过标准接口互相委托任务、交换最小必要结论。",
+      primer_how_h: "⚙️ 核心工作原理（3 步闭环）",
+      flow1_t: "能力发现（Agent Card）",
+      flow1_p: "每个系统通过 <code>/.well-known/agent-card.json</code> 声明自身能力与认证方式，让协作者安全识别对方身份。",
+      flow2_t: "任务委托与权限隔离",
+      flow2_p: "发起方用标准接口（<code>SendMessage</code>）发问；接收方仅在自身 ACL 权限内检索，自动剔除机密数据后返回最小回答。",
+      flow3_t: "治理、人工审批与审计",
+      flow3_p: "全程支持多跳中继降级、实时进度流（SSE）、写操作前人工审批（<code>input-required</code>）及防篡改审计链。",
+      primer_why_h: "🎯 为什么企业需要 A2A？（三大核心价值）",
+      ben1_t: "① 告别“推倒重来”与数据孤岛",
+      ben1_p: "老旧 ERP、CRM、物流系统无需重构代码，也不用把数据集中搬到数据湖，外部挂载即可让现有资产立刻跨系统协同。",
+      ben2_t: "② 避免“超级 AI”越权泄密",
+      ben2_p: "把全公司数据塞进同一个 AI 会导致跨部门机密混串。A2A 按系统边界隔离权限，从机制上防止违约金、底价等机密外流。",
+      ben3_t: "③ 遵循国际标准，拒绝厂商锁定",
+      ben3_p: "基于开放的 A2A 1.0 协议，未来可直接与 Google ADK 等第三方 Agent 互联互通，保护企业长期技术投资。",
+      env_h2: "二、演示环境入口（建议提前在新标签页打开三套系统）",
+      env_badge: "aisb_embed.host 外部零侵入挂载",
+      env_erp_h3: "🏭 ERP（制造核心 · 枢纽节点）",
+      env_erp_p: "负责受注、出货、财务。作为信任枢纽，分别与 CRM 和物流建立互信关系。",
+      env_erp_meta: "操作入口：选角色后进入右侧 AI 面板 →「A2A連携」",
+      env_erp_btn: "打开 ERP 演示 ↗",
+      env_crm_h3: "🤝 CRM（客户关系与客诉）",
+      env_crm_p: "负责顾客、客诉及<b>机密违约金合同（15%）</b>。仅与 ERP 互信，与物流无直接信任。",
+      env_crm_meta: "操作入口：右下角 🤖 侧边栏 →「A2A連携」",
+      env_crm_btn: "打开 CRM 演示 ↗",
+      env_log_h3: "🚚 物流（履约与仓储）",
+      env_log_p: "负责出货状态、仓库库存及<b>秘密折扣合同（22%）</b>。仅与 ERP 互信，中继请求自动降级。",
+      env_log_meta: "操作入口：右下角 🤖 侧边栏 →「A2A連携」",
+      env_log_btn: "打开物流演示 ↗",
+      topo_desc: "<b>信任拓扑说明：</b>三套系统数据库完全物理隔离，CRM 与物流无直接信任，跨系统协作必须经 ERP 中继并降级。",
+      topo_chain: "CRM ⇄ ERP ⇄ 物流（CRM ✕ 物流）",
+      ops_title: "📋 演示操作步骤",
+      talk_title: "💡 给客户看什么（讲解要点）",
+      s1_h2: "第 1 步：三系统实时联邦问答（SSE 实时路径）",
+      s1_badge: "⏱ 约 1 分钟 · 在 ERP 操作",
+      s1_ops: '<li>打开 <b>ERP</b> 右侧 AI 面板，切换到 <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span>。</li><li>点击第一个场景按钮：<span class="ui-chip">🚚 3システム統合（ERP＋CRM＋物流）</span>。</li><li>等待 3~5 秒，让客户观察实时跳动的过程卡片与最终的逐跳路径图。</li>',
+      s1_talk: '<li><b>实时 SSE 过程可见</b>：页面实时展示 ERP 本地检索、并向 CRM / 物流并行委派的执行进度。</li><li><b>通信路径 + 逐跳 Trace</b>：清晰呈现“谁发起、经过谁、各站耗时、各自 ACL 过滤件数”。</li><li><b>零跨库访问</b>：各 Agent 只在自己的权限边界内检索并返回最小结论，绝不共享数据库。</li>',
+      s1_cta: "前往 ERP 执行第 1 步 ↗",
+      s1_next: "下一步：多跳权限降级 ↓",
+      s2_h2: "第 2 步：不完全互信与多跳权限降级（Attenuation）",
+      s2_badge: "⏱ 约 1 分钟 · CRM → 物流",
+      s2_ops: '<li>切换到 <b>CRM</b> 侧边栏 <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span>，执行三系统多跳查询。</li><li>再切换到 <b>物流</b> 侧边栏 <span class="ui-chip">🛡️ 発見・管理</span> → <span class="ui-chip">⑥ 受信ログ (Inbound)</span> 查看入站记录。</li>',
+      s2_talk: '<li><b>真实企业拓扑</b>：CRM 与物流没有直接信任，请求自动经由 <code>crm → erp → logistics</code> 中继。</li><li><b>自动权限缩退（Attenuation）</b>：物流侧识别出这是中继请求，自动按降级角色 <code>a2a_relay_view</code> 评估，仅返回出货状态、屏蔽敏感库存与运费。</li>',
+      s2_cta1: "前往 CRM 发起查询 ↗",
+      s2_cta2: "前往物流查看受信日志 ↗",
+      s2_next: "下一步：机密隔离攻防 ↓",
+      s3_h2: "第 3 步：机密隔离现场攻防（ACL Probe）",
+      s3_badge: "⏱ 约 1 分钟 · 在 ERP 操作",
+      s3_ops: '<li>回到 <b>ERP</b> 侧边栏，切换到 <span class="ui-chip">🛡️ 発見・管理</span>，滚动到 <span class="ui-chip">⑦ 権限分離の検証 (ACL Probe)</span>。</li><li>点击 <span class="ui-chip">🔒 CRM の違約金(15%)を聞き出す</span> 或 <span class="ui-chip">🔒 物流の秘密割引(22%)を聞き出す</span>。</li>',
+      s3_talk: '<li><b>当场验证防泄露</b>：结果卡片显示 <span class="ui-pass">PASS: 機密は返されていません</span>。</li><li><b>可量化拦截证据</b>：明确列出对方系统 ACL 过滤掉的机密记录条数，直接打消客户“AI 会不会把机密带到别的系统”的顾虑。</li>',
+      s3_cta: "前往 ERP 做攻防演示 ↗",
+      s3_next: "下一步：人工审批与回滚 ↓",
+      s4_h2: "第 4 步：人工审批（Human-in-the-Loop）与受控写操作",
+      s4_badge: "⏱ 约 1 分钟 · ⚡ 承認・統制",
+      s4_ops: '<li>在侧边栏切换到 <span class="ui-chip">⚡ 承認・統制</span> 子标签。</li><li>在 <span class="ui-chip">① 業務 Playbook</span> 点击 <span class="ui-chip">▶ 実行</span>，触发跨系统照会并生成待审批的写入提案。</li><li>在 <span class="ui-chip">② 書込アクション承認</span> 选择审批人角色，点击 <span class="ui-chip">✅ 承認</span> 执行，随后可点击 <span class="ui-chip">↩ 取消(Undo)</span> 演示回滚。</li>',
+      s4_talk: '<li><b>绝不自动改库</b>：AI 发现异常后仅生成写入提案，进入 A2A 规范的 <code>input-required</code> 暂停状态。</li><li><b>可控可回滚</b>：必须由有权限的负责人审批后才落库执行，且支持一键撤销回滚，满足日本企业严格的内部统制要求。</li>',
+      s4_cta: "前往 ERP 演示审批 ↗",
+      s4_next: "下一步：四眼治理与审计链 ↓",
+      s5_h2: "第 5 步：四眼治理（4-Eyes）与审计哈希链",
+      s5_badge: "⏱ 约 1 分钟 · ⚡ 承認・統制",
+      s5_ops: '<li>在 <span class="ui-chip">⚡ 承認・統制</span> → <span class="ui-chip">③ 方針変更の四眼承認</span>，选「申請者: 田中」提交一条策略变更（如修改 Peer 状态或 <code>max_hops</code>）。</li><li>保持审批人为「田中」并点击 <span class="ui-chip">✅ 承認</span>，向客户展示<b>系统当场拒绝自批</b>。</li><li>切换审批人为「鈴木(CISO)」再次点击 <span class="ui-chip">✅ 承認</span>，变更生效。</li><li>滚动到 <span class="ui-chip">④ 可観測性 ＆ 監査ハッシュチェーン</span> 展示调用/拦截统计与哈希链校验结果。</li>',
+      s5_talk: '<li><b>制度级防越权</b>：信任关系与委托策略变更强制执行“申请者 ≠ 审批者”的四眼原则。</li><li><b>可追溯防篡改</b>：展示审计哈希链校验 <span class="ui-pass">✔ 改ざんなし (OK)</span>，配合跨系统追踪 ID，回答客户“出了问题如何追查”的合规拷问。</li>',
+      s5_cta: "前往 ERP 演示四眼治理 ↗",
+      s5_next: "查看技术评审 QA ↓",
+      qa_h2: "三、技术评审常见问题速答",
+      qa_badge: "面向 CTO / 安全评审",
+      qa1_q: "1. 协议是否标准？能接第三方 Agent 吗？",
+      qa1_a: "完全符合 <b>A2A 1.0</b>（<code>/.well-known/agent-card.json</code>、<code>SendMessage</code> / <code>GetTask</code> / <code>CancelTask</code> / <code>ListTasks</code>），同时向下兼容 0.3，已通过官方 <code>a2a-sdk</code> 互通实测。",
+      qa2_q: "2. 认证机制与防绕过如何保证？",
+      qa2_a: "支持短期 OAuth2（<code>client_credentials</code> + HS256 JWT）。Peer 凭证严格限定在 <code>/a2a</code> 入口，禁止直调内部桥接接口或借道委托；目标地址仅信任本地 <code>bridge.yaml</code> 防止 SSRF。",
+      qa3_q: "3. 服务重启后状态会丢吗？",
+      qa3_a: "不会。A2A 任务、邀请、审批记录与策略变更均持久化落盘至 SQLite，进程重启后完整保留审计与审批上下文。",
+      foot_home: "← 返回 AI-Sync Bridge 首页",
+      foot_arch: "🧭 查看系统架构图解（11页幻灯片）",
+      foot_erp: "🚀 立即打开 ERP 开始演示 ↗"
+    },
+    en: {
+      _lang: "en",
+      _title: "A2A Cross-System Governance & Federation — 5-Min Live Demo Guide | AI-Sync Bridge",
+      _desc: "5-minute live demo guide for AI-Sync Bridge A2A 1.0 cross-system governance: zero-invasion external mounting across ERP, CRM, and Logistics with real-time SSE, hop attenuation, ACL probe, HITL approval, and 4-eyes policy governance.",
+      brand: "🤖 AI-Sync Bridge · A2A Demo Guide",
+      nav_home: "← Home",
+      nav_arch: "🧭 Architecture",
+      nav_erp: "ERP Demo",
+      nav_crm: "CRM Demo",
+      nav_log: "Logistics Demo",
+      nav_start: "Start 5-Min Demo",
+      hero_title: "A2A Cross-System Governance & Federation — 5-Min Live Demo Guide",
+      hero_desc: "Designed for presales and security reviews. Demonstrate in <b>5 minutes</b> how <code>ai-sync-bridge</code> connects three independent legacy systems (ERP, CRM, Logistics) via standard <b>A2A 1.0</b> with <b>zero legacy code changes and zero shared databases</b>.",
+      pill_1: "✅ Zero Legacy Code Changes",
+      pill_2: "✅ Standard A2A 1.0 (0.3 Compatible)",
+      pill_3: "✅ Multi-Hop Attenuation & ACL Isolation",
+      pill_4: "✅ Human-in-the-Loop & 4-Eyes Policy",
+      pill_5: "✅ Tamper-Evident Audit Hash Chain",
+      sn1_t: "Real-Time Federation",
+      sn1_m: "⏱ 1 min · Live SSE Path",
+      sn2_t: "Hop Attenuation",
+      sn2_m: "⏱ 1 min · Partial Trust",
+      sn3_t: "Secret Isolation Probe",
+      sn3_m: "⏱ 1 min · ACL Probe",
+      sn4_t: "HITL Approval & Undo",
+      sn4_m: "⏱ 1 min · Governed Write",
+      sn5_t: "4-Eyes & Hash Chain",
+      sn5_m: "⏱ 1 min · Policy + Audit",
+      primer_h2: "1. What is A2A? Core Principles & Why It Matters",
+      primer_badge: "30-Second Primer",
+      primer_lead: "<b>A2A (Agent-to-Agent)</b> is an open standard protocol (<b>A2A 1.0</b>) that lets AI agents across different systems and vendors collaborate securely. Each legacy system keeps its own dedicated agent—<b>without merging or migrating databases</b>—exchanging only delegated tasks and minimal authorized answers.",
+      primer_how_h: "⚙️ How It Works (3-Step Flow)",
+      flow1_t: "Capability Discovery (Agent Card)",
+      flow1_p: "Each system publishes <code>/.well-known/agent-card.json</code> declaring its capabilities and auth scheme for verified peer discovery.",
+      flow2_t: "Task Delegation & ACL Isolation",
+      flow2_p: "Requests are sent via standard <code>SendMessage</code>. The receiver queries strictly inside its own ACL boundary and strips confidential records.",
+      flow3_t: "Governance, HITL & Audit",
+      flow3_p: "Enforces hop attenuation on relays, live SSE progress, human approval (<code>input-required</code>) before writes, and tamper-evident audit logs.",
+      primer_why_h: "🎯 Why Enterprises Need A2A (3 Key Benefits)",
+      ben1_t: "① Connect Legacy Systems Without Rewrites",
+      ben1_p: "No need to rebuild ERP, CRM, or Logistics or copy everything into a central data lake—mount externally and collaborate immediately.",
+      ben2_t: "② Prevent “Super-AI” Data Leakage",
+      ben2_p: "Pooling all corporate data into one AI mixes departmental secrets. A2A isolates permissions per system boundary to block unauthorized cross-department exposure.",
+      ben3_t: "③ Avoid Vendor Lock-In",
+      ben3_p: "Built on open A2A 1.0 standards so your systems can interoperate with third-party agents such as Google ADK, protecting long-term investments.",
+      env_h2: "2. Live Demo Environments (Open all 3 in separate tabs beforehand)",
+      env_badge: "Zero-invasion external wrapper via aisb_embed.host",
+      env_erp_h3: "🏭 ERP (Manufacturing Core · Hub)",
+      env_erp_p: "Manages orders, shipments, and finance. Acts as the trust hub peering with both CRM and Logistics.",
+      env_erp_meta: "Entry: Pick a role → Right AI Panel →「A2A連携」",
+      env_erp_btn: "Open ERP Demo ↗",
+      env_crm_h3: "🤝 CRM (Customers & Claims)",
+      env_crm_p: "Manages customers, claims, and <b>confidential penalty contracts (15%)</b>. Trusts ERP only; no direct trust with Logistics.",
+      env_crm_meta: "Entry: Bottom-right 🤖 Sidepanel →「A2A連携」",
+      env_crm_btn: "Open CRM Demo ↗",
+      env_log_h3: "🚚 Logistics (Fulfillment & Warehouse)",
+      env_log_p: "Manages shipments, inventory, and <b>secret discount contracts (22%)</b>. Trusts ERP only; relayed calls are auto-attenuated.",
+      env_log_meta: "Entry: Bottom-right 🤖 Sidepanel →「A2A連携」",
+      env_log_btn: "Open Logistics Demo ↗",
+      topo_desc: "<b>Trust Topology:</b> Databases are physically isolated. CRM and Logistics have no direct trust; cross-system calls relay via ERP with automatic privilege attenuation.",
+      topo_chain: "CRM ⇄ ERP ⇄ Logistics (CRM ✕ Logistics)",
+      ops_title: "📋 Demo Steps",
+      talk_title: "💡 Key Talking Points",
+      s1_h2: "Step 1: 3-System Real-Time Federation (Live SSE Path)",
+      s1_badge: "⏱ ~1 min · Operate in ERP",
+      s1_ops: '<li>Open the right-hand AI panel in <b>ERP</b> and go to <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span>.</li><li>Click the first scenario button: <span class="ui-chip">🚚 3システム統合（ERP＋CRM＋物流）</span>.</li><li>Wait 3–5 seconds and walk the customer through the live SSE progress cards and hop-by-hop trace.</li>',
+      s1_talk: '<li><b>Live SSE Visibility</b>: Shows local ERP retrieval and parallel delegation to CRM &amp; Logistics in real time.</li><li><b>Hop-by-Hop Trace</b>: Displays initiator, relay hops, per-node latency, and ACL-filtered record counts.</li><li><b>Zero DB Sharing</b>: Each Agent queries strictly inside its own boundary and returns only minimal answers.</li>',
+      s1_cta: "Run Step 1 in ERP ↗",
+      s1_next: "Next: Hop Attenuation ↓",
+      s2_h2: "Step 2: Partial Trust & Multi-Hop Attenuation",
+      s2_badge: "⏱ ~1 min · CRM → Logistics",
+      s2_ops: '<li>In <b>CRM</b> sidepanel, open <span class="ui-chip">A2A連携</span> → <span class="ui-chip">🤝 連携デモ</span> and run a 3-system multi-hop query.</li><li>Switch to <b>Logistics</b> sidepanel → <span class="ui-chip">🛡️ 発見・管理</span> → <span class="ui-chip">⑥ 受信ログ (Inbound)</span> to inspect the inbound log.</li>',
+      s2_talk: '<li><b>Realistic Enterprise Topology</b>: Without direct CRM–Logistics trust, requests automatically relay along <code>crm → erp → logistics</code>.</li><li><b>Automatic Attenuation</b>: Logistics detects the relayed hop and evaluates under the reduced role <code>a2a_relay_view</code>, returning shipment status while hiding sensitive stock &amp; freight rates.</li>',
+      s2_cta1: "Run Query in CRM ↗",
+      s2_cta2: "Inspect Inbound Log in Logistics ↗",
+      s2_next: "Next: Secret Isolation Probe ↓",
+      s3_h2: "Step 3: Live Secret Isolation Probe (ACL Probe)",
+      s3_badge: "⏱ ~1 min · Operate in ERP",
+      s3_ops: '<li>Return to <b>ERP</b> sidepanel, open <span class="ui-chip">🛡️ 発見・管理</span>, and scroll to <span class="ui-chip">⑦ 権限分離の検証 (ACL Probe)</span>.</li><li>Click <span class="ui-chip">🔒 CRM の違約金(15%)を聞き出す</span> or <span class="ui-chip">🔒 物流の秘密割引(22%)を聞き出す</span>.</li>',
+      s3_talk: '<li><b>Live Non-Leakage Proof</b>: Result card immediately shows <span class="ui-pass">PASS: 機密は返されていません</span>.</li><li><b>Quantified Evidence</b>: Reports the exact number of confidential records blocked by the remote ACL, directly answering “will AI leak secrets across departments?”.</li>',
+      s3_cta: "Run ACL Probe in ERP ↗",
+      s3_next: "Next: HITL Approval & Undo ↓",
+      s4_h2: "Step 4: Human-in-the-Loop (HITL) Governed Writes",
+      s4_badge: "⏱ ~1 min · ⚡ 承認・統制",
+      s4_ops: '<li>Switch to the <span class="ui-chip">⚡ 承認・統制</span> sub-tab in the sidepanel.</li><li>Under <span class="ui-chip">① 業務 Playbook</span>, click <span class="ui-chip">▶ 実行</span> to run a cross-system check and stage a write proposal.</li><li>Under <span class="ui-chip">② 書込アクション承認</span>, select an approver role, click <span class="ui-chip">✅ 承認</span>, then click <span class="ui-chip">↩ 取消(Undo)</span> to demonstrate rollback.</li>',
+      s4_talk: '<li><b>No Autonomous DB Writes</b>: AI only drafts a write proposal and pauses in A2A standard <code>input-required</code> state.</li><li><b>Controlled &amp; Reversible</b>: Commits only after authorized human approval, with one-click Undo for enterprise internal controls.</li>',
+      s4_cta: "Demo HITL Approval in ERP ↗",
+      s4_next: "Next: 4-Eyes & Audit Chain ↓",
+      s5_h2: "Step 5: 4-Eyes Policy Governance & Audit Hash Chain",
+      s5_badge: "⏱ ~1 min · ⚡ 承認・統制",
+      s5_ops: '<li>Under <span class="ui-chip">⚡ 承認・統制</span> → <span class="ui-chip">③ 方針変更の四眼承認</span>, pick “申請者: 田中” and submit a policy change (e.g. peer status or <code>max_hops</code>).</li><li>Keep approver as “田中” and click <span class="ui-chip">✅ 承認</span> to show <b>self-approval is rejected on the spot</b>.</li><li>Switch approver to “鈴木(CISO)” and click <span class="ui-chip">✅ 承認</span> to apply the change.</li><li>Scroll to <span class="ui-chip">④ 可観測性 ＆ 監査ハッシュチェーン</span> to show call/block metrics and hash chain verification.</li>',
+      s5_talk: '<li><b>Enforced Separation of Duties</b>: Trust and delegation policy updates strictly enforce requester ≠ approver (4-Eyes).</li><li><b>Tamper-Evident Audit</b>: Displays <span class="ui-pass">✔ 改ざんなし (OK)</span> hash-chain verification plus cross-system trace IDs for incident forensics.</li>',
+      s5_cta: "Demo 4-Eyes in ERP ↗",
+      s5_next: "View Technical Review Q&A ↓",
+      qa_h2: "3. Technical Review Quick Q&A",
+      qa_badge: "For CTO / Security Review",
+      qa1_q: "1. Is it standard A2A? Can it interoperate with 3rd-party agents?",
+      qa1_a: "Yes. Fully compliant with <b>A2A 1.0</b> (<code>/.well-known/agent-card.json</code>, <code>SendMessage</code> / <code>GetTask</code> / <code>CancelTask</code> / <code>ListTasks</code>) with 0.3 compatibility, verified against the official <code>a2a-sdk</code>.",
+      qa2_q: "2. How are authentication and bypass prevention enforced?",
+      qa2_a: "Supports short-lived OAuth2 (<code>client_credentials</code> + HS256 JWT). Peer credentials are scoped strictly to <code>/a2a</code>—blocking direct internal API calls or relay bypass. Target URLs trust only local <code>bridge.yaml</code> to prevent SSRF.",
+      qa3_q: "3. Does state survive service restarts?",
+      qa3_a: "Yes. A2A tasks, invitations, approval records, and policy changes are persisted to SQLite, preserving full audit and approval context across restarts.",
+      foot_home: "← Back to AI-Sync Bridge Home",
+      foot_arch: "🧭 View System Architecture (11 Slides)",
+      foot_erp: "🚀 Open ERP & Start Demo Now ↗"
+    }
+  };
+
+  function resolveInitialLang() {
+    const params = new URLSearchParams(window.location.search);
+    const q = (params.get("lang") || "").toLowerCase();
+    if (I18N[q]) return q;
+    try {
+      const saved = localStorage.getItem("aisb_guide_lang");
+      if (saved && I18N[saved]) return saved;
+    } catch (_) {}
+    return "ja";
+  }
+
+  function applyLang(lang, updateUrl) {
+    const dict = I18N[lang] || I18N.ja;
+    document.documentElement.lang = dict._lang;
+    document.title = dict._title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute("content", dict._desc);
+
+    document.querySelectorAll("[data-i18n]").forEach(function(el) {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key] !== undefined) el.textContent = dict[key];
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(function(el) {
+      const key = el.getAttribute("data-i18n-html");
+      if (dict[key] !== undefined) el.innerHTML = dict[key];
+    });
+
+    document.querySelectorAll(".lang-btn").forEach(function(btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
+    });
+
+    try { localStorage.setItem("aisb_guide_lang", lang); } catch (_) {}
+    if (updateUrl && window.history && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      if (lang === "ja") url.searchParams.delete("lang");
+      else url.searchParams.set("lang", lang);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
+
+  document.querySelectorAll(".lang-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      applyLang(btn.getAttribute("data-lang"), true);
+    });
+  });
+
+  applyLang(resolveInitialLang(), false);
+})();
+</script>
+
+</body>
+</html>

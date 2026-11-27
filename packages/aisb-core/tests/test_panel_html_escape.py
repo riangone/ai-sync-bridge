@@ -34,6 +34,8 @@ SAFE_HTML_VALUES = {
     "W", "H", "PAD_L", "W - PAD_R", "areaPath", "linePath", "i", "missing.map",
     # panel-a2a.js: 状態バッジ(ラベルは esc 済み、色は定数表)
     "badgeHtml",
+    # panel-a2a.js: A2A のホップカード。利用者/API 由来の文言はカード生成時に esc 済み。
+    "hopCards", "liveContent", "safeHopCards", "idx + 1",
 }
 
 

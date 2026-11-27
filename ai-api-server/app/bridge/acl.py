@@ -15,8 +15,11 @@ Principal(呼び出し主体)の解決と、文書ACLとの照合。
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
+import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request
 
@@ -54,6 +57,18 @@ def can_read(p: Principal, acl: DocAcl) -> bool:
     return True
 
 
+def _ts(v) -> float | None:
+    """auth.api_keys[].expires_at / not_before: ISO 8601 文字列(または epoch 秒)。空なら無期限。"""
+    if v in (None, ""):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).timestamp()
+    d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+
+
 def _split(v: str | None) -> tuple[str, ...]:
     return tuple(x.strip() for x in (v or "").split(",") if x.strip())
 
@@ -64,17 +79,48 @@ class PrincipalResolver:
         self.mode: str = cfg.get("mode", "none")
         if self.mode not in ("none", "api_key", "trusted_header"):
             raise ValueError(f"unknown auth.mode: {self.mode}")
-        self._keys: dict[str, Principal] = {}
+        # キー → (主体, 有効開始, 有効期限)。同じ user_id に複数キーを並べればローテーション中も両方通る
+        self._keys: dict[str, tuple[Principal, float | None, float | None]] = {}
+        self._by_user: dict[str, Principal] = {}
         for entry in cfg.get("api_keys", []) or []:
             key = entry.get("key")
             if not key:
                 continue
-            self._keys[key] = Principal(
+            p = Principal(
                 user_id=str(entry["user_id"]),
                 tenant=entry.get("tenant"),
                 roles=tuple(entry.get("roles") or ()),
                 depts=tuple(entry.get("depts") or ()),
             )
+            self._keys[key] = (p, _ts(entry.get("not_before")), _ts(entry.get("expires_at")))
+            self._by_user.setdefault(p.user_id, p)
+
+    def principal_for_user(self, user_id: str) -> Principal | None:
+        """アクセストークンの sub から主体を引く(有効なキーが1本以上残っている主体だけ)。"""
+        now = time.time()
+        for p, nbf, exp in self._keys.values():
+            if p.user_id == user_id and (nbf is None or nbf <= now) and (exp is None or now < exp):
+                return p
+        return None
+
+    def check_key(self, key: str) -> Principal | None:
+        """キー単体の照合(期限切れ・開始前は None)。トークン発行の client_secret 確認に使う。"""
+        now = time.time()
+        found = None
+        for k, (p, nbf, exp) in self._keys.items():
+            if hmac.compare_digest(k.encode(), key.encode()):
+                found = p if (nbf is None or nbf <= now) and (exp is None or now < exp) else None
+        return found
+
+    def key_inventory(self) -> list[dict]:
+        """運用画面向けのキー一覧(キー本体は出さない)。"""
+        now = time.time()
+        out = []
+        for k, (p, nbf, exp) in self._keys.items():
+            out.append({"user_id": p.user_id, "fingerprint": hashlib.sha256(k.encode()).hexdigest()[:8],
+                        "not_before": nbf, "expires_at": exp,
+                        "active": (nbf is None or nbf <= now) and (exp is None or now < exp)})
+        return out
 
     def resolve(self, request: Request) -> Principal:
         h = request.headers
@@ -92,9 +138,9 @@ class PrincipalResolver:
             key = auth[7:].strip()
         if not key:
             return ANONYMOUS
-        for k, p in self._keys.items():
-            if hmac.compare_digest(k.encode(), key.encode()):
-                return p
+        p = self.check_key(key)
+        if p is not None:
+            return p
         raise HTTPException(status_code=401, detail="invalid API key")
 
 

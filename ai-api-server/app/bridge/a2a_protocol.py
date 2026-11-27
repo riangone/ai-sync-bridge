@@ -17,6 +17,8 @@ A2A プロトコルの版差を吸収する層(JSON-RPC バインディング)�
 from __future__ import annotations
 
 import time
+import re
+import secrets
 from typing import Any
 
 SPEC_VERSION = "1.0"
@@ -28,6 +30,8 @@ RPC_PATH = "/a2a"
 
 # 委譲経路(a2a_chain)を運ぶ独自拡張。AgentCard の capabilities.extensions で宣言する
 DELEGATION_EXT_URI = "https://aisync.0101.click/a2a/ext/delegation-chain/v1"
+TRACE_EXT_URI = "https://aisync.0101.click/a2a/ext/trace-receipt/v1"
+ACTION_EXT_URI = "https://aisync.0101.click/a2a/ext/governed-action/v1"
 
 # ---- JSON-RPC / A2A エラーコード(仕様 9.5 / 5.4) ----
 ERR_PARSE = -32700
@@ -57,6 +61,32 @@ _REASONS = {
     ERR_EXTENDED_CARD_NOT_CONFIGURED: "EXTENDED_AGENT_CARD_NOT_CONFIGURED",
     ERR_VERSION_NOT_SUPPORTED: "VERSION_NOT_SUPPORTED",
 }
+
+# ---- 分散トレース(W3C Trace Context) ----
+# 1回の依頼が ERP → CRM → 物流と渡っても同じ trace_id を持ち回り、各システムの監査ログ(ref 列)に残す。
+# OpenTelemetry と同じ形式なので、OTLP コレクタ側でもそのまま突き合わせられる。
+TRACEPARENT = "traceparent"
+_TP_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
+
+
+def new_trace_id() -> str:
+    return secrets.token_hex(16)
+
+
+def new_span_id() -> str:
+    return secrets.token_hex(8)
+
+
+def parse_traceparent(raw: str | None) -> tuple[str, str] | None:
+    m = _TP_RE.match((raw or "").strip().lower())
+    if not m or m.group(1) == "0" * 32 or m.group(2) == "0" * 16:
+        return None
+    return m.group(1), m.group(2)
+
+
+def make_traceparent(trace_id: str, span_id: str | None = None) -> str:
+    return f"00-{trace_id}-{span_id or new_span_id()}-01"
+
 
 # ---- 状態 ----
 STATES = ("submitted", "working", "input-required", "auth-required",
@@ -244,6 +274,61 @@ def unwrap_send_result(result: Any) -> dict[str, Any]:
     return result
 
 
+# ---------------- ストリーミング(SSE)・Push の事象 ----------------
+def status_event(task: Any, version: str, *, final: bool = False, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    """TaskStatusUpdateEvent。1.0 は StreamResponse {"statusUpdate": ...}、0.3 は kind=status-update。"""
+    ev: dict[str, Any] = {
+        "taskId": task.id,
+        "contextId": task.context_id,
+        "status": {"state": state_to_wire(task.state, version), "timestamp": iso_ts(task.updated_at)},
+        "metadata": metadata or {},
+    }
+    msg = message_to_wire(task.message, version)
+    if msg is not None:
+        ev["status"]["message"] = msg
+    if version == SPEC_VERSION:
+        return {"statusUpdate": ev}
+    return {"kind": "status-update", "final": final, **ev}
+
+
+def artifact_event(task: Any, artifact: dict[str, Any], version: str) -> dict[str, Any]:
+    art = {"artifactId": artifact["artifactId"], "name": artifact.get("name", ""),
+           "parts": [_part_to_wire(p, version) for p in artifact.get("parts") or []]}
+    ev = {"taskId": task.id, "contextId": task.context_id, "artifact": art, "append": False, "lastChunk": True}
+    if version == SPEC_VERSION:
+        return {"artifactUpdate": ev}
+    return {"kind": "artifact-update", **ev}
+
+
+def task_event(task_wire: dict[str, Any], version: str) -> dict[str, Any]:
+    return {"task": task_wire} if version == SPEC_VERSION else task_wire
+
+
+def unwrap_stream_event(result: Any) -> tuple[str, dict[str, Any]]:
+    """クライアント側: SSE の1件を (種類, 中身) にする。種類は task / status / artifact / message。"""
+    if not isinstance(result, dict):
+        return "unknown", {}
+    for key, kind in (("task", "task"), ("statusUpdate", "status"), ("artifactUpdate", "artifact"),
+                      ("message", "message")):
+        if isinstance(result.get(key), dict):
+            return kind, result[key]
+    k = result.get("kind")
+    return {"task": "task", "status-update": "status", "artifact-update": "artifact",
+            "message": "message"}.get(str(k), "unknown"), result
+
+
+def push_config_from_params(params: dict[str, Any]) -> dict[str, Any] | None:
+    """SendMessage の configuration から Push 通知先を取り出す(1.0 / 0.3 の両方の名前)。"""
+    cfg = params.get("configuration") if isinstance(params.get("configuration"), dict) else {}
+    raw = cfg.get("taskPushNotificationConfig") or cfg.get("pushNotificationConfig")
+    if isinstance(raw, dict) and isinstance(raw.get("pushNotificationConfig"), dict):
+        raw = raw["pushNotificationConfig"]
+    if not isinstance(raw, dict) or not raw.get("url"):
+        return None
+    return {"url": str(raw["url"])[:300], "token": str(raw.get("token") or "")[:200],
+            "id": str(raw.get("id") or "")[:64]}
+
+
 # ---------------- エラー ----------------
 def rpc_ok(req_id: Any, result: Any) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
@@ -267,7 +352,8 @@ def rpc_err(req_id: Any, code: int, message: str, version: str = SPEC_VERSION,
 
 # ---------------- Agent Card ----------------
 def build_agent_card(*, name: str, description: str, base_url: str, provider_org: str,
-                     provider_url: str, skills: list[dict[str, Any]], agent_version: str) -> dict[str, Any]:
+                     provider_url: str, skills: list[dict[str, Any]], agent_version: str,
+                     accept_static_keys: bool = False, extensions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """1.0 の AgentCard。0.3 クライアントが接続先を見つけられるよう、衝突しない 0.3 の項目も併記する。"""
     rpc_url = f"{base_url}{RPC_PATH}"
     return {
@@ -280,23 +366,37 @@ def build_agent_card(*, name: str, description: str, base_url: str, provider_org
         ],
         "provider": {"organization": provider_org, "url": provider_url},
         "capabilities": {
-            "streaming": False,
-            "pushNotifications": False,
+            "streaming": True,
+            "pushNotifications": True,
             "extendedAgentCard": False,
             "extensions": [{
                 "uri": DELEGATION_EXT_URI,
                 "description": "Multi-hop delegation path (params.metadata.a2a_chain). "
                                "Relayed requests are evaluated with attenuated roles.",
                 "required": False,
-            }],
+            }, {
+                "uri": TRACE_EXT_URI,
+                "description": "W3C traceparent propagation. Each task returns metadata.audit_receipt "
+                               "{agent, seq, hash} of the receiver's hash-chained audit record.",
+                "required": False,
+            }, *(extensions or [])],
         },
         "securitySchemes": {
-            "bearer": {"httpAuthSecurityScheme": {
-                "scheme": "Bearer",
-                "description": "Per-peer API key issued out of band (Authorization: Bearer <key>)",
+            "oauth2": {"oauth2SecurityScheme": {
+                "description": "OAuth 2.0 client credentials. Exchange the per-peer client secret for a "
+                               "short-lived (5 min) access token scoped to this agent.",
+                "flows": {"clientCredentials": {
+                    "tokenUrl": f"{base_url}/a2a/oauth/token",
+                    "scopes": {"a2a": "Send A2A messages to this agent"},
+                }},
             }},
+            **({"bearer": {"httpAuthSecurityScheme": {
+                "scheme": "Bearer",
+                "description": "Legacy per-peer static key (being phased out)",
+            }}} if accept_static_keys else {}),
         },
-        "securityRequirements": [{"schemes": {"bearer": {"list": []}}}],
+        "securityRequirements": [{"schemes": {"oauth2": {"list": ["a2a"]}}},
+                                 *([{"schemes": {"bearer": {"list": []}}}] if accept_static_keys else [])],
         "defaultInputModes": ["text/plain", "application/json"],
         "defaultOutputModes": ["text/plain", "application/json"],
         "skills": [
