@@ -62,6 +62,26 @@ ANONYMOUS_WRITES = {
     ("POST", "/api/a2a/demo/publish"), ("POST", "/api/a2a/demo/discover"),
     ("POST", "/api/a2a/demo/peers/{peer_name}/action"), ("POST", "/api/a2a/demo/invitations/{invite_code}/respond"),
     ("POST", "/api/a2a/demo/verify-auth"), ("POST", "/api/a2a/demo/reset"), ("POST", "/api/a2a/demo/acl-probe"),
+    # トークン発行: 登録済み Peer の有効なキーにだけ短命 JWT(IP 別 60/分)。Push: 認証済み Peer + 送った
+    # 依頼ごとの通知 token が一致したものだけ(tests/test_a2a_governed.py G1/G4)
+    ("POST", "/a2a/oauth/token"), ("POST", "/a2a/push"),
+    # 公開デモ: 逐次版の連携デモ・Playbook は ask_limiter と同じ予算、承認・取り消し・方針変更は _gov_limiter。
+    # 書き込みは宣言済み操作の型検査を通った値だけ、方針変更はデモ層(TTL で戻る)だけ(G4/G5)
+    ("POST", "/api/a2a/demo/federated-ask/stream"), ("POST", "/api/a2a/demo/playbooks/{playbook_id}/stream"),
+    ("POST", "/api/a2a/demo/approvals/{action_id}/decide"), ("POST", "/api/a2a/demo/approvals/{action_id}/undo"),
+    ("POST", "/api/a2a/demo/policy/changes"), ("POST", "/api/a2a/demo/policy/changes/{change_id}/decide"),
+    # 実際の方針変更: bridge_admin のキーだけ(Peer キーは 403)、申請者と承認者は別の主体(G5)
+    ("POST", "/api/a2a/admin/policy/changes"), ("POST", "/api/a2a/admin/policy/changes/{change_id}/decide"),
+    # Onboarding Wizard: _optional_admin + Sandbox テンプレートホワイトリスト/相対パス制限(probe/preview/dry-run)、
+    # YAML/Bundle 生成は純粋生成のみでサーバ側 profile_path 非露出、publish は admin_dep (bridge_admin 必須)で保護
+    # (app/routers/bridge_onboarding.py、回帰は tests/test_onboarding.py)
+    ("POST", "/api/bridge/onboarding/probe"),
+    ("POST", "/api/bridge/onboarding/preview"),
+    ("POST", "/api/bridge/onboarding/dry-run"),
+    ("POST", "/api/bridge/onboarding/generate-yaml"),
+    ("POST", "/api/bridge/onboarding/generate-bundle"),
+    ("POST", "/api/bridge/onboarding/download-bundle"),
+    ("POST", "/api/bridge/onboarding/publish"),
 }
 OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions"}
 OPERATOR_WRITES = [

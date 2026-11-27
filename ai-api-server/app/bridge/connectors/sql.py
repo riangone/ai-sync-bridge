@@ -17,6 +17,7 @@ SQL(RDBMS)コネクタ。DB-API 2.0 で SELECT のみを発行する。
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import sqlite3
 from datetime import date, datetime
@@ -105,3 +106,49 @@ class SqlConnector(Connector):
     def describe(self) -> dict:
         scheme = self.config.get("dsn", "").split(":", 1)[0]
         return {**super().describe(), "dsn_scheme": scheme}  # 接続文字列(資格情報)は出さない
+
+    def _probe_sync(self) -> dict:
+        dsn: str = self.config.get("dsn", "")
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            resources = []
+            if dsn.startswith("sqlite:///"):
+                cur.execute(
+                    "SELECT name FROM sqlite_master WHERE type IN ('table','view') "
+                    "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+                )
+                tables = [r[0] for r in cur.fetchall()]
+                for tbl in tables:
+                    quoted_tbl = '"' + tbl.replace('"', '""') + '"'
+                    cur.execute(f"PRAGMA table_info({quoted_tbl})")
+                    cols = [
+                        {"name": r[1], "type": r[2] or "TEXT", "pk": bool(r[5])}
+                        for r in cur.fetchall()
+                    ]
+                    cur.execute(f"SELECT COUNT(*) FROM {quoted_tbl}")
+                    cnt = cur.fetchone()[0]
+                    res: dict = {"name": tbl, "kind": "table", "columns": cols, "row_count": cnt}
+                    if cnt > 0 and any(c["name"] == "value" for c in cols):
+                        try:
+                            cur.execute(f"SELECT value FROM {quoted_tbl} WHERE value IS NOT NULL LIMIT 1")
+                            sample = cur.fetchone()
+                            if sample and isinstance(sample[0], (str, bytes, bytearray)):
+                                parsed = json.loads(sample[0])
+                                if isinstance(parsed, dict):
+                                    res["json_column"] = "value"
+                                    res["json_fields"] = list(parsed.keys())[:50]
+                        except Exception:
+                            pass
+                    resources.append(res)
+            else:
+                # ODBC: 利用可能なテーブル一覧を取得
+                for row in cur.tables(tableType="TABLE,VIEW"):
+                    tbl = row.table_name
+                    resources.append({"name": tbl, "kind": "table", "columns": [], "row_count": None})
+            return {"ok": True, "type": self.type_name, "dsn_scheme": dsn.split(":", 1)[0], "resources": resources}
+        finally:
+            conn.close()
+
+    async def probe(self) -> dict:
+        return await asyncio.to_thread(self._probe_sync)

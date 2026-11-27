@@ -27,3 +27,24 @@ class HttpListConnector(Connector):
 
     def describe(self) -> dict:
         return {**super().describe(), "base_url": self.config.get("base_url")}
+
+    async def probe(self) -> dict:
+        base = (self.config.get("base_url") or "").rstrip("/")
+        if not base:
+            raise ValueError("base_url を指定してください")
+        timeout = float(self.config.get("timeout", 10))
+        probe_path = self.config.get("probe_path", "/api/health")
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            try:
+                resp = await client.get(base + probe_path)
+                status = resp.status_code
+            except httpx.HTTPError:
+                resp = await client.get(base + "/")
+                status = resp.status_code
+        return {
+            "ok": status < 500,
+            "type": self.type_name,
+            "base_url": base,
+            "http_status": status,
+            "resources": [],
+        }

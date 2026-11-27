@@ -86,3 +86,50 @@ class FileConnector(Connector):
 
     def describe(self) -> dict:
         return {**super().describe(), "base_dir": self.config.get("base_dir")}
+
+    def _probe_sync(self) -> dict:
+        base = self.config.get("base_dir")
+        single = self.config.get("path")
+        enc = self.config.get("encoding", "cp932")
+        resources = []
+        if base:
+            base_path = Path(base)
+            if not base_path.exists() or not base_path.is_dir():
+                raise FileNotFoundError(f"base_dir が存在しません: {base}")
+            files = sorted(p for p in base_path.iterdir() if p.is_file())
+        elif single:
+            p = Path(single)
+            if not p.exists() or not p.is_file():
+                raise FileNotFoundError(f"ファイルが存在しません: {single}")
+            files = [p]
+        else:
+            raise ValueError("base_dir または path を指定してください")
+
+        for fp in files[:50]:
+            ext = fp.suffix.lower()
+            fmt = "tsv" if ext == ".tsv" else ("csv" if ext == ".csv" else "fixed")
+            cols = []
+            sample_lines = []
+            try:
+                raw = fp.read_bytes()[:8192]
+                text = raw.decode(enc, errors="replace")
+                lines = [ln for ln in text.splitlines() if ln.strip()][:5]
+                sample_lines = lines[:3]
+                if fmt in ("csv", "tsv") and lines:
+                    delim = "\t" if fmt == "tsv" else ","
+                    header_row = next(csv.reader(io.StringIO(lines[0]), delimiter=delim), [])
+                    cols = [{"name": h.strip().lstrip("\ufeff"), "type": "TEXT", "pk": i == 0} for i, h in enumerate(header_row) if h.strip()]
+            except Exception:
+                pass
+            resources.append({
+                "name": fp.name,
+                "kind": "file",
+                "format": fmt,
+                "size_bytes": fp.stat().st_size,
+                "columns": cols,
+                "sample_lines": sample_lines,
+            })
+        return {"ok": True, "type": self.type_name, "base_dir": base, "resources": resources}
+
+    async def probe(self) -> dict:
+        return await asyncio.to_thread(self._probe_sync)

@@ -36,3 +36,7 @@ class Connector(ABC):
     def describe(self) -> dict:
         """管理画面/ API 用。秘密情報(接続文字列のパスワード等)を含めないこと。"""
         return {"name": self.name, "type": self.type_name}
+
+    async def probe(self) -> dict:
+        """接続テストと利用可能なリソース(テーブル/ファイル等)の読み取り専用自動検出。"""
+        return {"ok": True, "type": self.type_name, "resources": []}

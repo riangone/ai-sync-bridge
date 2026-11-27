@@ -152,6 +152,28 @@ class BridgeRuntime:
                 profile = yaml.safe_load(f) or {}
         return cls(profile, profile_path=path, **kw)
 
+    async def reload_sources(self, profile: dict, *, actor: str = "system:reload") -> dict:
+        """プロファイルから sources と sync 設定を安全にホットリロードする。"""
+        expanded = _expand_env(profile or {})
+        new_sources: dict[str, Source] = {}
+        for s in expanded.get("sources") or []:
+            conn = build_connector(s["name"], s["type"], s.get("config") or {})
+            new_sources[s["name"]] = Source(conn, [_entity_from_cfg(e) for e in s.get("entities") or []])
+        async with self._sync_lock:
+            self.sources = new_sources
+            self.sync_interval = float((expanded.get("sync") or {}).get("interval_sec", 0) or 0)
+            self.audit.append(
+                "config.reload",
+                actor,
+                detail={
+                    "sources": [
+                        {"name": n, "type": src.connector.type_name, "entities": [e.name for e in src.entities]}
+                        for n, src in self.sources.items()
+                    ]
+                },
+            )
+        return self.status()
+
     # ---------------- sync ----------------
     async def sync(self, actor: str, source: str | None = None, entity: str | None = None) -> dict:
         if source and source not in self.sources:

@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-Sync Bridge — Legacy AI Side Panel Onboarding Wizard</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --accent: #6366f1;
+    --accent-soft: #eef2ff;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --ok: #059669;
+    --ok-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --err: #dc2626;
+    --err-soft: #fef2f2;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, .07);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .18);
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .1);
+    border: 1px solid rgba(255, 255, 255, .18);
+    color: #f8fafc;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background .15s;
+  }
+  .back-link:hover { background: rgba(255, 255, 255, .2); }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  header .sub { font-size: 12px; color: #94a3b8; margin-top: 1px; }
+  .auth-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .auth-bar input {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    width: 220px;
+    font-size: 13px;
+  }
+  .auth-bar input:focus { outline: none; border-color: #60a5fa; }
+  .auth-bar .btn {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(255, 255, 255, .22);
+    color: #fff;
+    padding: 6px 12px;
+  }
+  .auth-bar .btn:hover { background: rgba(255, 255, 255, .22); }
+
+  /* Layout & Stepper */
+  .container { max-width: 1180px; margin: 20px auto; padding: 0 16px 32px; }
+  .phase-bar {
+    display: grid;
+    grid-template-columns: 2fr 3fr 1fr;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .phase-bar div { padding: 2px 6px; border-bottom: 2px solid var(--border-strong); }
+  .stepper { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 20px; }
+  .step-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 11px;
+    cursor: pointer;
+    transition: all .15s;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+  }
+  .step-pill:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .step-pill.done { border-color: #a7f3d0; background: #f8fffb; }
+  .step-pill.done .num { color: var(--ok); }
+  .step-pill.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .15);
+  }
+  .step-pill .num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .step-pill.active .num { color: var(--primary); }
+  .step-pill .done-mark { display: none; color: var(--ok); font-weight: 800; }
+  .step-pill.done .done-mark { display: inline; }
+  .step-pill .title { font-size: 12px; font-weight: 700; margin-top: 3px; color: var(--text); }
+
+  /* Cards & Forms */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-md);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+  .card p.desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  }
+  .field textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 88px; font-size: 12px; }
+
+  /* Mount Cards */
+  .mount-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+  .mount-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px;
+    cursor: pointer;
+    background: #fff;
+    transition: all .15s;
+  }
+  .mount-card:hover { border-color: #93c5fd; }
+  .mount-card.selected {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+  .mount-card .m-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .mount-card .m-desc { font-size: 12px; color: var(--muted); }
+
+  /* Buttons & Badges */
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn:hover { background: #f8fafc; border-color: #94a3b8; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .btn.ok:hover { background: #047857; border-color: #047857; }
+  .btn.danger { background: #fff; border-color: #fca5a5; color: var(--err); }
+  .btn.danger:hover { background: var(--err-soft); }
+  .btn.zip-cta {
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    border: none;
+    color: #fff;
+    padding: 10px 18px;
+    font-size: 13.5px;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, .28);
+  }
+  .btn.zip-cta:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .btn-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+
+  .templates { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tpl-btn {
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tpl-btn:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .badge.ok { background: #dcfce7; color: #166534; }
+  .badge.err { background: #fee2e2; color: #991b1b; }
+  .badge.json { background: var(--accent-soft); color: #4338ca; border: 1px solid #c7d2fe; }
+  .badge.info { background: var(--primary-soft); color: #1e40af; border: 1px solid #bfdbfe; }
+  .badge.warn { background: var(--warn-soft); color: #92400e; border: 1px solid #fde68a; }
+
+  /* Tags & Tables */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .col-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+  }
+  .col-tag.pk { background: #fef3c7; border-color: #fcd34d; color: #92400e; font-weight: 700; }
+  .col-tag.json-f { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+
+  pre {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 13px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 8px 0 0;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-weight: 700; color: var(--text-2); }
+  tbody tr:hover { background: #fafcff; }
+  .probe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .hidden { display: none !important; }
+  .msg { padding: 10px 13px; border-radius: 8px; font-size: 13px; margin-top: 10px; border: 1px solid var(--border); background: #f8fafc; }
+  .msg.ok { background: var(--ok-soft); border-color: #a7f3d0; color: #065f46; }
+  .msg.err { background: var(--err-soft); border-color: #fecaca; color: #991b1b; }
+  .msg.info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e40af; }
+  .nav-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .flow-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    margin-top: 10px;
+  }
+
+  /* Step 4: Entity Tabs Bar & Visual Column Mapper */
+  .entity-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+  .entity-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ent-tab {
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ent-tab:hover { border-color: var(--primary); }
+  .ent-tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, .25);
+  }
+  .ent-tab .chk { color: var(--ok); font-weight: 800; }
+  .ent-tab.active .chk { color: #bbf7d0; }
+  .entity-bar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .mapper-panel {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+  }
+  .mapper-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .mapper-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .mapper-modes { display: flex; gap: 5px; flex-wrap: wrap; }
+  .mode-pill {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .mode-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .mode-pill[data-mode="pk"].active { background: #d97706; border-color: #d97706; }
+  .mode-pill[data-mode="title"].active { background: #7c3aed; border-color: #7c3aed; }
+  .mode-pill[data-mode="acl"].active { background: #059669; border-color: #059669; }
+
+  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .col-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+  }
+  .col-chip:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .col-chip.in-text { background: #eff6ff; border-color: #60a5fa; color: #1e3a8a; font-weight: 600; }
+  .chip-role {
+    font-family: system-ui, sans-serif;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 4px;
+    letter-spacing: .02em;
+  }
+  .chip-role.pk { background: #fef3c7; color: #92400e; }
+  .chip-role.title { background: #f3e8ff; color: #6b21a8; }
+  .chip-role.text { background: #dbeafe; color: #1d4ed8; }
+  .chip-role.acl { background: #dcfce7; color: #166534; }
+
+  .sample-lines-box {
+    background: #0f172a;
+    color: #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    overflow-x: auto;
+  }
+  .sample-lines-box .sl-head { color: #93c5fd; font-family: system-ui, sans-serif; font-weight: 700; margin-bottom: 5px; font-size: 12px; }
+
+  details.opt-details {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    background: #f8fafc;
+    margin-bottom: 12px;
+  }
+  details.opt-details summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    list-style: none;
+  }
+  details.opt-details summary::-webkit-details-marker { display: none; }
+  .opt-summary-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--primary-dark);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  details.opt-details[open] .opt-body { margin-top: 10px; }
+
+  /* Step 6: Live Preview & Deploy Bar */
+  .deploy-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 100%);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 16px;
+  }
+  .deploy-meta { font-size: 13px; color: var(--text-2); }
+  .deploy-meta strong { color: var(--text); }
+  .deploy-files-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-top: 14px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 7px 7px 0 0;
+    background: transparent;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .tab-btn.active { background: #fff; border-color: var(--border); color: var(--primary); margin-bottom: -1px; }
+  .preview-shell {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 14px;
+    min-height: 360px;
+    background: #fff;
+  }
+  .legacy-mock {
+    background: #f1f5f9;
+    padding: 16px;
+    border-right: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .legacy-topbar {
+    background: #334155;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .legacy-screen {
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 12px;
+    flex: 1;
+    font-size: 12px;
+    color: #475569;
+  }
+  .sidepanel-mock { display: flex; flex-direction: column; background: #ffffff; }
+  .sp-header {
+    background: var(--primary);
+    color: #fff;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sp-entity-bar {
+    padding: 7px 10px;
+    background: #eff6ff;
+    border-bottom: 1px solid #dbeafe;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #1e40af;
+    font-weight: 600;
+  }
+  .sp-entity-bar select { font-size: 11.5px; padding: 3px 6px; border: 1px solid #93c5fd; border-radius: 5px; background: #fff; }
+  .sp-messages {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    max-height: 260px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #f8fafc;
+  }
+  .sp-bubble { padding: 8px 10px; border-radius: 8px; max-width: 95%; }
+  .sp-bubble.user { align-self: flex-end; background: var(--primary); color: #fff; }
+  .sp-bubble.ai { align-self: flex-start; background: #fff; border: 1px solid var(--border); color: var(--text); }
+  .sp-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--border); background: #fff; }
+  .sp-input input { flex: 1; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 12px; }
+  .checklist { margin: 12px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); }
+  .checklist li { margin-bottom: 5px; }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .25);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all .2s ease;
+    max-width: 380px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.ok { background: #065f46; }
+  .toast.err { background: #991b1b; }
+
+  @media (max-width: 900px) {
+    .phase-bar { display: none; }
+    .stepper { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3, .mount-grid, .preview-shell { grid-template-columns: 1fr; }
+    .auth-bar input { width: 170px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <a class="back-link" href="/">← トップへ</a>
+    <div>
+      <h1>AI-Sync Bridge — Legacy AI Side Panel Onboarding Wizard</h1>
+      <div class="sub">既存レガシーシステムへ AI Side Panel をゼロ改造で導入するための 6 ステップ FDE ウィザード</div>
+    </div>
+  </div>
+  <div class="auth-bar">
+    <span id="modeBadge" class="badge">Sandbox Demo モード</span>
+    <input id="apiKey" type="password" placeholder="X-AISB-Key (任意 / 公開時必須)" />
+    <button class="btn" onclick="loadTemplates()">読込</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="phase-bar">
+    <div>Phase 1: 旧システム & 搭載方式</div>
+    <div>Phase 2: データ接続 & ACL 権限検証</div>
+    <div>Phase 3: 配信 & 確認</div>
+  </div>
+  <div class="stepper" id="stepper">
+    <div class="step-pill active" data-step="1" onclick="goStep(1)"><div class="num"><span>Step 1</span><span class="done-mark">✓</span></div><div class="title">旧システム & 搭載</div></div>
+    <div class="step-pill" data-step="2" onclick="goStep(2)"><div class="num"><span>Step 2</span><span class="done-mark">✓</span></div><div class="title">認証・権限引き継ぎ</div></div>
+    <div class="step-pill" data-step="3" onclick="goStep(3)"><div class="num"><span>Step 3</span><span class="done-mark">✓</span></div><div class="title">データ接続 & 検出</div></div>
+    <div class="step-pill" data-step="4" onclick="goStep(4)"><div class="num"><span>Step 4</span><span class="done-mark">✓</span></div><div class="title">項目 & ACL 設定</div></div>
+    <div class="step-pill" data-step="5" onclick="goStep(5)"><div class="num"><span>Step 5</span><span class="done-mark">✓</span></div><div class="title">Dry-Run 権限比較</div></div>
+    <div class="step-pill" data-step="6" onclick="goStep(6); runGenerateBundle();"><div class="num"><span>Step 6</span><span class="done-mark">✓</span></div><div class="title">デプロイ & 実機体験</div></div>
+  </div>
+
+  <!-- STEP 1: Target Legacy System & Mount Mode -->
+  <section class="card step-pane" id="step-1">
+    <h2>1. 対象レガシーシステム & AI Side Panel 搭載方式</h2>
+    <p class="desc">AI サイドバーを外付けする対象システムと、既存コードを変更しないゼロ改造搭載方式を選択します。</p>
+    <div class="grid-3">
+      <div class="field"><label>旧システム名</label><input id="sysName" value="社内基幹 ERP システム" /></div>
+      <div class="field"><label>URL スラッグ (例: erp / crm / logistics)</label><input id="sysSlug" value="erp" /></div>
+      <div class="field"><label>公開ドメイン</label><input id="sysDomain" value="aisync.0101.click" /></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>旧システム内部 URL (リバースプロキシ先)</label><input id="sysTargetUrl" value="http://127.0.0.1:5010" /></div>
+      <div class="field"><label>Bridge API ポート (ローカル)</label><input id="sysBridgePort" type="number" value="5011" /></div>
+    </div>
+    <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Side Panel 搭載方式 (Mount Mode)</label>
+    <div class="mount-grid" id="mountGrid">
+      <div class="mount-card selected" data-mode="caddy_proxy" onclick="selectMountMode('caddy_proxy')">
+        <div class="m-title">1. リバースプロキシ注入 (Caddy) <span class="badge ok">推奨・ゼロ改造</span></div>
+        <div class="m-desc">Caddy 経由で旧システムを公開し、ホワイトリスト制御された Side Panel API を同一オリジン提供。</div>
+      </div>
+      <div class="mount-card" data-mode="nginx_proxy" onclick="selectMountMode('nginx_proxy')">
+        <div class="m-title">2. リバースプロキシ注入 (Nginx sub_filter)</div>
+        <div class="m-desc">既存 Nginx の sub_filter で &lt;/body&gt; 直前に Side Panel スクリプトを自動挿入。</div>
+      </div>
+      <div class="mount-card" data-mode="aisb_embed_host" onclick="selectMountMode('aisb_embed_host')">
+        <div class="m-title">3. 外付けホスト (aisb_embed.host)</div>
+        <div class="m-desc">Python/ASGI 旧システムのコードを変えず、起動ラッパーで Side Panel を外付け。</div>
+      </div>
+      <div class="mount-card" data-mode="chrome_extension" onclick="selectMountMode('chrome_extension')">
+        <div class="m-title">4. Chrome 拡張機能 (PoC / ゲートウェイ変更不可)</div>
+        <div class="m-desc">ネットワーク構成やサーバーを一切触らず、ブラウザ拡張だけで即座に PoC 実施。</div>
+      </div>
+      <div class="mount-card" data-mode="script_tag" onclick="selectMountMode('script_tag')">
+        <div class="m-title">5. 1行 &lt;script&gt; タグ埋め込み</div>
+        <div class="m-desc">旧システムの共通レイアウト HTML に 1 行追加できる場合の最小構成。</div>
+      </div>
+    </div>
+    <div class="nav-footer"><span></span><button class="btn primary" onclick="markStepDone(1); goStep(2)">次へ: 認証・権限の引き継ぎ →</button></div>
+  </section>
+
+  <!-- STEP 2: Identity Passthrough -->
+  <section class="card step-pane hidden" id="step-2">
+    <h2>2. ログイン認証・権限の引き継ぎ (Identity Passthrough)</h2>
+    <p class="desc">旧システムにログイン中のユーザー情報（ロール・部署）を AI Side Panel へ安全に連携する方法を設定します。</p>
+    <div class="grid-2">
+      <div class="field">
+        <label>認証引き継ぎ方式</label>
+        <select id="idMode" onchange="renderIdentityPreview()">
+          <option value="http_header">HTTP 認証ヘッダ透伝 (SSO / リバースプロキシ連携)</option>
+          <option value="cookie_session">既存 Cookie セッション検証</option>
+          <option value="demo_switcher">Demo ペルソナ切替 (PoC / デモ用)</option>
+          <option value="api_key">X-AISB-Key 固定キー方式</option>
+        </select>
+      </div>
+      <div class="field"><label>デフォルト テナント (tenant)</label><input id="idTenant" value="acme" oninput="renderIdentityPreview()" /></div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>ユーザーID ヘッダ名</label><input id="idHeaderUser" value="X-Remote-User" oninput="renderIdentityPreview()" /></div>
+      <div class="field"><label>ロール ヘッダ名</label><input id="idHeaderRoles" value="X-Remote-Roles" oninput="renderIdentityPreview()" /></div>
+      <div class="field"><label>部署 ヘッダ名 / Cookie 名</label><input id="idHeaderDept" value="X-Remote-Dept" oninput="renderIdentityPreview()" /></div>
+    </div>
+    <div class="flow-box" id="identityFlowPreview"></div>
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(1)">← 戻る</button>
+      <button class="btn primary" onclick="markStepDone(2); goStep(3)">次へ: データソース接続 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: Connect & Discover -->
+  <section class="card step-pane hidden" id="step-3">
+    <h2>3. データソース接続と自動検出 (Connect & Discover)</h2>
+    <p class="desc">旧システムの DB / 夜間バッチファイル / 一覧 API へ読み取り専用で接続テストします。検出されたテーブル・ファイルからワンクリックで Step 4 へ自動マッピングできます。</p>
+    <div class="templates" id="templateBar"></div>
+    <div class="grid-2">
+      <div class="field"><label>ソース名 (bridge.yaml の sources[].name)</label><input id="srcName" value="legacy_db_wizard" /></div>
+      <div class="field">
+        <label>コネクタ種別</label>
+        <select id="srcType" onchange="renderConfigFields(); clearProbeOutput();">
+          <option value="sql">sql (SQLite / ODBC 読み取り専用)</option>
+          <option value="file">file (CSV / TSV / 固定長 cp932)</option>
+          <option value="http_list">http_list (既存 HTTP 一覧API)</option>
+        </select>
+      </div>
+    </div>
+    <div id="configFields"></div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="runProbe()">接続テスト & Schema 自動検出</button>
+      <span id="probeBadge"></span>
+    </div>
+    <div id="probeOutput"></div>
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(2)">← 戻る</button>
+      <button class="btn primary" onclick="goStep(4)">次へ: 項目 & ACL 設定 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: Field Mapping & ACL (Multi-Entity + Visual Column Chips) -->
+  <section class="card step-pane hidden" id="step-4">
+    <h2>4. フィールドマッピング & ACL 権限設定</h2>
+    <p class="desc">1つのデータソースに対して複数エンティティを設定できます。検出された列チップをクリックするだけで JSON を手書きせずにマッピングを完成できます。</p>
+
+    <!-- Entity Management Bar -->
+    <div class="entity-bar">
+      <div class="entity-tabs" id="entityTabs"></div>
+      <div class="entity-bar-actions">
+        <button class="btn sm" onclick="addBlankEntity()">+ エンティティを追加</button>
+        <button class="btn sm" onclick="goStep(3)">Step 3 検出結果から追加</button>
+        <button class="btn sm danger hidden" id="btnDeleteEntity" onclick="deleteCurrentEntity()">削除</button>
+      </div>
+    </div>
+
+    <!-- Visual Column Mapper (shown when columns are detected or inferred) -->
+    <div id="columnMapperPanel" class="mapper-panel hidden">
+      <div class="mapper-header">
+        <span class="mapper-title">検出された列をクリックして割り当て</span>
+        <div class="mapper-modes" id="mapperModes">
+          <button type="button" class="mode-pill active" data-mode="text" onclick="setChipAssignMode('text')">本文 (text) 切替</button>
+          <button type="button" class="mode-pill" data-mode="pk" onclick="setChipAssignMode('pk')">PK 列に設定</button>
+          <button type="button" class="mode-pill" data-mode="title" onclick="setChipAssignMode('title')">タイトル列に設定</button>
+          <button type="button" class="mode-pill" data-mode="acl" onclick="setChipAssignMode('acl')">ACL 部署 ($列) に設定</button>
+        </div>
+      </div>
+      <div class="chip-list" id="columnChipList"></div>
+    </div>
+
+    <!-- Fixed-width sample lines helper -->
+    <div id="sampleLinesBox" class="sample-lines-box hidden"></div>
+
+    <div class="grid-2">
+      <div class="field"><label>エンティティ名</label><input id="entName" value="Employee" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>表示ラベル (検索/AI文脈用、任意)</label><input id="entLabel" value="従業員 社員" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>主キー列 (pk)</label><input id="entPk" value="Id" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>タイトル列 (title)</label><input id="entTitle" value="Name" oninput="onEntityFieldChange()" /></div>
+    </div>
+    <div class="field"><label>本文フィールド (text、カンマ区切り)</label><input id="entText" value="Name, Department, Position, HireDate" oninput="onEntityFieldChange()" /></div>
+    <div class="grid-3">
+      <div class="field"><label>ACL テナント</label><input id="aclTenant" value="acme" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>ACL 許可ロール (カンマ区切り)</label><input id="aclRoles" value="hr, manager" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>ACL 部署制限 (定数 または $列名)</label><input id="aclDepts" value="$Department" oninput="onEntityFieldChange()" /></div>
+    </div>
+
+    <details class="opt-details" id="entOptionsDetails">
+      <summary>
+        <span>▸ 詳細オプション (JSON 直接編集 / 自動生成済み)</span>
+        <span id="entOptionsSummary" class="opt-summary-pill">未設定</span>
+      </summary>
+      <div class="opt-body field" style="margin-bottom:0;">
+        <label style="margin-top:6px;">コネクタ固有 options (JSON: table / query / path / format / columns 等)</label>
+        <textarea id="entOptions" oninput="onOptionsInput()">{}</textarea>
+      </div>
+    </details>
+
+    <div class="btn-row">
+      <button class="btn primary" onclick="runPreview()">サンプリング & ACL 権限プレビュー実行</button>
+    </div>
+    <div id="previewOutput"></div>
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(3)">← 戻る</button>
+      <button class="btn primary" onclick="goStep(5)">次へ: Dry-Run 権限比較 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 5: Dry-Run Search -->
+  <section class="card step-pane hidden" id="step-5">
+    <h2>5. インメモリ Dry-Run & 多権限検索比較</h2>
+    <p class="desc">本番 DB を一切汚染せず、メモリ上の一時インデックスで複数ロールの検索結果・ACL 遮断件数を比較します。</p>
+    <div id="dryEntityWrap" class="field hidden">
+      <label>検証対象エンティティ</label>
+      <select id="dryEntitySelect"></select>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>テスト検索クエリ</label><input id="dryQuery" value="経理部の従業員" /></div>
+      <div class="field"><label>サンプル上限件数</label><input id="dryLimit" type="number" value="30" min="1" max="100" /></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="runDryRun()">Dry-Run 検索を実行</button>
+    </div>
+    <div id="dryRunOutput"></div>
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(4)">← 戻る</button>
+      <button class="btn primary" onclick="goStep(6); runGenerateBundle();">次へ: デプロイ一式 & ライブ体験 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 6: Deploy Bundle & Live Side Panel Preview -->
+  <section class="card step-pane hidden" id="step-6">
+    <h2>6. デプロイ一式生成 & AI Side Panel ライブプレビュー</h2>
+    <p class="desc">左側に旧システム画面、右側に外付け AI Side Panel を再現したライブプレビューと、そのまま顧客現場へ持ち込める ZIP 交付パッケージを生成します。</p>
+
+    <!-- Live Preview Shell -->
+    <div class="preview-shell">
+      <div class="legacy-mock">
+        <div class="legacy-topbar">
+          <span id="pvSysTitle">社内基幹 ERP システム</span>
+          <span id="pvSysUrl" style="opacity:.85;font-family:monospace;">https://aisync.0101.click/erp/</span>
+        </div>
+        <div class="legacy-screen">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong>レガシー業務画面 (無改造)</strong>
+            <label style="font-size:11px;">ログイン中ロール:
+              <select id="pvPersona" style="font-size:11px;padding:2px 6px;"></select>
+            </label>
+          </div>
+          <p style="margin:0 0 10px;">この画面のソースコードは一切変更せず、右側の AI Side Panel がログイン中ユーザーの権限 (ACL) に応じた業務データだけを安全に検索・回答します。</p>
+          <div id="pvMountSummary" class="badge ok">搭載方式: caddy_proxy</div>
+        </div>
+      </div>
+      <div class="sidepanel-mock">
+        <div class="sp-header">
+          <span>AI Side Panel (Live Dry-Run)</span>
+          <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;">ACL 強制</span>
+        </div>
+        <div id="spEntityWrap" class="sp-entity-bar hidden">
+          <span>検証対象エンティティ:</span>
+          <select id="spEntitySelect"></select>
+        </div>
+        <div class="sp-messages" id="spMessages">
+          <div class="sp-bubble ai">こんにちは。左上でロールを切り替えて質問すると、現在の設定 (Step 3〜4) で AI Side Panel が返す結果をリアルタイム検証できます。</div>
+        </div>
+        <div class="sp-input">
+          <input id="spQueryInput" placeholder="例: 経理部の従業員を教えて" onkeydown="if(event.key==='Enter') runSidePanelPreview()" />
+          <button class="btn primary" onclick="runSidePanelPreview()">送信</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- One-Click Deployment ZIP Banner -->
+    <div class="deploy-banner">
+      <div>
+        <div class="deploy-meta" id="bundleEntitySummary">含まれるエンティティ: 1 件 (Employee)</div>
+        <div class="deploy-files-hint" id="bundleFilesHint">ZIP 同梱物: bridge.yaml / ゲートウェイ設定 / .env.example (自動抽出) / README_DEPLOY.md</div>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn zip-cta" id="btnDownloadZip" onclick="runDownloadBundle()">📦 デプロイ一式をダウンロード (.zip)</button>
+        <button class="btn" onclick="runGenerateBundle()">構成を再生成</button>
+      </div>
+    </div>
+    <div id="downloadMsg"></div>
+
+    <!-- Deployment Artifacts Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="yaml" onclick="switchTab('yaml')">1. bridge.yaml</button>
+      <button class="tab-btn" data-tab="gateway" onclick="switchTab('gateway')" id="tabGatewayLabel">2. ゲートウェイ / 起動設定</button>
+      <button class="tab-btn" data-tab="embed" onclick="switchTab('embed')">3. 導入コマンド & チェックリスト</button>
+    </div>
+
+    <div id="tab-yaml">
+      <div class="btn-row">
+        <button class="btn" onclick="copyPre('yamlPreview', this)">コピー</button>
+        <label style="font-size:13px;"><input type="checkbox" id="triggerSync" checked /> 公開後に初回差分同期を実行</label>
+        <button class="btn ok" onclick="runPublish()">bridge.yaml に反映 & ホットリロード (Admin)</button>
+      </div>
+      <div id="publishMsg"></div>
+      <pre id="yamlPreview"># bridge.yaml プレビュー</pre>
+    </div>
+
+    <div id="tab-gateway" class="hidden">
+      <div class="btn-row">
+        <button class="btn" onclick="copyPre('gatewayPreview', this)">コピー</button>
+      </div>
+      <pre id="gatewayPreview"># ゲートウェイ / 起動設定プレビュー</pre>
+    </div>
+
+    <div id="tab-embed" class="hidden">
+      <div class="btn-row">
+        <button class="btn" onclick="copyPre('embedPreview', this)">コマンドをコピー</button>
+      </div>
+      <pre id="embedPreview"># 導入手順</pre>
+      <ul class="checklist" id="deployChecklist"></ul>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(5)">← 戻る</button>
+      <span></span>
+    </div>
+  </section>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<footer class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:20px 12px 28px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.92;border-top:1px solid #e2e8f0;margin-top:24px;">
+  <div style="margin-bottom:4px;">※ 本サイトおよびデモシステムのコードはすべて AI によって生成されています / 本网站及演示系统的所有代码均由 AI 生成（本番導入前に構成・認証・ACL 設定を必ずご確認ください）</div>
+  <div>
+    <a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">隐私政策 / プライバシー</a> ·
+    <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">关于 / 運営者情報</a> ·
+    <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">联系 / お問い合わせ</a> ·
+    <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a>
+  </div>
+</footer>
+
+<script>
+let templates = [];
+let defaultPersonas = [];
+let currentStep = 1;
+let mountMode = "caddy_proxy";
+let completedSteps = new Set();
+
+// Multi-entity state
+let entities = [];
+let entityMeta = []; // parallel: { detectedColumns: [], sampleLines: [], previewed: false, sourceResource: null }
+let activeEntityIdx = 0;
+let chipAssignMode = "text"; // "text" | "pk" | "title" | "acl"
+let lastProbeData = null;
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj ?? {}));
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function showToast(message, type = "") {
+  const box = document.getElementById("toastContainer");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  box.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => el.remove(), 220);
+  }, 2600);
+}
+
+function headers() {
+  const key = document.getElementById("apiKey").value.trim();
+  const h = { "Content-Type": "application/json" };
+  if (key) h["X-AISB-Key"] = key;
+  return h;
+}
+
+function markStepDone(n) {
+  completedSteps.add(n);
+  renderStepperState();
+}
+
+function renderStepperState() {
+  document.querySelectorAll(".step-pill").forEach((el, idx) => {
+    const stepNum = idx + 1;
+    el.classList.toggle("active", stepNum === currentStep);
+    el.classList.toggle("done", completedSteps.has(stepNum) && stepNum !== currentStep);
+  });
+}
+
+function goStep(n) {
+  if (currentStep === 4 && n !== 4) {
+    saveCurrentEntityForm(true);
+  }
+  currentStep = n;
+  document.querySelectorAll(".step-pane").forEach((el, idx) => el.classList.toggle("hidden", idx + 1 !== n));
+  renderStepperState();
+  if (n === 2) renderIdentityPreview();
+  if (n === 4) {
+    ensureAtLeastOneEntity();
+    loadEntityToForm(activeEntityIdx);
+  }
+  if (n === 5) syncEntitySelectors();
+  if (n === 6) {
+    syncEntitySelectors();
+    updateLivePreviewHeader();
+    updateBundleEntitySummary();
+  }
+}
+
+function selectMountMode(mode) {
+  mountMode = mode;
+  document.querySelectorAll(".mount-card").forEach(el => {
+    el.classList.toggle("selected", el.dataset.mode === mode);
+  });
+}
+
+function renderIdentityPreview() {
+  const mode = document.getElementById("idMode").value;
+  const tenant = document.getElementById("idTenant").value.trim() || "acme";
+  const hu = document.getElementById("idHeaderUser").value.trim() || "X-Remote-User";
+  const hr = document.getElementById("idHeaderRoles").value.trim() || "X-Remote-Roles";
+  const hd = document.getElementById("idHeaderDept").value.trim() || "X-Remote-Dept";
+  let text = "";
+  if (mode === "http_header") {
+    text = `[旧システム / SSO] ──(${hu}: tanaka, ${hr}: sales, ${hd}: 営業部)──► [Gateway]\n` +
+           `    └──► [Bridge Principal] { tenant: "${tenant}", roles: ["sales"], depts: ["営業部"] }`;
+  } else if (mode === "cookie_session") {
+    text = `[旧システム Cookie: ${hd}] ──► [Bridge 認証アダプタでセッション検証]\n` +
+           `    └──► [Bridge Principal] { tenant: "${tenant}", roles: [...], depts: [...] }`;
+  } else if (mode === "demo_switcher") {
+    text = `[AI Side Panel 上のペルソナ切替 UI] ──► [Demo Principal]\n` +
+           `    └──► PoC / 顧客デモ用に複数部署・ロールの閲覧差を即時切替可能 (tenant: "${tenant}")`;
+  } else {
+    text = `[Side Panel] ──(X-AISB-Key)──► [bridge.yaml auth.api_keys]\n` +
+           `    └──► キーに紐づく固定 Principal (tenant: "${tenant}") で検索を実行`;
+  }
+  document.getElementById("identityFlowPreview").textContent = text;
+}
+
+function readLegacySystem() {
+  return {
+    name: document.getElementById("sysName").value.trim(),
+    slug: document.getElementById("sysSlug").value.trim(),
+    public_domain: document.getElementById("sysDomain").value.trim(),
+    target_url: document.getElementById("sysTargetUrl").value.trim(),
+    bridge_port: Number(document.getElementById("sysBridgePort").value) || 5011,
+    mount_mode: mountMode,
+  };
+}
+
+function readIdentity() {
+  return {
+    mode: document.getElementById("idMode").value,
+    tenant: document.getElementById("idTenant").value.trim() || "acme",
+    header_user: document.getElementById("idHeaderUser").value.trim(),
+    header_roles: document.getElementById("idHeaderRoles").value.trim(),
+    header_dept: document.getElementById("idHeaderDept").value.trim(),
+    cookie_name: document.getElementById("idHeaderDept").value.trim(),
+  };
+}
+
+function renderConfigFields(preset = {}) {
+  const type = document.getElementById("srcType").value;
+  const box = document.getElementById("configFields");
+  if (type === "sql") {
+    box.innerHTML = `<div class="field"><label>DSN (例: sqlite:///path/to.db または odbc:... / \${ENV} 可)</label>
+      <input id="cfgDsn" value="${esc(preset.dsn || "sqlite:///${AISB_LEGACY_DB_PATH:-../demo-legacy-system/erp.db}")}" /></div>`;
+  } else if (type === "file") {
+    box.innerHTML = `<div class="grid-2">
+      <div class="field"><label>base_dir</label><input id="cfgBaseDir" value="${esc(preset.base_dir || "${AISB_LEGACY_EXPORT_DIR:-../demo-legacy-system/aisb_profile/legacy_exports}")}" /></div>
+      <div class="field"><label>encoding</label><input id="cfgEnc" value="${esc(preset.encoding || "cp932")}" /></div>
+    </div>`;
+  } else {
+    box.innerHTML = `<div class="field"><label>base_url</label>
+      <input id="cfgBaseUrl" value="${esc(preset.base_url || "${AISB_LEGACY_BASE_URL:-http://localhost:5010}")}" /></div>`;
+  }
+}
+
+function clearProbeOutput() {
+  lastProbeData = null;
+  document.getElementById("probeBadge").innerHTML = "";
+  document.getElementById("probeOutput").innerHTML = "";
+}
+
+function readConfig() {
+  const type = document.getElementById("srcType").value;
+  if (type === "sql") return { dsn: document.getElementById("cfgDsn").value.trim() };
+  if (type === "file") return { base_dir: document.getElementById("cfgBaseDir").value.trim(), encoding: document.getElementById("cfgEnc").value.trim() || "cp932" };
+  return { base_url: document.getElementById("cfgBaseUrl").value.trim() };
+}
+
+/* ---------- Entity State & Column Helpers ---------- */
+function defaultBlankEntity() {
+  const tenant = document.getElementById("idTenant")?.value.trim() || "acme";
+  return {
+    name: `Entity${entities.length + 1}`,
+    pk: "Id",
+    title: "Name",
+    label: "",
+    text: [],
+    acl: tenant ? { tenant } : {},
+    options: {},
+  };
+}
+
+function ensureAtLeastOneEntity() {
+  if (!entities.length) {
+    entities = [defaultBlankEntity()];
+    entityMeta = [{ detectedColumns: [], sampleLines: [], previewed: false, sourceResource: null }];
+    activeEntityIdx = 0;
+  }
+  if (activeEntityIdx >= entities.length) activeEntityIdx = entities.length - 1;
+  if (activeEntityIdx < 0) activeEntityIdx = 0;
+}
+
+function inferColumnsFromEntity(ent) {
+  const cols = [];
+  const pushUnique = (c) => {
+    const v = String(c || "").trim();
+    if (v && !cols.includes(v)) cols.push(v);
+  };
+  const opts = (ent && ent.options) || {};
+  if (Array.isArray(opts.columns)) {
+    opts.columns.forEach(c => pushUnique(typeof c === "string" ? c : c.name));
+  }
+  if (typeof opts.query === "string") {
+    const asMatches = opts.query.matchAll(/\bAS\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/gi);
+    for (const m of asMatches) pushUnique(m[1]);
+  }
+  pushUnique(ent?.pk);
+  pushUnique(ent?.title);
+  (ent?.text || []).forEach(pushUnique);
+  const depts = ent?.acl?.depts;
+  if (typeof depts === "string" && depts.startsWith("$")) pushUnique(depts.slice(1));
+  return cols;
+}
+
+function readEntityFromForm(silent = false) {
+  const text = document.getElementById("entText").value.split(",").map(s => s.trim()).filter(Boolean);
+  const roles = document.getElementById("aclRoles").value.split(",").map(s => s.trim()).filter(Boolean);
+  const tenant = document.getElementById("aclTenant").value.trim();
+  const deptsRaw = document.getElementById("aclDepts").value.trim();
+  const acl = {};
+  if (tenant) acl.tenant = tenant;
+  if (roles.length) acl.roles = roles;
+  if (deptsRaw) acl.depts = deptsRaw.startsWith("$") ? deptsRaw : deptsRaw.split(",").map(s => s.trim()).filter(Boolean);
+
+  let options = {};
+  const optText = document.getElementById("entOptions").value.trim();
+  if (optText) {
+    try {
+      options = JSON.parse(optText);
+    } catch (e) {
+      if (!silent) throw new Error(`options JSON 構文エラー: ${e.message}`);
+      options = (entities[activeEntityIdx] && entities[activeEntityIdx].options) || {};
+    }
+  }
+  return {
+    name: document.getElementById("entName").value.trim(),
+    pk: document.getElementById("entPk").value.trim(),
+    title: document.getElementById("entTitle").value.trim() || undefined,
+    label: document.getElementById("entLabel").value.trim() || undefined,
+    text,
+    acl,
+    options,
+  };
+}
+
+function cleanEntityForApi(ent) {
+  const out = {
+    name: (ent.name || "").trim(),
+    pk: (ent.pk || "").trim(),
+    text: Array.isArray(ent.text) ? ent.text.filter(Boolean) : [],
+    options: ent.options && typeof ent.options === "object" ? ent.options : {},
+  };
+  if (ent.title) out.title = ent.title;
+  if (ent.label) out.label = ent.label;
+  if (ent.acl && Object.keys(ent.acl).length) out.acl = ent.acl;
+  return out;
+}
+
+function saveCurrentEntityForm(silent = false) {
+  ensureAtLeastOneEntity();
+  entities[activeEntityIdx] = readEntityFromForm(silent);
+}
+
+function formatOptionsSummary(opts) {
+  if (!opts || !Object.keys(opts).length) return "未設定 (デフォルト)";
+  if (opts.table) return `table: ${opts.table}`;
+  if (opts.query) {
+    const q = String(opts.query).replace(/\s+/g, " ").trim();
+    const fromM = q.match(/\bFROM\s+([^\s;]+)/i);
+    if (fromM) return `query: SELECT ... FROM ${fromM[1]}`;
+    return `query: ${q.length > 48 ? q.slice(0, 48) + "..." : q}`;
+  }
+  if (opts.path) {
+    const fmt = opts.format ? ` (${opts.format}${Array.isArray(opts.columns) ? `, ${opts.columns.length}列` : ""})` : "";
+    return `path: ${opts.path}${fmt}`;
+  }
+  return Object.keys(opts).join(", ");
+}
+
+function updateOptionsSummary() {
+  const raw = document.getElementById("entOptions").value.trim();
+  const pill = document.getElementById("entOptionsSummary");
+  if (!raw) {
+    pill.textContent = "未設定 (デフォルト)";
+    return;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    pill.textContent = formatOptionsSummary(parsed);
+    pill.style.color = "";
+  } catch {
+    pill.textContent = "⚠ JSON 構文エラー";
+    pill.style.color = "#dc2626";
+  }
+}
+
+function loadEntityToForm(idx) {
+  ensureAtLeastOneEntity();
+  activeEntityIdx = Math.max(0, Math.min(idx, entities.length - 1));
+  const ent = entities[activeEntityIdx];
+  document.getElementById("entName").value = ent.name || "";
+  document.getElementById("entLabel").value = ent.label || "";
+  document.getElementById("entPk").value = ent.pk || "";
+  document.getElementById("entTitle").value = ent.title || "";
+  document.getElementById("entText").value = (ent.text || []).join(", ");
+  document.getElementById("entOptions").value = JSON.stringify(ent.options || {}, null, 2);
+  const acl = ent.acl || {};
+  document.getElementById("aclTenant").value = acl.tenant || "";
+  document.getElementById("aclRoles").value = (acl.roles || []).join(", ");
+  document.getElementById("aclDepts").value = Array.isArray(acl.depts) ? acl.depts.join(", ") : (acl.depts || "");
+  updateOptionsSummary();
+  renderEntityTabs();
+  renderColumnMapper();
+  renderSampleLines();
+  syncEntitySelectors();
+}
+
+function renderEntityTabs() {
+  const bar = document.getElementById("entityTabs");
+  bar.innerHTML = entities.map((e, i) => {
+    const meta = entityMeta[i] || {};
+    const ready = meta.previewed || (e.name && e.pk && (e.text || []).length > 0);
+    return `<button type="button" class="ent-tab ${i === activeEntityIdx ? "active" : ""}" onclick="switchEntity(${i})">
+      <span>${i + 1}. ${esc(e.name || "(無題)")}</span>
+      ${ready ? '<span class="chk">✓</span>' : ""}
+    </button>`;
+  }).join("");
+  document.getElementById("btnDeleteEntity").classList.toggle("hidden", entities.length <= 1);
+}
+
+function switchEntity(idx) {
+  if (idx === activeEntityIdx) return;
+  saveCurrentEntityForm(true);
+  document.getElementById("previewOutput").innerHTML = "";
+  loadEntityToForm(idx);
+}
+
+function addBlankEntity() {
+  saveCurrentEntityForm(true);
+  entities.push(defaultBlankEntity());
+  entityMeta.push({ detectedColumns: [], sampleLines: [], previewed: false, sourceResource: null });
+  document.getElementById("previewOutput").innerHTML = "";
+  loadEntityToForm(entities.length - 1);
+  showToast(`エンティティ ${entities.length} を追加しました`, "ok");
+}
+
+function deleteCurrentEntity() {
+  if (entities.length <= 1) return;
+  const removed = entities[activeEntityIdx]?.name || `Entity ${activeEntityIdx + 1}`;
+  entities.splice(activeEntityIdx, 1);
+  entityMeta.splice(activeEntityIdx, 1);
+  activeEntityIdx = Math.max(0, activeEntityIdx - 1);
+  document.getElementById("previewOutput").innerHTML = "";
+  loadEntityToForm(activeEntityIdx);
+  showToast(`エンティティ「${removed}」を削除しました`);
+}
+
+function onEntityFieldChange() {
+  saveCurrentEntityForm(true);
+  renderEntityTabs();
+  renderColumnMapper();
+  syncEntitySelectors();
+}
+
+function onOptionsInput() {
+  updateOptionsSummary();
+  saveCurrentEntityForm(true);
+  const inferred = inferColumnsFromEntity(entities[activeEntityIdx]);
+  const meta = entityMeta[activeEntityIdx] || { detectedColumns: [], sampleLines: [], previewed: false };
+  inferred.forEach(c => { if (!meta.detectedColumns.includes(c)) meta.detectedColumns.push(c); });
+  entityMeta[activeEntityIdx] = meta;
+  renderColumnMapper();
+}
+
+function setChipAssignMode(mode) {
+  chipAssignMode = mode;
+  document.querySelectorAll("#mapperModes .mode-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.mode === mode);
+  });
+}
+
+function renderColumnMapper() {
+  const panel = document.getElementById("columnMapperPanel");
+  const listEl = document.getElementById("columnChipList");
+  const meta = entityMeta[activeEntityIdx] || {};
+  const cols = (meta.detectedColumns && meta.detectedColumns.length)
+    ? meta.detectedColumns
+    : inferColumnsFromEntity(entities[activeEntityIdx]);
+  if (!cols.length) {
+    panel.classList.add("hidden");
+    return;
+  }
+  panel.classList.remove("hidden");
+  const pkVal = document.getElementById("entPk").value.trim();
+  const titleVal = document.getElementById("entTitle").value.trim();
+  const textSet = new Set(document.getElementById("entText").value.split(",").map(s => s.trim()).filter(Boolean));
+  const aclDeptRaw = document.getElementById("aclDepts").value.trim();
+  const aclCol = aclDeptRaw.startsWith("$") ? aclDeptRaw.slice(1) : "";
+
+  listEl.innerHTML = cols.map((col, idx) => {
+    const inText = textSet.has(col);
+    const badges = [];
+    if (col === pkVal) badges.push(`<span class="chip-role pk">PK</span>`);
+    if (col === titleVal) badges.push(`<span class="chip-role title">Title</span>`);
+    if (inText) badges.push(`<span class="chip-role text">Text</span>`);
+    if (col === aclCol) badges.push(`<span class="chip-role acl">$ACL</span>`);
+    return `<button type="button" class="col-chip ${inText ? "in-text" : ""}" data-col-idx="${idx}" onclick="onColumnChipClick(${idx})">
+      <span>${esc(col)}</span>${badges.join("")}
+    </button>`;
+  }).join("");
+}
+
+function onColumnChipClick(colIdx) {
+  const meta = entityMeta[activeEntityIdx] || {};
+  const cols = (meta.detectedColumns && meta.detectedColumns.length)
+    ? meta.detectedColumns
+    : inferColumnsFromEntity(entities[activeEntityIdx]);
+  const col = cols[colIdx];
+  if (!col) return;
+
+  if (chipAssignMode === "pk") {
+    document.getElementById("entPk").value = col;
+    showToast(`PK 列を "${col}" に設定しました`);
+  } else if (chipAssignMode === "title") {
+    document.getElementById("entTitle").value = col;
+    showToast(`タイトル列を "${col}" に設定しました`);
+  } else if (chipAssignMode === "acl") {
+    const cur = document.getElementById("aclDepts").value.trim();
+    if (cur === "$" + col) {
+      document.getElementById("aclDepts").value = "";
+      showToast(`ACL 部署列をクリアしました`);
+    } else {
+      document.getElementById("aclDepts").value = "$" + col;
+      showToast(`ACL 部署列を "$${col}" に設定しました`);
+    }
+  } else {
+    const curList = document.getElementById("entText").value.split(",").map(s => s.trim()).filter(Boolean);
+    const pos = curList.indexOf(col);
+    if (pos >= 0) curList.splice(pos, 1);
+    else curList.push(col);
+    document.getElementById("entText").value = curList.join(", ");
+  }
+  onEntityFieldChange();
+}
+
+function renderSampleLines() {
+  const box = document.getElementById("sampleLinesBox");
+  const lines = (entityMeta[activeEntityIdx] && entityMeta[activeEntityIdx].sampleLines) || [];
+  if (!lines.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = `<div class="sl-head">ファイル サンプル行プレビュー (固定長バイト位置・ヘッダ確認用)</div>` +
+    lines.map((ln, i) => `<div><span style="color:#64748b;">L${i + 1}:</span> ${esc(ln)}</div>`).join("");
+}
+
+function syncEntitySelectors() {
+  ensureAtLeastOneEntity();
+  const multi = entities.length > 1;
+  document.getElementById("dryEntityWrap").classList.toggle("hidden", !multi);
+  document.getElementById("spEntityWrap").classList.toggle("hidden", !multi);
+  const optsHtml = entities.map((e, i) => `<option value="${i}">${i + 1}. ${esc(e.name || "(無題)")}</option>`).join("");
+  ["dryEntitySelect", "spEntitySelect"].forEach(id => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = optsHtml;
+    sel.value = (prev !== "" && Number(prev) < entities.length) ? prev : String(activeEntityIdx);
+  });
+}
+
+function getSelectedEntity(selectId) {
+  if (currentStep === 4) saveCurrentEntityForm(false);
+  else saveCurrentEntityForm(true);
+  ensureAtLeastOneEntity();
+  const sel = document.getElementById(selectId);
+  const idx = sel && sel.value !== "" ? Number(sel.value) : activeEntityIdx;
+  return cleanEntityForApi(entities[idx] || entities[0]);
+}
+
+function readSourceDraft() {
+  saveCurrentEntityForm(currentStep !== 4);
+  ensureAtLeastOneEntity();
+  return {
+    name: document.getElementById("srcName").value.trim(),
+    type: document.getElementById("srcType").value,
+    config: readConfig(),
+    entities: entities.map(cleanEntityForApi),
+  };
+}
+
+/* ---------- Auto-Mapping from Step 3 Probe Resource ---------- */
+function deriveEntityName(resourceName) {
+  const base = String(resourceName || "Entity").replace(/\.[^.]+$/, "");
+  const parts = base.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!parts.length) return "Entity";
+  const singularize = (w) => {
+    const lw = w.toLowerCase();
+    if (lw.length <= 3) return w;
+    if (lw.endsWith("ies")) return w.slice(0, -3) + "y";
+    if (/(ses|xes|ches|shes)$/.test(lw)) return w.slice(0, -2);
+    if (lw.endsWith("s") && !/(ss|us|is)$/.test(lw)) return w.slice(0, -1);
+    return w;
+  };
+  return parts.map((p, idx) => {
+    const w = idx === parts.length - 1 ? singularize(p) : p;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join("");
+}
+
+function pickPk(fields, colObjs) {
+  const pkObj = (colObjs || []).find(c => c.pk && fields.includes(c.name));
+  if (pkObj) return pkObj.name;
+  const exact = fields.find(f => /^(id|code|no|key|pk|seq)$/i.test(f));
+  if (exact) return exact;
+  const suffix = fields.find(f => /(_id|id|_code|code|_no|no)$/i.test(f));
+  if (suffix) return suffix;
+  return fields[0] || "Id";
+}
+
+function pickTitle(fields, pk) {
+  const exact = fields.find(f => /^(name|title|subject|label)$/i.test(f));
+  if (exact) return exact;
+  const match = fields.find(f => /(name|title|subject)/i.test(f) && !/kana/i.test(f));
+  if (match) return match;
+  const second = fields.find(f => f !== pk);
+  return second || pk || "Name";
+}
+
+function pickAclDept(fields) {
+  const exact = fields.find(f => /^(department|dept|dept_name|department_name)$/i.test(f));
+  if (exact) return "$" + exact;
+  const partial = fields.find(f => /(department|dept)/i.test(f));
+  return partial ? "$" + partial : "";
+}
+
+function pickTextFields(fields, pk, maxCount) {
+  const filtered = fields.filter(f => f !== pk && !/^(created_?at|updated_?at|deleted_?at|password|password_?hash)$/i.test(f));
+  const picked = filtered.slice(0, maxCount);
+  return picked.length ? picked : fields.slice(0, maxCount);
+}
+
+function buildJsonExtractQuery(tableName, fields) {
+  const tbl = /^[A-Za-z_][A-Za-z0-9_$#]*$/.test(tableName)
+    ? tableName
+    : `"${String(tableName).replace(/"/g, '""')}"`;
+  const exprs = fields.slice(0, 25).map(f => {
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(f)) {
+      return `json_extract(value,'$.${f}') AS ${f}`;
+    }
+    const safePath = String(f).replace(/"/g, '\\"');
+    const safeAlias = String(f).replace(/"/g, '""');
+    return `json_extract(value,'$."${safePath}"') AS "${safeAlias}"`;
+  });
+  return `SELECT ${exprs.join(", ")} FROM ${tbl}`;
+}
+
+function buildEntityFromProbeResource(r, srcType, existingEntity) {
+  const tenant = document.getElementById("idTenant").value.trim() || "acme";
+  const baseAcl = { tenant };
+  if (existingEntity?.acl?.roles?.length) baseAcl.roles = [...existingEntity.acl.roles];
+
+  let name = deriveEntityName(r.name);
+  let pk = "Id";
+  let title = "Name";
+  let text = [];
+  let aclDepts = "";
+  let options = {};
+  let detectedColumns = [];
+  let sampleLines = r.sample_lines || [];
+
+  if (srcType === "sql" && Array.isArray(r.json_fields) && r.json_fields.length) {
+    detectedColumns = [...r.json_fields];
+    pk = pickPk(detectedColumns, []);
+    title = pickTitle(detectedColumns, pk);
+    aclDepts = pickAclDept(detectedColumns);
+    text = pickTextFields(detectedColumns, pk, 6);
+    if (aclDepts) baseAcl.depts = aclDepts;
+    // Put priority fields first in SELECT so all key fields are always included
+    const ordered = [];
+    const addCol = (c) => { if (c && detectedColumns.includes(c) && !ordered.includes(c)) ordered.push(c); };
+    addCol(pk);
+    addCol(title);
+    if (aclDepts) addCol(aclDepts.slice(1));
+    text.forEach(addCol);
+    detectedColumns.forEach(addCol);
+    options = { query: buildJsonExtractQuery(r.name, ordered) };
+  } else if (srcType === "sql") {
+    const colObjs = r.columns || [];
+    detectedColumns = colObjs.map(c => c.name);
+    pk = pickPk(detectedColumns, colObjs);
+    title = pickTitle(detectedColumns, pk);
+    aclDepts = pickAclDept(detectedColumns);
+    text = pickTextFields(detectedColumns, pk, 8);
+    if (aclDepts) baseAcl.depts = aclDepts;
+    options = { table: r.name };
+  } else if (srcType === "file") {
+    const fmt = r.format || "csv";
+    options = { path: r.name, format: fmt };
+    // Check if existing entity or a sandbox template already has fixed-width columns for this file
+    const matchingTpl = templates.find(t => t.source?.type === "file" && t.entity?.options?.path === r.name);
+    if (fmt === "fixed" && existingEntity?.options?.path === r.name && Array.isArray(existingEntity.options.columns)) {
+      options = deepClone(existingEntity.options);
+      name = existingEntity.name || name;
+      pk = existingEntity.pk || pk;
+      title = existingEntity.title || title;
+      text = existingEntity.text || [];
+      if (existingEntity.acl?.depts) baseAcl.depts = existingEntity.acl.depts;
+      detectedColumns = options.columns.map(c => c.name);
+    } else if (fmt === "fixed" && matchingTpl?.entity?.options?.columns) {
+      const te = deepClone(matchingTpl.entity);
+      options = te.options;
+      name = te.name || name;
+      pk = te.pk || pk;
+      title = te.title || title;
+      text = te.text || [];
+      if (te.acl) Object.assign(baseAcl, te.acl);
+      detectedColumns = (te.options.columns || []).map(c => c.name);
+    } else if ((fmt === "csv" || fmt === "tsv") && Array.isArray(r.columns) && r.columns.length) {
+      detectedColumns = r.columns.map(c => c.name);
+      pk = pickPk(detectedColumns, r.columns);
+      title = pickTitle(detectedColumns, pk);
+      aclDepts = pickAclDept(detectedColumns);
+      text = pickTextFields(detectedColumns, pk, 8);
+      if (aclDepts) baseAcl.depts = aclDepts;
+    }
+  }
+
+  return {
+    entity: {
+      name,
+      pk,
+      title,
+      label: "",
+      text,
+      acl: baseAcl,
+      options,
+    },
+    meta: {
+      detectedColumns,
+      sampleLines,
+      previewed: false,
+      sourceResource: r.name,
+    },
+  };
+}
+
+function applyProbeResource(resIdx, asNewEntity) {
+  const resources = (lastProbeData && lastProbeData.resources) || [];
+  const r = resources[resIdx];
+  if (!r) return;
+  const srcType = document.getElementById("srcType").value;
+  ensureAtLeastOneEntity();
+  const existing = asNewEntity ? null : entities[activeEntityIdx];
+  const built = buildEntityFromProbeResource(r, srcType, existing);
+
+  if (asNewEntity) {
+    // Ensure unique entity name when appending
+    let candidate = built.entity.name;
+    let suffix = 2;
+    const existingNames = new Set(entities.map(e => e.name));
+    while (existingNames.has(candidate)) {
+      candidate = `${built.entity.name}${suffix++}`;
+    }
+    built.entity.name = candidate;
+    entities.push(built.entity);
+    entityMeta.push(built.meta);
+    activeEntityIdx = entities.length - 1;
+    showToast(`「${r.name}」を新規エンティティ ${built.entity.name} として追加しました`, "ok");
+  } else {
+    entities[activeEntityIdx] = built.entity;
+    entityMeta[activeEntityIdx] = built.meta;
+    showToast(`「${r.name}」を自動マッピングしました (${built.entity.name})`, "ok");
+  }
+  document.getElementById("previewOutput").innerHTML = "";
+  goStep(4);
+}
+
+/* ---------- API Actions ---------- */
+async function apiPost(url, body) {
+  const res = await fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({ detail: res.statusText }));
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadTemplates(autoApply = false) {
+  const modeBadge = document.getElementById("modeBadge");
+  try {
+    const res = await fetch("/api/bridge/onboarding/templates", { headers: headers() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    templates = data.templates || [];
+    defaultPersonas = data.default_personas || [];
+    const sel = document.getElementById("pvPersona");
+    sel.innerHTML = defaultPersonas.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
+    if (data.sandbox_mode) {
+      modeBadge.className = "badge";
+      modeBadge.textContent = "Sandbox Demo モード (認証不要)";
+    } else {
+      modeBadge.className = "badge ok";
+      modeBadge.textContent = "Admin モード (全機能可)";
+    }
+    const bar = document.getElementById("templateBar");
+    bar.innerHTML = templates.map((t, i) => `<button type="button" class="tpl-btn" onclick="applyTemplate(${i})">Sandbox: ${esc(t.label)}</button>`).join("");
+    if (autoApply && templates.length) applyTemplate(0);
+    else if (!autoApply) showToast(data.sandbox_mode ? "Sandbox モードで読み込みました" : "Admin モードで認証しました", "ok");
+  } catch (e) {
+    modeBadge.className = "badge err";
+    modeBadge.textContent = "認証エラー";
+    document.getElementById("templateBar").innerHTML = `<span class="badge err">認証エラー: ${esc(e.message)}</span>`;
+    showToast(`認証エラー: ${e.message}`, "err");
+  }
+}
+
+function applyTemplate(idx) {
+  const t = templates[idx];
+  if (!t) return;
+  document.getElementById("srcName").value = t.source.name;
+  document.getElementById("srcType").value = t.source.type;
+  renderConfigFields(t.source.config);
+  clearProbeOutput();
+
+  const ent = deepClone(t.entity);
+  entities = [ent];
+  entityMeta = [{ detectedColumns: inferColumnsFromEntity(ent), sampleLines: [], previewed: false, sourceResource: null }];
+  activeEntityIdx = 0;
+  loadEntityToForm(0);
+
+  document.getElementById("previewOutput").innerHTML = "";
+  document.getElementById("dryRunOutput").innerHTML = "";
+  document.getElementById("dryQuery").value = t.sample_query || "";
+  document.getElementById("spQueryInput").value = t.sample_query || "";
+  showToast(`テンプレート「${t.label}」を読み込みました`);
+}
+
+function formatBytes(n) {
+  if (n == null) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function runProbe() {
+  const badge = document.getElementById("probeBadge");
+  const out = document.getElementById("probeOutput");
+  badge.innerHTML = `<span class="badge">検証中...</span>`;
+  try {
+    const data = await apiPost("/api/bridge/onboarding/probe", {
+      name: document.getElementById("srcName").value.trim() || "_probe",
+      type: document.getElementById("srcType").value,
+      config: readConfig(),
+    });
+    lastProbeData = data;
+    markStepDone(3);
+    const resources = data.resources || [];
+    badge.innerHTML = `<span class="badge ok">接続成功 (${resources.length} 件検出)</span>`;
+    if (resources.length) {
+      const rowsHtml = resources.map((r, idx) => {
+        const metaInfo = r.kind === "file"
+          ? `<span class="badge info">${esc(r.format || "file")}</span> <span style="color:var(--muted);">${esc(formatBytes(r.size_bytes))}</span>`
+          : `<span class="badge">${esc(r.kind || "table")}</span>${r.row_count != null ? ` <span style="color:var(--muted);">${r.row_count} 行</span>` : ""}`;
+
+        let colPreviewHtml = "";
+        if (Array.isArray(r.json_fields) && r.json_fields.length) {
+          const shown = r.json_fields.slice(0, 8);
+          const rest = r.json_fields.length - shown.length;
+          colPreviewHtml = `<div><span class="badge json">JSON列: ${esc(r.json_column || "value")} (${r.json_fields.length}項目)</span></div>` +
+            `<div class="tag-list">${shown.map(f => `<span class="col-tag json-f">${esc(f)}</span>`).join("")}${rest > 0 ? `<span class="col-tag">+${rest}</span>` : ""}</div>`;
+        } else if (Array.isArray(r.columns) && r.columns.length) {
+          const shown = r.columns.slice(0, 10);
+          const rest = r.columns.length - shown.length;
+          colPreviewHtml = `<div class="tag-list">${shown.map(c => `<span class="col-tag ${c.pk ? "pk" : ""}">${esc(c.name)}${c.pk ? " (PK)" : ""}</span>`).join("")}${rest > 0 ? `<span class="col-tag">+${rest}</span>` : ""}</div>`;
+        } else if (Array.isArray(r.sample_lines) && r.sample_lines.length) {
+          const first = r.sample_lines[0].slice(0, 48);
+          colPreviewHtml = `<div><span class="badge warn">固定長 / サンプル行あり (${r.sample_lines.length}行)</span></div><div style="font-family:monospace;font-size:11px;color:var(--muted);margin-top:3px;">${esc(first)}${r.sample_lines[0].length > 48 ? "..." : ""}</div>`;
+        } else {
+          colPreviewHtml = `<span style="color:var(--muted);">列情報なし</span>`;
+        }
+
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td style="white-space:nowrap;">${metaInfo}</td>
+          <td>${colPreviewHtml}</td>
+          <td>
+            <div class="probe-actions">
+              <button type="button" class="btn sm primary" onclick="applyProbeResource(${idx}, false)">このリソースを設定 (Step 4へ)</button>
+              <button type="button" class="btn sm" onclick="applyProbeResource(${idx}, true)">+ 別エンティティで追加</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join("");
+      out.innerHTML = `<table><thead><tr><th>リソース名</th><th>種別 / 件数</th><th>検出された列 / JSON フィールド</th><th>ワンクリック設定</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    } else {
+      out.innerHTML = `<div class="msg ok">接続に成功しました (HTTP Status: ${esc(data.http_status ?? "OK")})。Step 4 でエンティティを設定してください。</div><pre>${esc(JSON.stringify(data, null, 2))}</pre>`;
+    }
+    showToast(`接続成功 (${resources.length} 件検出)`, "ok");
+  } catch (e) {
+    badge.innerHTML = `<span class="badge err">失敗</span>`;
+    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+    showToast(`接続テスト失敗: ${e.message}`, "err");
+  }
+}
+
+async function runPreview() {
+  const out = document.getElementById("previewOutput");
+  out.innerHTML = `<div class="msg">サンプリング中...</div>`;
+  try {
+    saveCurrentEntityForm(false);
+    const entity = cleanEntityForApi(entities[activeEntityIdx]);
+    const data = await apiPost("/api/bridge/onboarding/preview", {
+      source_name: document.getElementById("srcName").value.trim(),
+      type: document.getElementById("srcType").value,
+      config: readConfig(),
+      entity,
+      limit: 5,
+    });
+    // Merge detected columns into interactive column chips
+    const meta = entityMeta[activeEntityIdx] || { detectedColumns: [], sampleLines: [], previewed: false };
+    if (Array.isArray(data.detected_columns) && data.detected_columns.length) {
+      data.detected_columns.forEach(c => {
+        if (!meta.detectedColumns.includes(c)) meta.detectedColumns.push(c);
+      });
+    }
+    meta.previewed = true;
+    entityMeta[activeEntityIdx] = meta;
+    markStepDone(4);
+    renderEntityTabs();
+    renderColumnMapper();
+
+    const visHtml = `<table><thead><tr><th>ペルソナ</th><th>閲覧可能件数 / 全 ${data.total_fetched} 件</th></tr></thead><tbody>` +
+      data.persona_visibility.map(v => `<tr><td>${esc(v.label)}</td><td><strong>${v.visible_count}</strong></td></tr>`).join("") + `</tbody></table>`;
+    const sampleHtml = data.samples.map(s => `<tr><td>${esc(s.pk)}</td><td><strong>${esc(s.document.title)}</strong><br/>${esc(s.document.body)}</td><td><code>${esc(JSON.stringify(s.acl))}</code><br/><small>可視: ${esc(s.visible_to.join(", ") || "なし")}</small></td></tr>`).join("");
+    out.innerHTML = `<div class="msg ok">取得件数: ${data.total_fetched} 件 (無効スキップ: ${data.skipped_invalid}) — エンティティ: <strong>${esc(entity.name)}</strong></div>${visHtml}
+      <table><thead><tr><th>PK</th><th>生成ドキュメント</th><th>展開された ACL</th></tr></thead><tbody>${sampleHtml}</tbody></table>`;
+    showToast(`サンプリング完了 (${data.total_fetched} 件)`, "ok");
+  } catch (e) {
+    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+    showToast(`プレビュー失敗: ${e.message}`, "err");
+  }
+}
+
+async function runDryRun() {
+  const out = document.getElementById("dryRunOutput");
+  out.innerHTML = `<div class="msg">インメモリ検索中...</div>`;
+  try {
+    const entity = getSelectedEntity("dryEntitySelect");
+    const data = await apiPost("/api/bridge/onboarding/dry-run", {
+      source_name: document.getElementById("srcName").value.trim(),
+      type: document.getElementById("srcType").value,
+      config: readConfig(),
+      entity,
+      query: document.getElementById("dryQuery").value.trim(),
+      sample_limit: Number(document.getElementById("dryLimit").value) || 30,
+      top_k: 5,
+    });
+    markStepDone(5);
+    const rows = data.comparisons.map(c => `<tr>
+      <td><strong>${esc(c.label)}</strong></td>
+      <td>${c.hit_count} 件 (ACL 遮断: ${c.acl_filtered})</td>
+      <td>${c.results.map(r => `<div>• <b>${esc(r.title)}</b> (${r.score}) — ${esc(r.snippet)}</div>`).join("") || "<span style='color:#94a3b8'>ヒットなし</span>"}</td>
+    </tr>`).join("");
+    out.innerHTML = `<div class="msg ok">エンティティ <strong>${esc(entity.name)}</strong>: サンプル ${data.indexed_sample_count} 件をインメモリ検索 (本番DB未変更)</div>
+      <table><thead><tr><th>ペルソナ</th><th>件数</th><th>検索結果</th></tr></thead><tbody>${rows}</tbody></table>`;
+    showToast("Dry-Run 検索が完了しました", "ok");
+  } catch (e) {
+    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+    showToast(`Dry-Run 失敗: ${e.message}`, "err");
+  }
+}
+
+function updateLivePreviewHeader() {
+  const sys = readLegacySystem();
+  document.getElementById("pvSysTitle").textContent = sys.name || "レガシー業務システム";
+  document.getElementById("pvSysUrl").textContent = `https://${sys.public_domain}/${sys.slug}/`;
+  document.getElementById("pvMountSummary").textContent = `搭載方式: ${sys.mount_mode} / 認証: ${readIdentity().mode}`;
+}
+
+function updateBundleEntitySummary() {
+  ensureAtLeastOneEntity();
+  const names = entities.map(e => e.name || "(無題)").join(", ");
+  document.getElementById("bundleEntitySummary").innerHTML =
+    `含まれるエンティティ: <strong>${entities.length} 件</strong> (${esc(names)})`;
+}
+
+async function runSidePanelPreview() {
+  const input = document.getElementById("spQueryInput");
+  const query = input.value.trim();
+  if (!query) return;
+  const pid = document.getElementById("pvPersona").value;
+  const persona = defaultPersonas.find(p => p.id === pid) || defaultPersonas[0];
+  const entity = getSelectedEntity("spEntitySelect");
+  const box = document.getElementById("spMessages");
+  const entTag = entities.length > 1 ? ` / ${entity.name}` : "";
+  box.innerHTML += `<div class="sp-bubble user">[${esc(persona ? persona.label : "User")}${esc(entTag)}] ${esc(query)}</div>`;
+  box.scrollTop = box.scrollHeight;
+  try {
+    const data = await apiPost("/api/bridge/onboarding/dry-run", {
+      source_name: document.getElementById("srcName").value.trim(),
+      type: document.getElementById("srcType").value,
+      config: readConfig(),
+      entity,
+      query,
+      personas: persona ? [persona] : undefined,
+      sample_limit: 30,
+      top_k: 3,
+    });
+    const c = (data.comparisons || [])[0];
+    if (!c || !c.results.length) {
+      box.innerHTML += `<div class="sp-bubble ai">該当する閲覧可能データはありませんでした。(ACL 遮断: ${c ? c.acl_filtered : 0} 件)</div>`;
+    } else {
+      const items = c.results.map(r => `<div>• <b>${esc(r.title)}</b> — ${esc(r.snippet)}</div>`).join("");
+      box.innerHTML += `<div class="sp-bubble ai"><div style="margin-bottom:4px;color:#059669;font-weight:600;">${c.hit_count} 件ヒット (ACL 遮断: ${c.acl_filtered} 件)</div>${items}</div>`;
+    }
+  } catch (e) {
+    box.innerHTML += `<div class="sp-bubble ai" style="color:#991b1b;">エラー: ${esc(e.message)}</div>`;
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function switchTab(name) {
+  ["yaml", "gateway", "embed"].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+  });
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tab === name);
+  });
+}
+
+async function copyPre(id, btnEl) {
+  const txt = document.getElementById(id).textContent;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(txt);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (btnEl) {
+      const orig = btnEl.dataset.origLabel || btnEl.textContent;
+      btnEl.dataset.origLabel = orig;
+      btnEl.textContent = "✓ コピーしました";
+      setTimeout(() => { btnEl.textContent = orig; }, 1500);
+    }
+    showToast("クリップボードにコピーしました", "ok");
+  } catch {
+    showToast("コピーに失敗しました", "err");
+  }
+}
+
+async function runGenerateBundle() {
+  updateLivePreviewHeader();
+  updateBundleEntitySummary();
+  try {
+    const data = await apiPost("/api/bridge/onboarding/generate-bundle", {
+      legacy_system: readLegacySystem(),
+      identity: readIdentity(),
+      source: readSourceDraft(),
+    });
+    document.getElementById("yamlPreview").textContent = data.bridge_yaml;
+    document.getElementById("gatewayPreview").textContent = data.gateway_config;
+    document.getElementById("embedPreview").textContent = data.embed_snippet;
+    document.getElementById("tabGatewayLabel").textContent = `2. ${data.gateway_filename}`;
+    document.getElementById("bundleFilesHint").textContent =
+      `ZIP 同梱物: bridge.yaml / ${data.gateway_filename} / .env.example (自動抽出) / README_DEPLOY.md`;
+    document.getElementById("deployChecklist").innerHTML = (data.checklist || []).map(x => `<li>${esc(x)}</li>`).join("");
+    markStepDone(6);
+  } catch (e) {
+    document.getElementById("yamlPreview").textContent = "# エラー: " + e.message;
+  }
+}
+
+async function runDownloadBundle() {
+  const btn = document.getElementById("btnDownloadZip");
+  const msg = document.getElementById("downloadMsg");
+  msg.innerHTML = "";
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "パッケージ生成中...";
+  try {
+    const payload = {
+      legacy_system: readLegacySystem(),
+      identity: readIdentity(),
+      source: readSourceDraft(),
+    };
+    const res = await fetch("/api/bridge/onboarding/download-bundle", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(errData.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const disp = res.headers.get("Content-Disposition") || "";
+    const m = disp.match(/filename="?([^"]+)"?/i);
+    const fallbackSlug = (payload.legacy_system.slug || "legacy").toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "legacy";
+    const filename = m ? m[1] : `aisb-deploy-${fallbackSlug}.zip`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    markStepDone(6);
+    showToast(`${filename} をダウンロードしました`, "ok");
+  } catch (e) {
+    msg.innerHTML = `<div class="msg err">ZIP ダウンロード失敗: ${esc(e.message)}</div>`;
+    showToast(`ZIP ダウンロード失敗: ${e.message}`, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
+async function runPublish() {
+  const msg = document.getElementById("publishMsg");
+  msg.innerHTML = `<div class="msg">反映中...</div>`;
+  try {
+    const data = await apiPost("/api/bridge/onboarding/publish", {
+      source: readSourceDraft(),
+      trigger_sync: document.getElementById("triggerSync").checked,
+    });
+    document.getElementById("yamlPreview").textContent = data.yaml;
+    const syncText = data.sync ? ` / 初回同期: upserted=${data.sync.upserted}, errors=${data.sync.errors}` : "";
+    msg.innerHTML = `<div class="msg ok">公開完了: ${esc(data.profile_path || "memory")} (バックアップ: ${esc(data.backup_path || "なし")})${syncText}</div>`;
+    showToast("bridge.yaml 反映・ホットリロードが完了しました", "ok");
+  } catch (e) {
+    msg.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+    showToast(`反映エラー: ${e.message}`, "err");
+  }
+}
+
+renderConfigFields();
+renderIdentityPreview();
+loadTemplates(true);
+</script>
+</body>
+</html>
