@@ -24,6 +24,8 @@
 | `landing/` | デモの入口ページとアーキテクチャ資料 |
 | `presentation/` | 仕様書と提案資料 |
 | `ops/` | OpenCode サーバーのサンドボックス設定、デモの日次リセット、A2A キーの生成 |
+| `deploy/` | 顧客環境向けの docker-compose・オフライン導入キット・導入後の検証スクリプト |
+| `scripts/test-all.sh` | 全テストと評価ゲートを 1 コマンドで実行(CI と同じ入口) |
 
 ## ブリッジの流れ
 
@@ -32,12 +34,14 @@
   → Connector(読み取りのみ)
   → SyncEngine(行ハッシュで差分判定、変更行だけ再埋め込み)
   → BridgeStore(文書・ベクトル・カーソルを永続化)
-  → Retriever + ACL(権限フィルタの後に BM25 + ベクトル)
+  → Retriever + ACL(権限フィルタの後に BM25 + ベクトル。用語集で言い換えを正規化)
   → GroundedAnswerer(権限内の文書だけを LLM に渡す)
   → AuditLog(同期・検索・回答をハッシュチェーンで記録)
 ```
 
-取り込み対象・権限・接続方法は導入先ごとの YAML に書きます。例は [`demo-legacy-system/aisb_profile/bridge.yaml`](demo-legacy-system/aisb_profile/bridge.yaml) と [`demo-legacy-system-crm/aisb_profile/bridge.yaml`](demo-legacy-system-crm/aisb_profile/bridge.yaml) です。
+日付の比較・並べ替え・集計・全件一覧が要る質問は、検索ではなく YAML に宣言した**定型クエリ**(`queries:`)で答えます。AI が選ぶのはクエリの id と引数だけで、ACL は絞り込み・集計より前に行単位で適用します。
+
+取り込み対象・権限・接続方法・用語集・定型クエリは導入先ごとの YAML に書きます。例は [`demo-legacy-system/aisb_profile/bridge.yaml`](demo-legacy-system/aisb_profile/bridge.yaml) と [`demo-legacy-system-crm/aisb_profile/bridge.yaml`](demo-legacy-system-crm/aisb_profile/bridge.yaml) です。
 
 ## システム間連携(A2A)
 
@@ -102,32 +106,52 @@ pm2 start ecosystem.config.js
 
 公開経路は ERP が `/erp/`、CRM が `/crm/`、物流が `/logistics/` です。CRM・物流の業務データ API(`/api/{entity}/list`)はブリッジの同期専用で、公開経路からは 404 になります。
 
-LLM の接続先は `ai-api-server/ai-provider.sh` の `AISB_AI_PROVIDER` で選びます(`mock` / `opencode` / `antigravity` / `openai` / `gemini`)。未設定なら `mock` です。`start-*.sh` は既定で `antigravity` を使うため、CLI がない環境では `AISB_AI_PROVIDER=mock` を指定してください。
+LLM の接続先は `ai-api-server/ai-provider.sh` の `AISB_AI_PROVIDER` で選びます(`mock` / `opencode` / `antigravity` / `openai` / `gemini` / `vllm` / `ollama` / `openai_compat`)。未設定なら `mock` です。閉域の vLLM・Ollama など OpenAI 互換サーバーは `AISB_LLM_BASE_URL` / `AISB_LLM_MODEL`(任意で `AISB_LLM_EMBED_MODEL`)を指定し、起動前に `python scripts/check_llm.py` で疎通を確認します(`deploy/.env.example` 参照)。`start-*.sh` は既定で `antigravity` を使うため、CLI がない環境では `AISB_AI_PROVIDER=mock` を指定してください。
 
 ## テストと実測
 
 ```bash
-cd ai-api-server
-.venv/bin/python tests/test_bridge.py
-.venv/bin/python tests/test_a2a.py
-.venv/bin/python tests/test_public_surface.py
-.venv/bin/python tests/test_ai_guard.py
-.venv/bin/python scripts/bench_bridge.py --docs 10000
-cd ../demo-legacy-system
-.venv/bin/python tests/test_demo_roles.py
+scripts/test-all.sh          # 全テスト(ai-api-server / aisb-core / demo-legacy-system)+ 評価ゲート
 ```
+
+評価ゲートは ERP デモを空の DB から一時起動して測ります(稼働中のデモには触れません)。方法・基準値・限界は [`ai-api-server/evals/README.md`](ai-api-server/evals/README.md)。
+
+| ゲート | 2026-11-30 の値(擬似埋め込み・LLM なし) |
+|---|---|
+| 検索 開発用 20 問 recall@5 | 1.000(用語集なしでは 0.731) |
+| 検索 確認用 16 問 recall@5 | 1.000(用語集なしでは 0.643。用語集は確認用を見た後に書いたので楽観値) |
+| 権限外漏洩 | 0 件(権限で 0 件になるべき質問を含む) |
+| 定型クエリ 11 問 | 11/11(キーワード選択。楽観値) |
+
+速度は `cd ai-api-server && .venv/bin/python scripts/bench_bridge.py --docs 10000`。
+
+## FDE(現地導入)向けの道具
+
+| 道具 | 用途 |
+|---|---|
+| オンボーディング画面(`/api/bridge/onboarding/*`) | データソースの検出 → 項目の対応付け → 権限ごとの試行 → 導入パッケージ(ZIP)生成 |
+| `scripts/gen_data_dictionary.py` | 各エンティティを読み取り専用で走査し、データ辞書(列の統計・コード値・旧ソースでの出現箇所)と用語集の下書きを作る。`--llm` でコード値の別名候補を LLM に出させる(コード値だけを送る) |
+| `scripts/check_llm.py` | 閉域 LLM(vLLM / Ollama 等)の疎通・埋め込み次元の確認 |
+| `scripts/eval_bridge.py` / `eval_queries.py` | 導入先の質問で検索・定型クエリの精度と漏洩を測る |
+| `python -m app.mcp_server` | MCP サーバー(stdio)。Claude Desktop・IDE から、利用者本人のキーで検索・回答・定型クエリを使う(読み取りのみ。ACL・監査はサーバー側) |
+| `deploy/` | オフライン導入キット・docker-compose・`verify-deployment.sh` |
 
 ## 実装状況
 
 | 項目 | 状態 |
 |---|---|
 | 差分同期、ACL、ハイブリッド検索、権限内 RAG、監査チェーン | 実装・試験済み |
+| 用語集(言い換えの正規化)・エンティティ推定 | 実装・試験済み。部分文字列一致なので活用違いは別名として書く |
+| 定型クエリ(パラメータ付き・集計・ACL 前置) | 実装・試験済み。毎回コネクタで全件読み(SQL への条件の押し込みは未対応)。LLM による選択は偽 LLM でのみ試験 |
+| SQL ウォーターマーク同期での物理削除の検出 | 実装・試験済み(主キーの突き合わせ)。以前は初回以外の削除が索引に残っていた |
+| データ辞書・用語集の下書き生成 | 実装・試験済み(デモデータと架空の旧ソースで確認)。実顧客のソースでは未検証 |
+| MCP サーバー | 実装・試験済み(stdio、読み取り 4 道具)。実クライアント(Claude Desktop 等)での接続は未確認 |
 | A2A 1.0(Agent Card `/.well-known/agent-card.json`、SendMessage・GetTask・CancelTask・ListTasks、`A2A-Version` による版交渉と 0.3 互換、委譲の上限、双方向の権限分離、受信主体の固定、双方向遮断、多段中継と縮退、統合回答) | 実装・試験済み。ERP・CRM・物流の3者(ERP ハブ)。ストリーミング・プッシュ通知は未対応。タスク・連携状態(遮断・招待)はメモリ保持で再起動で消える。Peer キーは共有秘密(受信側も平文で保持)。公式 a2a-sdk(Python 1.3.1)クライアントからの SendMessage・GetTask・ListTasks・CancelTask を確認済み(`ops/a2a-interop/run.sh`)。こちらが公式 SDK サーバへ委譲する方向は未検証 |
-| 実 LLM での AI 回答 | antigravity で ERP デモの1問を確認した範囲。精度評価は未実施 |
+| 実 LLM での AI 回答 | antigravity で ERP デモの1問を確認した範囲。回答の精度評価は未実施(検索・定型クエリは上記ゲートで評価済み) |
 | OpenAI / Gemini の実接続 | 未検証 |
 | ODBC 接続(SQL Server / Oracle / Access) | コードのみ。試験は SQLite のみ |
 | sqlite-vec | この aarch64 サーバーでは読み込めない |
-| 完全閉域での AI 回答 | 未実装(ローカル LLM 用プロバイダがない) |
+| 完全閉域での AI 回答 | OpenAI 互換プロバイダ(vLLM / Ollama 等)を実装・偽サーバーで試験済み。実際の vLLM / Ollama での確認は未実施(この VPS では実行できない) |
 | SSO、権限の自動同期 | 未実装 |
 | 個人情報の自動マスキング | 未実装 |
 | ブリッジ以外の API への ACL | 未対応 |

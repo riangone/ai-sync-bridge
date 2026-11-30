@@ -4,7 +4,8 @@ SyncEngine: Connector の取得結果を「行単位の内容ハッシュ」で�
 
 不変条件:
   - 内容ハッシュと埋め込みモデルIDが前回と同じ行は再埋め込みしない(AIコスト/時間の削減)
-  - snapshot の場合のみ「rows に無い既存文書」を削除する(差分取得で削除扱いしない)
+  - snapshot の場合のみ「rows に無い既存文書」を削除する(差分取得で削除扱いしない)。
+    差分取得でもコネクタが live_pks(現存する主キーの全集合)を返した場合は、それに無い文書を削除する
   - 1エンティティの反映は1トランザクション。埋め込みはトランザクション外で先に済ませる
     (AI呼び出し中にDBロックを握らない)。途中で失敗したらカーソルも進めない。
 """
@@ -92,6 +93,9 @@ class SyncEngine:
             to_delete = set(result.deleted)
             if result.snapshot:
                 to_delete |= set(existing) - seen
+            elif result.live_pks is not None:
+                # 差分取得 + 主キー突き合わせ: 索引にあってソースから消えた行(物理削除)
+                to_delete |= set(existing) - result.live_pks - seen
 
             with self.store.transaction():
                 for pk, title, body, h, acl, vec, prev_hash in pending:

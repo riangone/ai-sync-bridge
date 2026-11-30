@@ -1,6 +1,6 @@
 """
 マルチAIプロバイダ抽象化層 (仕様 8.2: AiHttpClient)
-OpenCode CLI / antigravity CLI / OpenAI / Gemini / Mock を単一インターフェースで吸収する。
+OpenCode CLI / antigravity CLI / OpenAI 互換(OpenAI・vLLM・Ollama 等) / Gemini / Mock を単一インターフェースで吸収する。
 呼び出し側 (chat_service, search_service) はプロバイダの違いを意識しない。
 """
 import asyncio
@@ -89,42 +89,84 @@ class MockProvider(AiProvider):
         return [v / norm for v in vec]
 
 
-class OpenAIProvider(AiProvider):
-    name = "openai"
-    embedder_id = "openai:text-embedding-3-small"
+class OpenAICompatProvider(AiProvider):
+    """OpenAI 互換 API(/v1/chat/completions・/v1/embeddings)のプロバイダ。
 
-    def __init__(self, api_key: str):
+    同じ実装で OpenAI 本家と、閉域・オンプレの推論サーバー(vLLM / Ollama / LM Studio /
+    llama.cpp server / LiteLLM 等、OpenAI 互換エンドポイントを持つもの)の両方を扱う。
+    違いは base_url・モデル名・API キーの有無だけ。
+
+    埋め込み:
+      - embed_model を指定した場合は /embeddings を呼ぶ。失敗しても擬似埋め込みには落とさない
+        (embedder_id が実モデルのまま擬似ベクトルが混ざると、次元や意味の違うベクトルが
+        索引に混在し「エラーにならずに外れる」検索になるため)。例外にして同期を失敗させる。
+      - 指定しない場合は n-gram 擬似埋め込み(embedder_id も ngram-hash-64)。チャット用の
+        LLM しか無い閉域環境でも、BM25 + 擬似埋め込みで検索は動く。
+    """
+
+    def __init__(self, base_url: str, model: str, api_key: str | None = None,
+                 embed_model: str | None = None, timeout: float = 60.0,
+                 name: str = "openai_compat", vision_model: str | None = None):
+        self.name = name
+        self.base_url = base_url.rstrip("/")
+        self.model = model
         self.api_key = api_key
+        self.embed_model = embed_model or None
+        self.vision_model = vision_model or None
+        self.timeout = timeout
+        self.supports_vision = bool(self.vision_model)
+        self.embedder_id = (f"{name}:{self.embed_model}" if self.embed_model
+                            else MockProvider.embedder_id)
 
-    async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
-        # OpenAI chat completions APIはopencodeの{"websearch": true}形式のtools指定と
-        # 互換性が無いため、ここではtoolsを無視する(素のchat completionのみ対応)。
-        # 安全ガード(ai_guard)の system を必ず先頭に置く。履歴側の system は業務文脈として後ろに続ける。
-        messages = [{"role": "system", "content": GUARDRAIL_SYSTEM_PROMPT}] + (history or []) + [{"role": "user", "content": prompt}]
-        async with httpx.AsyncClient(timeout=30) as client:
+    def _headers(self) -> dict:
+        # Ollama / vLLM は既定でキー不要。空の Bearer を送ると弾く実装があるので付けない
+        return {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+
+    async def _chat(self, model: str, messages: list[dict]) -> str:
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
             try:
-                resp = await client.post(
-                    "https://api.openai.com/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={"model": "gpt-4o-mini", "messages": messages},
-                )
+                resp = await client.post(f"{self.base_url}/chat/completions", headers=self._headers(),
+                                         json={"model": model, "messages": messages, "stream": False})
                 resp.raise_for_status()
-                return redact_output(resp.json()["choices"][0]["message"]["content"])
+                return redact_output(resp.json()["choices"][0]["message"]["content"] or "")
             except Exception as exc:
                 raise AIProviderError(self.name, exc) from exc
 
+    async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
+        # opencode 形式の tools 指定({"websearch": true})とは互換が無いため無視する(素の chat のみ)。
+        # 安全ガード(ai_guard)の system を必ず先頭に置く。履歴側の system は業務文脈として後ろに続ける。
+        messages = [{"role": "system", "content": GUARDRAIL_SYSTEM_PROMPT}] + (history or []) + [{"role": "user", "content": prompt}]
+        return await self._chat(self.model, messages)
+
+    async def complete_vision(self, prompt: str, image_bytes: bytes, mime: str) -> str:
+        if not self.vision_model:
+            return await super().complete_vision(prompt, image_bytes, mime)
+        url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode('ascii')}"
+        messages = [{"role": "system", "content": GUARDRAIL_SYSTEM_PROMPT},
+                    {"role": "user", "content": [{"type": "text", "text": prompt},
+                                                 {"type": "image_url", "image_url": {"url": url}}]}]
+        return await self._chat(self.vision_model, messages)
+
     async def embed(self, text: str) -> list[float]:
-        async with httpx.AsyncClient(timeout=30) as client:
+        if not self.embed_model:
+            return await MockProvider().embed(text)
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
             try:
-                resp = await client.post(
-                    "https://api.openai.com/v1/embeddings",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={"model": "text-embedding-3-small", "input": text},
-                )
+                resp = await client.post(f"{self.base_url}/embeddings", headers=self._headers(),
+                                         json={"model": self.embed_model, "input": text})
                 resp.raise_for_status()
-                return resp.json()["data"][0]["embedding"]
-            except Exception:
-                return await MockProvider().embed(text)
+                vec = resp.json()["data"][0]["embedding"]
+            except Exception as exc:
+                raise AIProviderError(self.name, exc) from exc
+        if not isinstance(vec, list) or not vec:
+            raise AIProviderError(self.name, "埋め込みが空です")
+        return [float(x) for x in vec]
+
+
+def OpenAIProvider(api_key: str) -> OpenAICompatProvider:
+    """後方互換: OpenAI 本家(旧実装と同じモデル)。"""
+    return OpenAICompatProvider("https://api.openai.com/v1", "gpt-4o-mini", api_key,
+                                embed_model="text-embedding-3-small", timeout=30, name="openai")
 
 
 _GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -636,6 +678,10 @@ class PerClientLimitedProvider(AiProvider):
         return await self.inner.embed(text)
 
 
+# OpenAI 互換エンドポイントを使う閉域向けプロバイダ名。名前は監査・状態表示に出るだけで実装は同じ
+LOCAL_LLM_PROVIDERS = ("openai_compat", "vllm", "ollama")
+
+
 def build_ai_provider(settings: Settings) -> AiProvider:
     """設定に応じてプロバイダを選択。キー未設定/接続失敗は呼び出し側でMockにフォールバック可。"""
     if settings.ai_provider == "antigravity":
@@ -649,6 +695,15 @@ def build_ai_provider(settings: Settings) -> AiProvider:
         )
     if settings.ai_provider == "openai" and settings.openai_api_key:
         return OpenAIProvider(settings.openai_api_key)
+    if settings.ai_provider in LOCAL_LLM_PROVIDERS:
+        if not settings.llm_base_url or not settings.llm_model:
+            raise ValueError(
+                f"AISB_AI_PROVIDER={settings.ai_provider} には AISB_LLM_BASE_URL と AISB_LLM_MODEL が必要です")
+        return OpenAICompatProvider(
+            settings.llm_base_url, settings.llm_model, settings.llm_api_key,
+            embed_model=settings.llm_embed_model, timeout=settings.llm_timeout,
+            name=settings.ai_provider, vision_model=settings.llm_vision_model,
+        )
     if settings.ai_provider == "gemini" and settings.gemini_api_key:
         return GeminiProvider(settings.gemini_api_key)
     if settings.ai_provider == "opencode":

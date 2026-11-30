@@ -135,6 +135,114 @@ a2a:
         secret_entity: FreightContract
         secret_marker: "22%"
 
+# 用語集(データ辞書の同義語)。レガシーのコード値・社内用語と、利用者の言い方をつなぐ。
+# どれか 1 語が質問に含まれたら、グループの全語で語彙検索する(app/bridge/query_understanding.py)。
+# 下書きは scripts/gen_data_dictionary.py がコード値の一覧から作り、現地で業務担当者と別名を足す。
+glossary:
+  # Order.Status
+  - [確認中, 確認している, 確認段階, 受付中, 未確定]
+  - [製造中, 製造途中, 造っている, 作っている, 生産中, 製作中]
+  - [出荷済, 出荷が終わった, 出荷完了, 発送済, 出荷した]
+  - [納品完了, 納品済, 納品まで終わった, 納入済]
+  - [キャンセル, 取り消し, 取り消され, 取消, 中止, 撤回]
+  # Invoice.Status
+  - [未払い, 未入金, 払われていない, 支払われていない, 未回収]
+  - [入金済, 入金が済, 支払済, 回収済, 入金済み]
+  - [延滞, 滞納, 遅れている, 支払遅延, 期日超過]
+  # Customer.Industry
+  - [建設業, 建設, 建築, ゼネコン, 工務店]
+  - [製造業, メーカー, 製造会社]
+  - [小売業, 小売, 販売店]
+  - [卸売業, 卸売, 問屋, 商社]
+  - [サービス業, サービス]
+  # エンティティの別名(label と合わせて、どのエンティティを指す質問かの推定にも効く)
+  - [受注, 注文, オーダー]
+  - [顧客, お客様, お客さん, 得意先]
+  - [従業員, 社員, 職員, メンバー, スタッフ]
+  - [商品, 製品, 品目]
+
+# 定型クエリ(app/bridge/query_catalog.py)。検索(RAG)では答えられない「日付の比較・並べ替え・集計・
+# 一覧の全件」を、業務担当者と合意した質問の型として宣言する。AI が選ぶのは id と引数だけ。
+# ACL は各エンティティの acl をそのまま行単位で適用する(絞り込み・集計より前)。
+queries:
+  - id: overdue_invoices
+    title: 期日を過ぎた未入金の請求
+    description: 支払期日が基準日より前で、入金済になっていない請求の一覧
+    keywords: [期日, 期限, 過ぎ, 超過, 未入金, 未回収, 延滞]
+    source: legacy_api
+    entity: Invoice
+    params:
+      - {name: as_of, type: date, default: today, label: 基準日}
+      - {name: customer, type: text, label: 顧客名(部分一致)}
+    where:
+      - {field: Status, op: in, value: [未払い, 延滞]}
+      - {field: DueDate, op: lt, param: as_of}
+      - {field: CustomerName, op: contains, param: customer}
+    sort: [{field: DueDate}]
+    columns: [Id, CustomerName, DueDate, TotalAmount, Status]
+  - id: receivables_by_customer
+    title: 顧客別の未入金残高
+    description: 入金済以外の請求を顧客ごとに件数・金額で集計(金額の大きい順)
+    keywords: [顧客別, 取引先別, 残高, 合計, 集計, 売掛]
+    source: legacy_api
+    entity: Invoice
+    where:
+      - {field: Status, op: in, value: [未払い, 延滞]}
+    columns: [Id, CustomerName, DueDate, TotalAmount, Status]
+    aggregate: {group_by: CustomerName, sum: [TotalAmount]}
+  - id: products_by_stock
+    title: 在庫の多い商品
+    description: 在庫数の多い順。最低在庫数とカテゴリで絞り込める
+    keywords: [在庫, 在庫数, 多い, 余剰, たまった, 減らす]
+    source: legacy_api
+    entity: Product
+    params:
+      - {name: min_stock, type: number, default: 0, label: 最低在庫数}
+      - {name: category, type: enum, label: カテゴリ,
+         choices: [機械部品, 電子部品, 工具, 消耗品, 梱包資材, 安全用品]}
+    where:
+      - {field: Stock, op: ge, param: min_stock}
+      - {field: Category, op: eq, param: category}
+    sort: [{field: Stock, dir: desc}]
+    columns: [Id, Name, Category, Stock, UnitPrice]
+    limit: 20
+  - id: orders_by_status
+    title: 状態別の受注一覧
+    description: 受注を状態(と顧客名)で全件一覧する。検索と違い件数の上限で切れない
+    keywords: [一覧, 全部, すべて, 全件, 何件]
+    source: legacy_api
+    entity: Order
+    params:
+      - {name: status, type: enum, required: true, label: 状態,
+         choices: [確認中, 製造中, 出荷済, 納品完了, キャンセル]}
+      - {name: customer, type: text, label: 顧客名(部分一致)}
+    where:
+      - {field: Status, op: eq, param: status}
+      - {field: CustomerName, op: contains, param: customer}
+    sort: [{field: DeliveryDate}]
+    columns: [Id, CustomerName, OrderDate, DeliveryDate, TotalAmount, Status]
+  - id: undelivered_orders_due
+    title: 納期が迫っている未出荷の受注
+    description: 納期が指定日以前で、まだ出荷していない(確認中・製造中)受注
+    keywords: [納期, 遅れ, 迫, 未出荷, まだ出荷]
+    source: legacy_api
+    entity: Order
+    params:
+      - {name: until, type: date, default: today, label: この日までの納期}
+    where:
+      - {field: Status, op: in, value: [確認中, 製造中]}
+      - {field: DeliveryDate, op: le, param: until}
+    sort: [{field: DeliveryDate}]
+    columns: [Id, CustomerName, DeliveryDate, TotalAmount, Status]
+  - id: headcount_by_department
+    title: 部署別の人数
+    description: 部署ごとの従業員数(閲覧できる部署だけ)
+    keywords: [人数, 何人, 部署別, 人員]
+    source: legacy_db
+    entity: Employee
+    columns: [Id, Department, Position]
+    aggregate: {group_by: Department}
+
 sources:
   # ① 既存の読み取り専用 HTTP 一覧API(最も侵襲が少ない)
   - name: legacy_api

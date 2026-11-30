@@ -23,6 +23,7 @@ import threading
 
 from app.bridge.acl import Principal, can_read
 from app.bridge.lexical import LexicalIndex, tokenize
+from app.bridge.query_understanding import QueryPlan
 from app.bridge.store import DocRecord
 from app.services.vector_index import VectorBackend, build_vector_backend
 
@@ -90,9 +91,13 @@ class Retriever:
         return len(self._docs)
 
     def search(self, principal: Principal, qvec: list[float], top_k: int,
-               entities: set[str] | None = None, query: str = ""
+               entities: set[str] | None = None, query: str = "", plan: QueryPlan | None = None
                ) -> tuple[list[tuple[DocRecord, float]], int, str]:
-        """returns (hits, acl_filtered_count, strategy)"""
+        """returns (hits, acl_filtered_count, strategy)
+
+        plan(query_understanding.py)を渡すと、BM25 は同義語で展開した質問で引き、
+        質問が指すエンティティの文書を上位に寄せる。どちらも ACL 済みの集合の中での順位変更だけ。"""
+        lex_query = plan.expanded if plan else query
         with self._lock:
             docs = self._docs
 
@@ -124,7 +129,8 @@ class Retriever:
             if not use_lex:
                 return vec[:top_k], filtered, strategy
 
-            lex_scores, matched = self.lexical.match(query, {d.doc_id for d in allowed})
+            allowed_ids = {d.doc_id for d in allowed}
+            lex_scores, matched = self.lexical.match(lex_query, allowed_ids)
             if lex_scores:
                 floor = max(lex_scores.values()) * self.min_score_ratio
                 need = 1 if len(set(tokenize(query))) <= self.short_query_terms else self.min_matched_terms
@@ -140,6 +146,20 @@ class Retriever:
                 fused[d.doc_id] = fused.get(d.doc_id, 0.0) + self.vector_weight / (self.rrf_k + rank + 1)
             for rank, (doc_id, _) in enumerate(lex):
                 fused[doc_id] = fused.get(doc_id, 0.0) + self.lexical_weight / (self.rrf_k + rank + 1)
+            if plan and plan.entity_hints:
+                # label 以外の語でも一致した、質問が指すエンティティの文書だけを持ち上げる。
+                # 加点は「両方の系統で 1 位」相当なので、指定エンティティ内の順位は保たれる。
+                content_hit, _ = self.lexical.match(plan.content_query, allowed_ids)
+                bonus = (self.vector_weight + self.lexical_weight) / (self.rrf_k + 1)
+                boosted = 0
+                for doc_id in fused:
+                    if docs[doc_id].entity in plan.entity_hints and doc_id in content_hit:
+                        fused[doc_id] += bonus
+                        boosted += 1
+                if boosted:
+                    strategy += "+entity-hint"
+            if plan and plan.expansions:
+                strategy += "+glossary"
             ranked = sorted(fused.items(), key=lambda x: x[1], reverse=True)[:top_k]
             # docs は ACL 済み allowed 由来の id のみ(vec/lex とも allowed から生成)
             return [(docs[i], s) for i, s in ranked], filtered, strategy + "+bm25"

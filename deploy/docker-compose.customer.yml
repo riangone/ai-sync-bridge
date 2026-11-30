@@ -38,6 +38,9 @@ services:
       - ./config/bridge.yaml:/app/config/bridge.yaml:ro
       # Persistent volume for SQLite index, sync cursors, audit hash chain, A2A state
       - aisb_data:/data
+    # Lets AISB_LLM_BASE_URL=http://host.docker.internal:11434/v1 reach an Ollama/vLLM on the host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     security_opt:
       - no-new-privileges:true
     # Container rootfs remains writable only where needed; /data holds SQLite WAL files.

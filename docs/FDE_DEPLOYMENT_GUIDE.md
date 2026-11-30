@@ -128,4 +128,63 @@ cd aisb-offline-kit-<version>
 - **密钥轮换**：在 `bridge.yaml` 的 `auth.api_keys` 中配置新旧两把 `${ENV_VAR}` 密钥，更新 `.env` 重载后再下线旧密钥。
 - **故障排查**：
   - Docker 日志：`docker compose -f deploy/docker-compose.customer.yml logs -f aisb-bridge`
-  - 若 `AISB_AI_PROVIDER=mock`：检索与 ACL 过滤正常可用，回答生成会使用降级模板；切换至内网 vLLM/Ollama/OpenCode 后需重启服务并重新验证 `/api/health`。
+  - 若 `AISB_AI_PROVIDER=mock`：检索与 ACL 过滤正常可用，回答生成会使用降级模板；切换至内网 vLLM/Ollama（`AISB_AI_PROVIDER=vllm|ollama` + `AISB_LLM_*`，见第七节）后需重启服务，并先用 `scripts/check_llm.py` 确认连通。
+
+
+---
+
+## 七、现场工作流（第 1〜5 天的推荐顺序）
+
+> 以下工具都只做**只读**访问；除第 5 步外不会写入正式索引。
+
+### 1. 接入内网 LLM（可选，完全断网时必做）
+
+```bash
+# deploy/.env
+AISB_AI_PROVIDER=vllm                         # 或 ollama / openai_compat（同一实现，名字只用于状态和审计）
+AISB_LLM_BASE_URL=http://10.0.0.5:8000/v1     # Docker 内访问宿主机的 Ollama: http://host.docker.internal:11434/v1
+AISB_LLM_MODEL=Qwen/Qwen2.5-7B-Instruct
+AISB_LLM_EMBED_MODEL=                         # 留空 = 伪向量 + BM25（只有对话模型也能检索）
+
+# 启动服务前确认连通、延迟与向量维度
+cd ai-api-server && .venv/bin/python scripts/check_llm.py
+```
+
+向量模型调用失败时会直接报错（同步失败），**不会**悄悄退回伪向量，避免索引里混入不同维度的向量。
+
+### 2. 生成数据字典与术语表草稿（方案 7）
+
+```bash
+.venv/bin/python scripts/gen_data_dictionary.py --profile config/bridge.yaml \
+    --source-dir /mnt/customer_src --out ./dd       # --source-dir 可选：COBOL/VB/SQL 源码（自动识别 cp932/EUC-JP）
+```
+
+产出 `dd/data_dictionary.md`（各列统计、代码值及件数、在旧源码中的出现位置 file:line）与 `dd/glossary_draft.yaml`。
+人名/地址/备注类列不输出值。加 `--llm` 时**只把代码值列表**发给 LLM 生成别名候选（不发送行数据），候选必须与业务人员确认后再启用。
+
+### 3. 写术语表与定型查询（方案 3）
+
+- `glossary:` 每组第一个词是数据中的实际值，其后是用户的说法（如 `[キャンセル, 取り消し, 中止]`）。
+- `queries:` 声明需要日期比较、排序、汇总、全量列表的问题。AI 只选择 id 和参数，参数按类型/选项校验；ACL 在过滤与汇总**之前**逐行生效；每次执行写入审计 `query.run`。
+- 执行时每次通过连接器只读全量读取该实体（尚未把条件下推到 SQL），大表请先在视图/`query:` 中缩小范围。
+
+### 4. 用客户自己的问题评测
+
+按 `ai-api-server/evals/README.md` 的规则写 20〜40 个真实问题（每题写 `rule` 和提问者 `who`，期望文档必须对提问者可见；含"无权限应返回 0 件"的题）。
+先放进确认用数据集测一次，再调整术语表，避免只对开发集过拟合。
+
+```bash
+.venv/bin/python scripts/eval_bridge.py --profile config/bridge.yaml --dataset my_gate.json --verbose
+.venv/bin/python scripts/eval_queries.py --profile config/bridge.yaml --dataset my_structured.json
+```
+
+### 5. 交付给使用者：侧边栏 / MCP
+
+- 侧边栏：`aisb-embed-host`（反向代理外挂，旧系统零改动）。
+- MCP（Claude Desktop / IDE）：`python -m app.mcp_server`，环境变量 `AISB_BRIDGE_URL` 与**使用者本人**的 `AISB_BRIDGE_KEY`。
+  只提供 4 个只读工具（检索 / 回答 / 定型查询一览 / 执行），权限、审计、频率限制全部在服务端生效。
+
+### SQL 增量同步与物理删除
+
+`watermark` 模式下，每次增量同步会额外只读主键列做对账，旧库中被物理删除的行会从索引删除（`options.reconcile_deletes`，默认开启）。
+超大表可关闭，改用 `full_every` 或逻辑删除列。

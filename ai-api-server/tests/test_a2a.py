@@ -633,6 +633,15 @@ async def run_triad_tests():
     print("ALL 3-SYSTEM TRUST MODEL TESTS PASSED!")
 
 
+# pytest からも収集されるようにする(以前はスクリプト実行専用で、pytest では 0 件だった)
+def test_a2a_pair_federation():
+    asyncio.run(run_tests())
+
+
+def test_a2a_triad_trust_model():
+    asyncio.run(run_triad_tests())
+
+
 if __name__ == "__main__":
     asyncio.run(run_tests())
     asyncio.run(run_triad_tests())
