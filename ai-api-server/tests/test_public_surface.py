@@ -51,6 +51,8 @@ ANONYMOUS_WRITES = {
     # 以下はブリッジ自身の主体判定と回数制限で守る(app/bridge/acl.py, app/bridge/demo.py)
     ("POST", "/api/bridge/search"), ("POST", "/api/bridge/ask"), ("DELETE", "/api/bridge/ask/{session_id}"),
     ("POST", "/api/bridge/sync"),
+    # 定型クエリ: 旧システムを直接読むので匿名は 401(routers/bridge.py の authenticated_dep)
+    ("POST", "/api/bridge/queries/route"), ("POST", "/api/bridge/queries/{query_id}"),
     ("POST", "/api/bridge/demo/search"), ("POST", "/api/bridge/demo/ask"), ("POST", "/api/bridge/demo/sync"),
     # A2A: 鍵付き経路は匿名主体を 401 で拒否、demo 経路はペルソナ必須 + DemoGateway の回数制限
     # (app/routers/a2a.py、回帰は tests/test_a2a.py の 8〜12)

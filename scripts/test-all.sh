@@ -25,7 +25,8 @@ AISB_ERP_DB_PATH="$(mktemp -d)/erp.db" run "demo-legacy-system" "$ROOT/demo-lega
 
 echo "== retrieval eval gate =="
 if (cd "$ROOT/ai-api-server" && "$PY" scripts/eval_bridge.py --fixture \
-      && "$PY" scripts/eval_bridge.py --fixture --dataset evals/retrieval_holdout.json); then
+      && "$PY" scripts/eval_bridge.py --fixture --dataset evals/retrieval_holdout.json \
+      && "$PY" scripts/eval_queries.py --fixture); then
   echo "-- eval: OK"
 else
   echo "-- eval: FAILED"; fail=1
