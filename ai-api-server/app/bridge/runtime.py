@@ -14,6 +14,7 @@ BridgeRuntime (Singleton): プロファイル(YAML)から Connector/EntitySpec/�
                 min_score_ratio: 0.5,
                 vector_only_hits: false}
     demo:    {personas: [...]}                   # 公開デモ用の入口(demo.py 参照。省略時は無効)
+    glossary: [[キャンセル, 取り消し, 中止], ...]   # 同義語グループ(query_understanding.py 参照)
     sync:    {interval_sec: 0}                   # >0 で起動時から定期同期
     sources:
       - name: legacy_erp
@@ -46,6 +47,7 @@ from app.bridge.audit import AuditLog
 from app.bridge.connectors import Connector, build_connector
 from app.bridge.demo import DemoGateway
 from app.bridge.models import EntitySpec
+from app.bridge.query_understanding import QueryUnderstanding
 from app.bridge.retriever import Retriever
 from app.bridge.store import BridgeStore
 from app.bridge.sync_engine import EntitySyncStats, SyncEngine
@@ -139,10 +141,16 @@ class BridgeRuntime:
         for s in profile.get("sources") or []:
             conn = build_connector(s["name"], s["type"], s.get("config") or {})
             self.sources[s["name"]] = Source(conn, [_entity_from_cfg(e) for e in s.get("entities") or []])
+        self.glossary = profile.get("glossary") or []
+        self._rebuild_query_understanding()
         self.retriever.load(self.store.all_docs())
         self._sync_lock = asyncio.Lock()
         self.last_sync: dict | None = None
         self.a2a = A2AAdapter(self, profile.get("a2a"))
+
+    def _rebuild_query_understanding(self) -> None:
+        labels = {e.name: (e.label or "").split() for src in self.sources.values() for e in src.entities}
+        self.qu = QueryUnderstanding(self.glossary, labels)
 
     @classmethod
     def from_file(cls, path: str | None, **kw) -> "BridgeRuntime":
@@ -161,6 +169,9 @@ class BridgeRuntime:
             new_sources[s["name"]] = Source(conn, [_entity_from_cfg(e) for e in s.get("entities") or []])
         async with self._sync_lock:
             self.sources = new_sources
+            if "glossary" in expanded:
+                self.glossary = expanded.get("glossary") or []
+            self._rebuild_query_understanding()
             self.sync_interval = float((expanded.get("sync") or {}).get("interval_sec", 0) or 0)
             self.audit.append(
                 "config.reload",
@@ -228,7 +239,9 @@ class BridgeRuntime:
         # 検索語の埋め込み。非対称埋め込み(Gemini Embedding 2 等)では文書と体裁を変えるため、
         # 別の関数を渡せるようにしている。省略時は文書と同じ(擬似埋め込み等はこれで十分)。
         qvec = await self._embed_query(query)
-        hits, filtered, strategy = self.retriever.search(principal, qvec, top_k, set(entities) if entities else None, query=query)
+        plan = self.qu.plan(query)
+        hits, filtered, strategy = self.retriever.search(
+            principal, qvec, top_k, set(entities) if entities else None, query=query, plan=plan)
         detail = {
             "query_sha256": hashlib.sha256(query.encode("utf-8")).hexdigest(),
             "top_k": top_k, "entities": entities, "strategy": strategy, "purpose": purpose,
@@ -236,8 +249,12 @@ class BridgeRuntime:
             "returned": [{"ref": f"{d.source}/{d.entity}/{d.pk}", "hash": d.content_hash} for d, _ in hits],
             "principal": principal.to_json(),
         }
+        if plan.entity_hints:
+            detail["entity_hints"] = sorted(plan.entity_hints)
         if self.store_query_text:
             detail["query"] = query
+            if plan.expansions:
+                detail["glossary_expansions"] = plan.expansions
         audit_hash = self.audit.append("retrieval", principal.user_id, detail=detail)
         return hits, filtered, strategy, audit_hash
 
@@ -326,6 +343,7 @@ class BridgeRuntime:
             "embedder_mixed": self.store.count_other_embedder(self.engine.embedder_id),
             "answer_enabled": self.answerer.enabled,
             "vector_backend": self.retriever.backend_name,
+            "query_understanding": self.qu.describe(),
             "indexed_docs": self.retriever.size(),
             # 運用の実感: 導入先の DB がどれだけ育つか・再埋め込みが何件残っているか
             "store_bytes": self.store.size_bytes(),

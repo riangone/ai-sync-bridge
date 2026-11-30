@@ -484,5 +484,10 @@ async def main():
     print("ALL GOVERNED A2A TESTS PASSED!")
 
 
+# pytest からも収集されるようにする(以前はスクリプト実行専用で、pytest では 0 件だった)
+def test_governed_a2a():
+    asyncio.run(main())
+
+
 if __name__ == "__main__":
     asyncio.run(main())
