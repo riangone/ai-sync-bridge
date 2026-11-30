@@ -17,9 +17,21 @@ class Settings(BaseModel):
     demo_mode: bool = os.getenv("AISB_DEMO_MODE", "true").lower() == "true"
 
     # マルチAIプロバイダ抽象化 (8.2)
-    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|antigravity|openai|gemini
+    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|antigravity|openai|gemini|openai_compat|vllm|ollama
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY")
+
+    # 閉域・オンプレの OpenAI 互換推論サーバー(AISB_AI_PROVIDER=openai_compat|vllm|ollama)。
+    #   vLLM:   AISB_LLM_BASE_URL=http://10.0.0.5:8000/v1  AISB_LLM_MODEL=Qwen/Qwen2.5-7B-Instruct
+    #   Ollama: AISB_LLM_BASE_URL=http://127.0.0.1:11434/v1 AISB_LLM_MODEL=qwen2.5:7b
+    #           AISB_LLM_EMBED_MODEL=bge-m3
+    # 埋め込みモデルを省略すると擬似埋め込み + BM25 で検索する(チャットモデルだけでも動く)。
+    llm_base_url: str | None = os.getenv("AISB_LLM_BASE_URL") or None
+    llm_model: str | None = os.getenv("AISB_LLM_MODEL") or None
+    llm_api_key: str | None = os.getenv("AISB_LLM_API_KEY") or None
+    llm_embed_model: str | None = os.getenv("AISB_LLM_EMBED_MODEL") or None
+    llm_vision_model: str | None = os.getenv("AISB_LLM_VISION_MODEL") or None
+    llm_timeout: float = float(os.getenv("AISB_LLM_TIMEOUT", "120"))
 
     # antigravity CLI。既定モデルは `antigravity models` の中で最も安い Flash の low。
     antigravity_binary: str = os.getenv("ANTIGRAVITY_BINARY", os.path.expanduser("~/.local/bin/antigravity"))
