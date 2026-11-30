@@ -9,10 +9,13 @@ SQL(RDBMS)コネクタ。DB-API 2.0 で SELECT のみを発行する。
   query     : 任意の SELECT 文(ビュー相当。ウォーターマーク併用時は外側で WHERE を付ける)
   watermark : 単調増加列(更新日時/rowversion/連番)。指定時は差分取得(snapshot=False)。
               未指定時は毎回全件(snapshot=True、削除も検出)。
-  full_every: watermark 使用時、N回に1回は全件取得して削除を検出する(既定 0=しない)
+  full_every: watermark 使用時、N回に1回は全件取得する(既定 0=しない)
+  reconcile_deletes: watermark 使用時、差分取得のたびに主キー列だけを全件読み、消えた行を
+              削除として反映する(既定 true)。主キーだけなので全件取得より軽い。
+              主キーの全件読みも重い巨大表では false にし、full_every か論理削除列で補う。
 
-注意: watermark 方式は「物理削除」を検出できない。論理削除列(DeleteFlg 等)を text/acl に
-含めるか、full_every を設定すること。
+注意: watermark の差分 SELECT だけでは「物理削除」は見えない。上の reconcile_deletes(既定)で
+主キーの突き合わせを行う。論理削除(DeleteFlg 等)は text/acl に含めて扱う。
 """
 from __future__ import annotations
 
@@ -93,11 +96,29 @@ class SqlConnector(Connector):
         finally:
             conn.close()
 
+        live_pks = None
+        if wm and not do_full and entity.options.get("reconcile_deletes", True):
+            live_pks = self._live_pks(entity)
+
         new_cursor: dict = {"runs": runs}
         if wm:
             prev = (cursor or {}).get("wm")
             new_cursor["wm"] = rows[-1][wm] if rows else prev
-        return FetchResult(rows=rows, cursor=new_cursor, snapshot=bool(do_full))
+        return FetchResult(rows=rows, cursor=new_cursor, snapshot=bool(do_full), live_pks=live_pks)
+
+    def _live_pks(self, entity: EntitySpec) -> set[str]:
+        """主キー列だけの全件読み(物理削除の検出用)。差分 SELECT の後に読むので、その間に
+        追加された行は live に含まれ、削除された行は次回の突き合わせで消える。"""
+        if not _IDENT.match(entity.pk):
+            raise ValueError(f"{entity.name}: 不正な主キー列 {entity.pk!r}")
+        sql = f"SELECT {entity.pk} FROM ({self._base_query(entity)}) aisb_pk"
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(sql)
+            return {str(r[0]) for r in cur.fetchall() if r[0] not in (None, "")}
+        finally:
+            conn.close()
 
     async def fetch(self, entity: EntitySpec, cursor: dict | None) -> FetchResult:
         # DB-API はブロッキングなのでスレッドに逃がす

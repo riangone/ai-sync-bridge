@@ -21,6 +21,9 @@ class FetchResult:
     snapshot: bool
     deleted: list[str] = field(default_factory=list)
     unchanged: bool = False  # ソース全体が未変更と判定できた(ファイル指紋一致など)
+    # 差分取得(snapshot=False)でも、現在ソースに存在する主キーの全集合が分かる場合に入れる。
+    # SyncEngine は「索引にあるが live_pks に無い」文書を物理削除されたものとして消す。
+    live_pks: set[str] | None = None
 
 
 class Connector(ABC):
