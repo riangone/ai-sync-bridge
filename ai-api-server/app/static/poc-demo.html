@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>AI-Sync Bridge｜PoC 演练</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}.wrap{max-width:980px;margin:auto;padding:28px 18px 60px}a{color:#087e8b}.top{display:flex;justify-content:space-between;align-items:center}.tag{font-size:13px;color:#526173}.hero,section,.task{background:white;border:1px solid #dfe7ef;border-radius:16px;padding:22px;margin:18px 0}.hero{background:linear-gradient(120deg,#e8f8f7,#fff)}h1{font-size:clamp(27px,5vw,40px);margin:10px 0}h2{font-size:20px;margin:0 0 14px}p{line-height:1.65;color:#465569}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.step{padding:12px;background:#f3f7fa;border-radius:10px;font-size:14px}.task{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin:10px 0}.task p{margin:6px 0}.btn{border:0;border-radius:9px;padding:11px 16px;background:#087e8b;color:white;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}.btn.secondary{background:#e8eef4;color:#23364c}.btn.danger{background:#ad3544}.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.result{padding:14px;background:#f2f8f5;border-radius:10px;margin-top:12px;white-space:pre-wrap}.checks label{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #edf0f4}.checks input{width:18px;height:18px}.muted{font-size:13px;color:#68788a}.status{font-weight:700}.good{color:#14764a}.bad{color:#ad3544}.pill{border-radius:99px;background:#fff2d2;color:#805c10;padding:5px 10px;font-size:12px}@media(max-width:640px){.steps{grid-template-columns:1fr 1fr}.task{grid-template-columns:1fr}.wrap{padding-top:16px}}
+</style></head>
+<body><main class="wrap">
+<div class="top"><a href="/">← AI-Sync Bridge</a><span class="pill">样例数据演练</span></div>
+<header class="hero"><span class="tag">客户 PoC 验证｜约 10 分钟</span><h1>亲手验证：AI 能否安全地回答业务问题</h1><p>按任务查询样例订单，再切换角色检查可见范围。此页面验证演示流程和权限行为；真实系统连通、登录身份透传与数据准确性，仍需在客户网络验收。</p><div class="steps"><div class="step"><b>1</b> 完成业务问题</div><div class="step"><b>2</b> 核对样例答案</div><div class="step"><b>3</b> 测试权限边界</div><div class="step"><b>4</b> 记录 PoC 结果</div></div></header>
+<section><h2>演练任务</h2><p>请尝试回答：订单 <b>SO-24018</b> 当前状态是什么？配送到哪里？然后确认普通员工能否查看其他部门订单。</p>
+<div class="task"><div><b>业务用户：查询自己的订单</b><p>样例订单 SO-24018：状态、客户和配送城市是什么？</p><span class="muted">参考答案：已发货 · 山田商事 · 大阪</span></div><button class="btn" onclick="answer('user')">查看业务回答</button></div>
+<div class="task"><div><b>业务用户：尝试查看他人数据</b><p>用户只能看到自己负责的订单。尝试读取其他部门的 SO-24025。</p><span class="muted">预期：拒绝访问或不返回记录</span></div><button class="btn danger" onclick="answer('deny')">执行越权测试</button></div>
+<div class="task"><div><b>经理：查看部门汇总</b><p>经理可以查看本部门订单汇总，但不能查看未授权的薪资信息。</p><span class="muted">预期：订单可见，薪资不可见</span></div><button class="btn" onclick="answer('manager')">切换经理角色</button></div>
+<div id="answer" class="result" aria-live="polite">操作结果会显示在这里。</div></section>
+<section><h2>PoC 验收记录</h2><p>勾选本次实际观察到的结果。记录只保存在当前浏览器，可下载给实施团队。</p><div class="checks" id="checks">
+<label><input type="checkbox" data-key="independent"> 用户无需代操作，能完成查询任务</label>
+<label><input type="checkbox" data-key="accuracy"> 查询结果与样例答案一致</label>
+<label><input type="checkbox" data-key="denied"> 越权查询被正确拒绝</label>
+<label><input type="checkbox" data-key="role"> 不同角色看到的数据范围符合预期</label>
+<label><input type="checkbox" data-key="real"> 已在客户网络验证真实系统连通与身份透传</label></div>
+<div class="row"><button class="btn" onclick="save()">保存本次记录</button><button class="btn secondary" onclick="download()">下载验收记录</button><button class="btn secondary" onclick="resetAll()">重新开始</button></div><div id="summary" class="result">尚未记录结果。</div><p class="muted">演示页结果是基于固定样例的流程检查，不代表真实客户环境的连接、数据质量或安全审计结论。</p></section>
+<div class="row"><a class="btn secondary" href="/onboarding?mode=quick">打开接入向导</a><a class="btn secondary" href="/erp/ai-panel">打开 ERP 演示</a></div>
+</main><script>
+const STORAGE='aisb-poc-demo-v1';let state=JSON.parse(localStorage.getItem(STORAGE)||'{"answers":[],"checks":{},"updated":null}');
+function answer(kind){const box=document.querySelector('#answer');let text='';if(kind==='user')text='已返回 1 条样例记录：SO-24018｜已发货｜山田商事｜大阪。\n这是固定样例答案，请与上方参考答案核对。';if(kind==='deny')text='访问被拒绝：当前用户无权查看 SO-24025。\n预期结果通过（样例权限规则）。';if(kind==='manager')text='经理视图：本部门订单 12 条，可查看订单汇总；薪资字段不可见。\n预期结果通过（样例权限规则）。';box.textContent=text;state.answers=[...new Set([...state.answers,kind])];persist()}
+function persist(){localStorage.setItem(STORAGE,JSON.stringify(state))}function render(){document.querySelectorAll('[data-key]').forEach(x=>x.checked=!!state.checks[x.dataset.key]);const all=Object.keys(state.checks).length?Object.values(state.checks).every(Boolean):false;const pct=Math.round(Object.values(state.checks).filter(Boolean).length/5*100);document.querySelector('#summary').innerHTML=`<span class="status ${all?'good':''}">${all?'记录完整':state.updated?'已保存':'尚未记录结果'}</span> · 验收项 ${pct}% 完成${state.updated?'<br>更新时间：'+new Date(state.updated).toLocaleString():''}`}
+function save(){document.querySelectorAll('[data-key]').forEach(x=>state.checks[x.dataset.key]=x.checked);state.updated=new Date().toISOString();persist();render()}function download(){save();const blob=new Blob([JSON.stringify({product:'AI-Sync Bridge PoC 演练',sample_data:true,...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='aisb-poc-result.json';a.click();URL.revokeObjectURL(a.href)}function resetAll(){if(!confirm('清除此浏览器保存的演练记录并重新开始？'))return;localStorage.removeItem(STORAGE);state={answers:[],checks:{},updated:null};document.querySelector('#answer').textContent='操作结果会显示在这里。';render()}document.querySelectorAll('[data-key]').forEach(x=>x.addEventListener('change',()=>{state.checks[x.dataset.key]=x.checked;persist();render()}));render();
+</script></body></html>

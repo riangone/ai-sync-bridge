@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex,nofollow">
+    <!-- Google tag (gtag.js) -->
+    <script src="js/consent-default.js"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y1P7PMMM6V"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+
+      gtag('config', 'G-Y1P7PMMM6V');
+    </script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-Sync Bridge デモ選択 ― レガシー業務システムにAIサイドパネル＆A2A連携を後付け</title>
+<link rel="canonical" href="https://aisync.0101.click/">
+<meta name="description" content="AI-Sync Bridge デモ：既存の業務Web画面を改変せず、Chrome拡張でAIサイドパネルを後付けし、自然文検索・入力支援・要約・A2Aシステム間連携を追加します。製造業ERPとCRMの連携デモで試せます。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="0101.click">
+<meta property="og:title" content="AI-Sync Bridge デモ選択 ― レガシー業務システムにAIサイドパネル＆A2A連携を後付け">
+<meta property="og:description" content="AI-Sync Bridge デモ：既存の業務Web画面を改変せず、Chrome拡張でAIサイドパネルを後付けし、自然文検索・入力支援・要約・A2Aシステム間連携を追加します。製造業ERPとCRMの連携デモで試せます。">
+<meta property="og:url" content="https://aisync.0101.click/">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AI-Sync Bridge",
+  "url": "https://aisync.0101.click/",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web, Chrome Extension",
+  "inLanguage": "ja",
+  "description": "既存のレガシー業務Webシステムを改修せず、AIサイドパネル・権限連動検索・A2A（Agent-to-Agent）システム間連携を後付けできるブリッジ基盤のライブデモ。"
+}
+</script>
+<style>
+  :root {
+    --blue: #2a78d6;
+    --blue-dark: #17497e;
+    --ink: #1b2430;
+    --sub: #5b6675;
+    --bg: #eef1f6;
+    --card: #ffffff;
+    --line: #d9dfe8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+    color: #fff;
+    padding: 56px 20px 64px;
+    text-align: center;
+  }
+  .hero-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: .06em;
+    background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px;
+    padding: 4px 14px;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-size: clamp(22px, 4vw, 32px);
+    margin: 0 0 12px;
+    line-height: 1.4;
+  }
+  .hero p {
+    max-width: 640px;
+    margin: 0 auto;
+    font-size: 14px;
+    line-height: 1.9;
+    color: rgba(255,255,255,.92);
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: -32px auto 0;
+    padding: 0 20px 56px;
+  }
+  .arch-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-decoration: none;
+    background: linear-gradient(120deg, #2a78d6, #17497e);
+    color: #fff;
+    border-radius: 14px;
+    padding: 16px 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 10px 28px rgba(23,73,126,.28);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .arch-banner:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px rgba(23,73,126,.36);
+  }
+  .arch-banner-icon {
+    font-size: 26px;
+    flex: none;
+  }
+  .arch-banner-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .arch-banner-text b {
+    font-size: 15px;
+  }
+  .arch-banner-text small {
+    font-size: 12px;
+    color: rgba(255,255,255,.85);
+  }
+  .arch-banner-arrow {
+    flex: none;
+    font-size: 13px;
+    font-weight: bold;
+    background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 999px;
+    padding: 7px 14px;
+    white-space: nowrap;
+  }
+  @media (max-width: 520px) {
+    .arch-banner { flex-wrap: wrap; }
+    .arch-banner-arrow { margin-left: 40px; }
+  }
+  .easy {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px 24px 20px;
+    box-shadow: 0 8px 24px rgba(23,73,126,.08);
+    margin-bottom: 20px;
+  }
+  .easy h2 { font-size: 17px; margin: 0 0 4px; }
+  .easy-lead { font-size: 13px; color: var(--sub); margin: 0 0 18px; line-height: 1.8; }
+  .easy-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .easy-box {
+    border-radius: 10px;
+    padding: 14px 14px 12px;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--sub);
+  }
+  .easy-box .ico { font-size: 28px; display: block; line-height: 1.2; }
+  .easy-box b { display: block; color: var(--ink); font-size: 14px; margin: 4px 0 2px; }
+  .easy-box .tag {
+    display: table; margin: 8px auto 0; font-size: 11px; font-weight: bold;
+    border-radius: 999px; padding: 2px 10px;
+  }
+  .easy-old { background: #f3f4f6; border: 1px dashed #b8c0cc; }
+  .easy-old .tag { background: #e5e7eb; color: #4b5563; }
+  .easy-new { background: #eaf2fd; border: 1px solid #b9d3f3; }
+  .easy-new .tag { background: var(--blue); color: #fff; }
+  .easy-arrow {
+    align-self: center; text-align: center; font-size: 11px; color: var(--sub);
+    line-height: 1.4; white-space: nowrap;
+  }
+  .easy-arrow span { display: block; font-size: 22px; color: var(--blue); }
+  .easy-steps {
+    list-style: none; margin: 18px 0 0; padding: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    counter-reset: st;
+  }
+  .easy-steps li {
+    counter-increment: st;
+    background: #f5f8fc; border-radius: 8px; padding: 10px 12px 10px 44px;
+    position: relative; font-size: 12.5px; line-height: 1.7; color: var(--ink);
+  }
+  .easy-steps li::before {
+    content: counter(st);
+    position: absolute; left: 12px; top: 10px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--blue); color: #fff; font-weight: bold; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .easy-point {
+    margin: 14px 0 0; font-size: 12.5px; color: var(--sub); line-height: 1.8;
+    border-left: 3px solid var(--blue); padding-left: 10px;
+  }
+  .easy-point b { color: var(--ink); }
+  @media (max-width: 720px) {
+    .easy-flow { grid-template-columns: 1fr; }
+    .easy-arrow { padding: 2px 0; }
+    .easy-arrow span { transform: rotate(90deg); }
+    .easy-steps { grid-template-columns: 1fr; }
+  }
+  .concept {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px 24px;
+    box-shadow: 0 8px 24px rgba(23,73,126,.08);
+    font-size: 13px;
+    line-height: 1.9;
+    color: var(--sub);
+    margin-bottom: 32px;
+  }
+  .concept b { color: var(--ink); }
+  .concept-cols {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .concept-col {
+    background: #f5f8fc;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+  .concept-col b { display: block; color: var(--blue-dark); margin-bottom: 4px; font-size: 12px; }
+  .section-title {
+    text-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--sub);
+    letter-spacing: .04em;
+    margin: 0 0 18px;
+  }
+  .cards {
+    display: block;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 32px;
+    box-shadow: 0 6px 18px rgba(23,73,126,.06);
+    display: flex;
+    flex-direction: column;
+  }
+  .card-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--blue-dark);
+    background: #e4edfa;
+    border-radius: 4px;
+    padding: 2px 8px;
+    width: fit-content;
+    margin-bottom: 10px;
+  }
+  .card h2 {
+    font-size: 18px;
+    margin: 0 0 6px;
+  }
+  .card .card-sub {
+    font-size: 12.5px;
+    color: var(--sub);
+    margin: 0 0 14px;
+  }
+  .card ul {
+    font-size: 12.5px;
+    color: var(--ink);
+    line-height: 1.85;
+    margin: 0 0 18px;
+    padding-left: 18px;
+    flex: 1;
+  }
+  .card ul li b { color: var(--blue-dark); }
+  .card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-block;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 10px 16px;
+    border-radius: 7px;
+    text-align: center;
+  }
+  .btn-primary {
+    background: var(--blue);
+    color: #fff;
+    flex: 1;
+  }
+  .cards { margin: 0 auto; }
+  .card + .card { margin-top: 22px; }
+  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-secondary {
+    background: #fff;
+    color: var(--blue-dark);
+    border: 1px solid var(--line);
+  }
+  .btn-secondary:hover { border-color: var(--blue); }
+  .note {
+    margin-top: 28px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--sub);
+    line-height: 1.8;
+  }
+  @media (max-width: 720px) {
+    .card { padding: 20px; }
+    .concept-cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="hero">
+    <span class="hero-badge">🤖 AI SIDE PANEL DEMO</span>
+    <h1>レガシー基幹システムはそのまま。<br>AIサイドパネルだけを後付けする。</h1>
+    <p>
+      既存のWeb画面を改変せず、🤖ボタンから自然文検索・入力支援・要約を追加する
+      「AI-Sync Bridge」。製造業の基幹システムを題材にしたデモで試せます。
+    </p>
+  </div>
+
+  <div class="wrap">
+
+    <a class="arch-banner" href="/architecture.html">
+      <span class="arch-banner-icon">🧭</span>
+      <span class="arch-banner-text">
+        <b>システムアーキテクチャ資料</b>
+        <small>AIサイドパネルの仕組みを11枚のスライドで図解</small>
+      </span>
+      <span class="arch-banner-arrow">見る →</span>
+    </a>
+
+
+    <section class="easy" aria-labelledby="easy-title">
+      <h2 id="easy-title">ひと目でわかる仕組み</h2>
+      <p class="easy-lead">
+        いま使っている業務画面の横に「AIの窓口」を足すだけ。
+        画面もデータベースも作り直さず、AIは別の場所で動きます。
+      </p>
+
+      <div class="easy-flow">
+        <div class="easy-box easy-old">
+          <span class="ico">🏢</span>
+          <b>いまの業務システム</b>
+          今までどおりの画面とデータ。
+          <span class="tag">手を加えない</span>
+        </div>
+        <div class="easy-arrow"><span>→</span>横に追加</div>
+        <div class="easy-box easy-new">
+          <span class="ico">🤖</span>
+          <b>AIパネル</b>
+          画面右側のボタンで開く小窓。ここに質問や指示を書く。
+          <span class="tag">後から追加</span>
+        </div>
+        <div class="easy-arrow"><span>→</span>質問を渡す</div>
+        <div class="easy-box easy-new">
+          <span class="ico">🧠</span>
+          <b>AIサーバー</b>
+          業務システムとは別の場所で、質問を理解して答えを作る。
+          <span class="tag">別の場所で動く</span>
+        </div>
+      </div>
+
+      <ol class="easy-steps">
+        <li>画面右側の 🤖 ボタンを押して、AIパネルを開く。</li>
+        <li>「延滞している請求を見せて」のように、ふつうの言葉で質問する。</li>
+        <li>AIが業務データを読み取り、結果や要約をパネルに表示する。</li>
+      </ol>
+
+      <p class="easy-point">
+        <b>ポイント：</b>AIを止めても、業務システムはこれまでどおり動きます。
+        パネルの入れ方は「ブラウザ拡張機能」と「サーバー側で自動で差し込む方式」の2通りから選べます。
+      </p>
+    </section>
+
+    <div class="concept">
+      <b>このデモについて</b> —
+      Chrome拡張（または埋め込みスクリプト）がレガシー画面にAIサイドパネルを注入し、
+      別プロセスのAI APIサーバーが機能を提供します。Chrome拡張ならレガシー側のコード変更は不要で、埋め込み方式はアプリの起動処理に数行の追加が必要です。
+      <div class="concept-cols">
+        <div class="concept-col"><b>探す・聞く</b>自然文検索・類似検索・AIチャット</div>
+        <div class="concept-col"><b>入力を楽にする</b>自然言語入力・OCR取込</div>
+        <div class="concept-col"><b>見落とさない</b>予測分析・アラート・与信/滞留債権レポート</div>
+      </div>
+    </div>
+
+    <p class="section-title">デモ環境</p>
+
+    <div class="cards">
+
+      <div class="card">
+        <span class="card-tag">LEGACY ERP</span>
+        <h2>製造業向け基幹システム</h2>
+        <p class="card-sub">顧客・受注・在庫・仕入・売掛買掛を扱う、BtoB向け一般ERP業務のデモです。</p>
+        <ul>
+          <li><b>業務データ:</b> 顧客/受注/商品在庫/仕入先/見積/請求/発注/物件 など13エンティティ</li>
+          <li><b>AI検索の例:</b> 「与信限度額が100万円を超える顧客を、限度額の高い順に5件」</li>
+          <li><b>専用機能:</b> 会社検索・物件検索(外部情報から登録用データを自動生成)</li>
+          <li><b>権限:</b> 入る前にロール(営業/経理/管理者など)を選び、画面の表示とAI検索の対象範囲が変わります</li>
+        </ul>
+        <div class="card-actions">
+          <a class="btn btn-primary" href="/erp/ai-panel">ERPデモを開く</a>
+          <a class="btn btn-secondary" href="/erp/home">メインメニュー</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="card-tag">A2A 連携 · LEGACY CRM ＋ 物流</span>
+        <h2>システムをまたぐ質問を、データを渡さずに答える</h2>
+        <p class="card-sub">営業・クレーム管理の CRM と、出荷・倉庫を扱う物流システムを ERP とは別のシステムとして置き、Agent 同士(A2A)で問い合わせるデモです。DB や権限は共有しません。</p>
+        <ul>
+          <li><b>連携の例:</b> 「山田商事の ORD1015 にクレームは来ている？顧客ランクは？」— ERP の営業担当が、CRM の Agent に聞いて答えを並べます</li>
+          <li><b>境界:</b> 相手の DB や検索には触れず、相手 Agent が自分の権限の範囲で出した結論だけを受け取ります。機密契約(違約金)や人事情報は相手に渡りません</li>
+          <li><b>委譲の方針:</b> どのロールが相手システムに問い合わせられるかを導入先で決めます(営業は可、人事・法務は不可)</li>
+          <li><b>多段委譲:</b> CRM と物流は直接つながっていません。CRM の質問は ERP が物流へ中継し、物流は中継された依頼を<b>権限を縮退</b>して評価します(配送状況は見せるが倉庫在庫は見せない)</li>
+          <li><b>統合回答:</b> 3つの Agent の結論だけから1つの回答を作り、根拠の Agent を文ごとに示します</li>
+          <li><b>監査:</b> 各システムがそれぞれのハッシュチェーン監査ログに委譲・中継を記録します</li>
+          <li><b>旧システムは無改造:</b> CRM・物流の業務画面のコードには手を入れず、起動コマンドの差し替えだけで ERP と同じ AI パネルを外付けしています(右下の 🤖 から開きます)</li>
+        </ul>
+        <div class="card-actions">
+          <a class="btn btn-primary" href="/crm/">CRM × A2A デモを開く</a>
+          <a class="btn btn-primary" href="/logistics/">物流 × A2A デモを開く</a>
+          <a class="btn btn-secondary" href="/erp/">ERP 側から試す(権限検索タブ)</a>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="note">
+      データは自動生成されたデモ用サンプルであり、実在の企業・個人とは関係ありません。<br>
+      画面右側の🤖ボタンから、AIサイドパネルの全機能をいつでも試せます。
+    </p>
+
+  </div>
+
+
+<div class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:16px 12px 20px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.9"><a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">隐私政策 / プライバシー</a> · <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">关于 / 運営者情報</a> · <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">联系 / お問い合わせ</a> · <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a></div>
+</body>
+</html>

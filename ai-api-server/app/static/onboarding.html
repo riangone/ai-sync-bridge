@@ -598,6 +598,137 @@
     .grid-2, .grid-3, .mount-grid, .preview-shell { grid-template-columns: 1fr; }
     .auth-bar input { width: 170px; }
   }
+
+  /* ===== Low-learning-cost UX layer ===== */
+  .hidden { display: none !important; }
+  .doing {
+    margin: 0 0 16px; font-size: 13px; color: var(--primary-dark);
+    background: var(--primary-soft); border-left: 3px solid var(--primary);
+    padding: 7px 11px; border-radius: 0 7px 7px 0; font-weight: 600;
+  }
+  .sub-label { display:block; font-size:12px; font-weight:700; color:var(--text-2); margin:10px 0 6px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+  .summary-col { position: sticky; top: 12px; }
+  .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow-sm); font-size: 13px; }
+  .summary-card h3 { margin: 0 0 10px; font-size: 14px; }
+  .sum-row { padding: 7px 0; border-top: 1px dashed var(--border); }
+  .sum-row:first-child { border-top: 0; }
+  .sum-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .sum-v { color: var(--text); word-break: break-all; }
+  .sum-v.todo { color: #94a3b8; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .summary-col { position: static; } }
+
+  /* tooltip */
+  .tip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 50%; background: #e2e8f0; color: #475569;
+    font-size: 11px; font-weight: 800; cursor: help; position: relative; vertical-align: middle; margin-left: 3px;
+  }
+  .tip:hover::after, .tip:focus::after {
+    content: attr(data-tip); position: absolute; left: 50%; bottom: 130%; transform: translateX(-50%);
+    width: 240px; background: #0f172a; color: #f8fafc; font-size: 12px; font-weight: 500; line-height: 1.5;
+    padding: 8px 10px; border-radius: 7px; z-index: 50; white-space: normal; box-shadow: var(--shadow-md);
+  }
+
+  /* advanced (collapsible) */
+  details.adv { margin: 14px 0 4px; border: 1px dashed var(--border-strong); border-radius: 9px; background: #f8fafc; }
+  details.adv > summary { cursor: pointer; padding: 9px 12px; font-size: 12px; font-weight: 700; color: var(--muted); list-style: none; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  details.adv > summary::before { content: "▸"; transition: transform .15s; }
+  details.adv[open] > summary::before { transform: rotate(90deg); }
+  details.adv > .adv-body { padding: 4px 12px 12px; }
+
+  /* header admin key */
+  details.admin-key { position: relative; }
+  details.admin-key > summary { list-style: none; cursor: pointer; font-size: 12px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); }
+  .admin-key-body { position: absolute; right: 0; top: 120%; background: #1e293b; border: 1px solid #334155; padding: 10px; border-radius: 8px; z-index: 40; width: 280px; display:flex; flex-direction:column; gap:6px; }
+  .admin-key-body .hint { color: #cbd5e1; }
+  .admin-key-body input { width: 100% !important; }
+
+  /* entry screen */
+  .entry-screen { position: fixed; inset: 0; background: rgba(15, 23, 42, .72); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; overflow:auto; }
+  .entry-inner { background: #fff; border-radius: 16px; padding: 28px; max-width: 860px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .entry-inner h2 { margin: 0 0 4px; font-size: 22px; }
+  .entry-lead { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .entry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .entry-card { text-align: left; border: 1px solid var(--border-strong); background: #fff; border-radius: 12px; padding: 16px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; font: inherit; color: var(--text); transition: all .15s; }
+  .entry-card:hover { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); transform: translateY(-2px); }
+  .entry-card b { font-size: 16px; }
+  .entry-card span { font-size: 13px; color: var(--text-2); }
+  .entry-card em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--primary); margin-top: auto; }
+  .entry-card .entry-ico { font-size: 26px; }
+  .entry-quick { border-color: var(--primary); background: var(--primary-soft); }
+  .quick-picker { margin-top: 20px; }
+  .quick-picker h3 { font-size: 15px; margin: 0 0 10px; }
+  @media (max-width: 720px) { .entry-grid { grid-template-columns: 1fr; } }
+
+  .quick-banner { background: #fef9c3; border: 1px solid #fde047; color: #713f12; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+
+  /* Q&A */
+  .qa-box { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #fafcff; margin-top: 4px; }
+  .qa-q { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+  .qa-item + .qa-item { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .qa-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .qa-opt { border: 1px solid var(--border-strong); background: #fff; border-radius: 999px; padding: 6px 16px; cursor: pointer; font: inherit; font-size: 13px; }
+  .qa-opt.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+  .qa-result { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: var(--ok-soft); border: 1px solid #a7f3d0; font-size: 13px; }
+  .qa-result b { color: var(--ok); }
+
+  /* choice cards */
+  .choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  .choice-grid.three { grid-template-columns: repeat(3, 1fr); }
+  .choice-card { text-align: left; border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: var(--text); }
+  .choice-card b { font-size: 14px; }
+  .choice-card span { font-size: 12px; color: var(--muted); }
+  .choice-card:hover { border-color: #93c5fd; }
+  .choice-card.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
+  @media (max-width: 720px) { .choice-grid, .choice-grid.three { grid-template-columns: 1fr; } }
+  .plain-example { background: #f8fafc; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 13px; }
+  .sample-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .sample-row .templates { margin: 0; }
+
+  /* ACL matrix */
+  .acl-matrix-box { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 6px 0 4px; background: #fff; }
+  .acl-matrix { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .acl-matrix th, .acl-matrix td { border: 1px solid var(--border); padding: 7px 8px; text-align: center; }
+  .acl-matrix th:first-child, .acl-matrix td:first-child { text-align: left; }
+  .acl-matrix thead th { background: #f8fafc; font-size: 12px; }
+  .acl-matrix tr.active-ent td:first-child { font-weight: 700; color: var(--primary); }
+  .acl-matrix input[type=checkbox] { width: 18px; height: 18px; cursor: pointer; }
+  .acl-matrix .all-note { font-size: 11px; color: var(--muted); }
+  .dept-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .dept-row select { padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 7px; font: inherit; font-size: 13px; }
+
+  /* visual results */
+  .vis-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .vis-row { display: grid; grid-template-columns: 170px 1fr 92px; align-items: center; gap: 10px; font-size: 13px; }
+  .vis-bar { height: 12px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+  .vis-bar > i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+  .vis-row.blocked .vis-bar > i { background: #cbd5e1; }
+  .vis-count { font-weight: 700; text-align: right; }
+  .vis-row.blocked .vis-count { color: var(--muted); }
+  .dry-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .dry-card.blocked { background: #f8fafc; }
+  .dry-card summary { cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; list-style: none; }
+  .dry-card .dry-hits { font-size: 12px; color: var(--text-2); margin-top: 6px; }
+  .msg-hint { margin-top: 4px; font-size: 12px; }
+  @media (max-width: 720px) { .vis-row { grid-template-columns: 1fr 70px; } .vis-bar { display:none; } }
+
+  /* next todo */
+  .next-todo { margin-top: 16px; border: 1px solid #a7f3d0; background: var(--ok-soft); border-radius: 10px; padding: 12px 16px; }
+  .next-todo h3 { margin: 0 0 6px; font-size: 15px; }
+  .next-todo ol { margin: 0; padding-left: 20px; font-size: 13px; }
+  .next-todo li { margin: 6px 0; }
+
+  /* tour */
+  .tour-layer { position: fixed; inset: 0; z-index: 120; background: rgba(15,23,42,.45); }
+  .tour-pop { position: absolute; background: #fff; border-radius: 12px; padding: 14px 16px; width: 300px; box-shadow: 0 12px 32px rgba(0,0,0,.3); }
+  .tour-step { font-size: 11px; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+  .tour-text { font-size: 14px; margin-bottom: 10px; }
+  .tour-actions { display: flex; justify-content: space-between; }
+  .tour-hl { position: relative; z-index: 121; box-shadow: 0 0 0 4px #facc15, 0 0 0 9999px rgba(15,23,42,.0) !important; border-radius: 10px; background: #fff; }
+
+  /* mode-specific */
 </style>
 </head>
 <body>
@@ -605,221 +736,308 @@
   <div class="header-left">
     <a class="back-link" href="/">← トップへ</a>
     <div>
-      <h1>AI-Sync Bridge — Legacy AI Side Panel Onboarding Wizard</h1>
-      <div class="sub">既存レガシーシステムへ AI Side Panel をゼロ改造で導入するための 6 ステップ FDE ウィザード</div>
+      <h1>AI サイドパネル導入ウィザード</h1>
+      <div class="sub">今のシステムを直さずに、AI アシスタントを追加します</div>
     </div>
   </div>
   <div class="auth-bar">
-    <span id="modeBadge" class="badge">Sandbox Demo モード</span>
-    <input id="apiKey" type="password" placeholder="X-AISB-Key (任意 / 公開時必須)" />
-    <button class="btn" onclick="loadTemplates()">読込</button>
+    <a class="btn" href="/poc-demo">✅ PoC 演练</a>
+    <button class="btn" onclick="openEntry()" title="使い方を選び直す">🔀 モード: <span id="modeLabel">未選択</span></button>
+    <button class="btn" onclick="startTour(true)" title="画面の見方を案内します">❔ ガイド</button>
+    <span id="modeBadge" class="badge">体験モード</span>
+    <details class="admin-key">
+      <summary>🔑 管理者キー</summary>
+      <div class="admin-key-body">
+        <div class="hint">本番反映や自社データへの接続に必要です。サンプル体験には不要です。</div>
+        <input id="apiKey" type="password" placeholder="管理者キー (X-AISB-Key)" />
+        <button class="btn" onclick="loadTemplates()">確認</button>
+      </div>
+    </details>
   </div>
 </header>
 
+<!-- ENTRY: choose how to use the wizard -->
+<div id="entryScreen" class="entry-screen hidden">
+  <div class="entry-inner">
+    <h2>どのように使いますか？</h2>
+    <p class="entry-lead">あとから右上の「🔀 モード」でいつでも切り替えられます。</p>
+    <div class="entry-grid">
+      <button type="button" class="entry-card entry-quick" onclick="chooseMode('quick')">
+        <span class="entry-ico">⚡</span>
+        <b>3分で体験</b>
+        <span>サンプルで動きを見る。入力は不要、「次へ」を押すだけ。</span>
+        <em>お客様・はじめての方</em>
+      </button>
+      <button type="button" class="entry-card" onclick="chooseMode('guided')">
+        <span class="entry-ico">🧭</span>
+        <b>自社システムで設定</b>
+        <span>質問に答えるだけで、導入方法と設定を作ります。</span>
+        <em>導入担当者</em>
+      </button>
+      <button type="button" class="entry-card" onclick="chooseMode('expert')">
+        <span class="entry-ico">🛠</span>
+        <b>詳細モード</b>
+        <span>すべての項目を表示。細かい調整や設定ファイルの確認に。</span>
+        <em>FDE・エンジニア</em>
+      </button>
+    </div>
+    <div id="quickPicker" class="quick-picker hidden">
+      <h3>どのサンプルで試しますか？</h3>
+      <div class="entry-grid" id="quickPickerGrid"></div>
+    </div>
+  </div>
+</div>
+
 <div class="container">
   <div class="phase-bar">
-    <div>Phase 1: 旧システム & 搭載方式</div>
-    <div>Phase 2: データ接続 & ACL 権限検証</div>
-    <div>Phase 3: 配信 & 確認</div>
+    <div>① つなぐ</div>
+    <div>② 確かめる</div>
+    <div>③ 導入する</div>
   </div>
   <div class="stepper" id="stepper">
-    <div class="step-pill active" data-step="1" onclick="goStep(1)"><div class="num"><span>Step 1</span><span class="done-mark">✓</span></div><div class="title">旧システム & 搭載</div></div>
-    <div class="step-pill" data-step="2" onclick="goStep(2)"><div class="num"><span>Step 2</span><span class="done-mark">✓</span></div><div class="title">認証・権限引き継ぎ</div></div>
-    <div class="step-pill" data-step="3" onclick="goStep(3)"><div class="num"><span>Step 3</span><span class="done-mark">✓</span></div><div class="title">データ接続 & 検出</div></div>
-    <div class="step-pill" data-step="4" onclick="goStep(4)"><div class="num"><span>Step 4</span><span class="done-mark">✓</span></div><div class="title">項目 & ACL 設定</div></div>
-    <div class="step-pill" data-step="5" onclick="goStep(5)"><div class="num"><span>Step 5</span><span class="done-mark">✓</span></div><div class="title">Dry-Run 権限比較</div></div>
-    <div class="step-pill" data-step="6" onclick="goStep(6); runGenerateBundle();"><div class="num"><span>Step 6</span><span class="done-mark">✓</span></div><div class="title">デプロイ & 実機体験</div></div>
+    <div class="step-pill active" data-step="1" onclick="goStep(1)"><div class="num"><span>1</span><span class="done-mark">✓</span></div><div class="title">どのシステム？</div></div>
+    <div class="step-pill" data-step="2" onclick="goStep(2)"><div class="num"><span>2</span><span class="done-mark">✓</span></div><div class="title">ログイン連携</div></div>
+    <div class="step-pill" data-step="3" onclick="goStep(3)"><div class="num"><span>3</span><span class="done-mark">✓</span></div><div class="title">データをつなぐ</div></div>
+    <div class="step-pill" data-step="4" onclick="goStep(4)"><div class="num"><span>4</span><span class="done-mark">✓</span></div><div class="title">誰が見られるか</div></div>
+    <div class="step-pill" data-step="5" onclick="goStep(5)"><div class="num"><span>5</span><span class="done-mark">✓</span></div><div class="title">権限テスト</div></div>
+    <div class="step-pill" data-step="6" onclick="goStep(6)"><div class="num"><span>6</span><span class="done-mark">✓</span></div><div class="title">完成・導入</div></div>
   </div>
 
-  <!-- STEP 1: Target Legacy System & Mount Mode -->
+  <div class="layout">
+  <div class="main-col">
+
+  <div id="quickBanner" class="quick-banner hidden">⚡ 体験モード：設定は入力済みです。下の <b>「次へ」</b> を押して進んでください。</div>
+
+  <!-- STEP 1 -->
   <section class="card step-pane" id="step-1">
-    <h2>1. 対象レガシーシステム & AI Side Panel 搭載方式</h2>
-    <p class="desc">AI サイドバーを外付けする対象システムと、既存コードを変更しないゼロ改造搭載方式を選択します。</p>
-    <div class="grid-3">
-      <div class="field"><label>旧システム名</label><input id="sysName" value="社内基幹 ERP システム" /></div>
-      <div class="field"><label>URL スラッグ (例: erp / crm / logistics)</label><input id="sysSlug" value="erp" /></div>
-      <div class="field"><label>公開ドメイン</label><input id="sysDomain" value="aisync.0101.click" /></div>
-    </div>
+    <h2>1. AI を追加するシステム</h2>
+    <p class="doing">このステップでやること：システムの名前と URL を入れ、2つの質問に答える</p>
     <div class="grid-2">
-      <div class="field"><label>旧システム内部 URL (リバースプロキシ先)</label><input id="sysTargetUrl" value="http://127.0.0.1:5010" /></div>
-      <div class="field"><label>Bridge API ポート (ローカル)</label><input id="sysBridgePort" type="number" value="5011" /></div>
+      <div class="field"><label>システムの名前 <span class="tip" data-tip="画面やファイルに表示される名前です。自由に付けられます。">?</span></label><input id="sysName" value="社内基幹 ERP システム" oninput="renderSummary()" /></div>
+      <div class="field"><label>今のシステムの URL <span class="tip" data-tip="社内で今そのシステムを開いている URL です（例: http://192.168.1.10:8080）。">?</span></label><input id="sysTargetUrl" value="http://127.0.0.1:5010" oninput="renderSummary()" /></div>
     </div>
-    <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Side Panel 搭載方式 (Mount Mode)</label>
-    <div class="mount-grid" id="mountGrid">
-      <div class="mount-card selected" data-mode="caddy_proxy" onclick="selectMountMode('caddy_proxy')">
-        <div class="m-title">1. リバースプロキシ注入 (Caddy) <span class="badge ok">推奨・ゼロ改造</span></div>
-        <div class="m-desc">Caddy 経由で旧システムを公開し、ホワイトリスト制御された Side Panel API を同一オリジン提供。</div>
+
+    <div class="qa-box" id="mountQa"></div>
+
+    <details class="adv" id="mountAdvanced">
+      <summary>詳細設定（公開ドメイン・ポート・全ての差し込み方式）</summary>
+      <div class="adv-body">
+        <div class="grid-3">
+          <div class="field"><label>URL の短い名前 <span class="tip" data-tip="公開 URL の末尾になります（例: erp → https://ドメイン/erp/）。">?</span></label><input id="sysSlug" value="erp" oninput="renderSummary()" /></div>
+          <div class="field"><label>公開ドメイン</label><input id="sysDomain" value="aisync.0101.click" /></div>
+          <div class="field"><label>AI サーバーのポート</label><input id="sysBridgePort" type="number" value="5011" /></div>
+        </div>
+        <label class="sub-label">差し込み方式（質問の答えから自動で選ばれます。直接選ぶこともできます）</label>
+        <div class="mount-grid" id="mountGrid">
+          <div class="mount-card selected" data-mode="caddy_proxy" onclick="selectMountMode('caddy_proxy')">
+            <div class="m-title">サーバー経由で自動差し込み (Caddy) <span class="badge ok">おすすめ</span></div>
+            <div class="m-desc">サーバーの入口で AI を差し込みます。今のシステムのコードは触りません。</div>
+          </div>
+          <div class="mount-card" data-mode="nginx_proxy" onclick="selectMountMode('nginx_proxy')">
+            <div class="m-title">今の Nginx で自動差し込み</div>
+            <div class="m-desc">すでに Nginx を使っている場合。設定に数行足すだけです。</div>
+          </div>
+          <div class="mount-card" data-mode="aisb_embed_host" onclick="selectMountMode('aisb_embed_host')">
+            <div class="m-title">起動方法を変えて差し込み (Python)</div>
+            <div class="m-desc">Python 製システムの起動コマンドを差し替えるだけ。コードは触りません。</div>
+          </div>
+          <div class="mount-card" data-mode="chrome_extension" onclick="selectMountMode('chrome_extension')">
+            <div class="m-title">ブラウザ拡張で試す</div>
+            <div class="m-desc">サーバーを一切触れない場合。まず試したいときに最適です。</div>
+          </div>
+          <div class="mount-card" data-mode="script_tag" onclick="selectMountMode('script_tag')">
+            <div class="m-title">HTML に 1 行追加</div>
+            <div class="m-desc">共通レイアウトの HTML に 1 行足せる場合の最小構成です。</div>
+          </div>
+        </div>
       </div>
-      <div class="mount-card" data-mode="nginx_proxy" onclick="selectMountMode('nginx_proxy')">
-        <div class="m-title">2. リバースプロキシ注入 (Nginx sub_filter)</div>
-        <div class="m-desc">既存 Nginx の sub_filter で &lt;/body&gt; 直前に Side Panel スクリプトを自動挿入。</div>
-      </div>
-      <div class="mount-card" data-mode="aisb_embed_host" onclick="selectMountMode('aisb_embed_host')">
-        <div class="m-title">3. 外付けホスト (aisb_embed.host)</div>
-        <div class="m-desc">Python/ASGI 旧システムのコードを変えず、起動ラッパーで Side Panel を外付け。</div>
-      </div>
-      <div class="mount-card" data-mode="chrome_extension" onclick="selectMountMode('chrome_extension')">
-        <div class="m-title">4. Chrome 拡張機能 (PoC / ゲートウェイ変更不可)</div>
-        <div class="m-desc">ネットワーク構成やサーバーを一切触らず、ブラウザ拡張だけで即座に PoC 実施。</div>
-      </div>
-      <div class="mount-card" data-mode="script_tag" onclick="selectMountMode('script_tag')">
-        <div class="m-title">5. 1行 &lt;script&gt; タグ埋め込み</div>
-        <div class="m-desc">旧システムの共通レイアウト HTML に 1 行追加できる場合の最小構成。</div>
-      </div>
-    </div>
-    <div class="nav-footer"><span></span><button class="btn primary" onclick="markStepDone(1); goStep(2)">次へ: 認証・権限の引き継ぎ →</button></div>
+    </details>
+    <div class="nav-footer"><span></span><button class="btn primary next-btn" onclick="markStepDone(1); goStep(2)">次へ →</button></div>
   </section>
 
-  <!-- STEP 2: Identity Passthrough -->
+  <!-- STEP 2 -->
   <section class="card step-pane hidden" id="step-2">
-    <h2>2. ログイン認証・権限の引き継ぎ (Identity Passthrough)</h2>
-    <p class="desc">旧システムにログイン中のユーザー情報（ロール・部署）を AI Side Panel へ安全に連携する方法を設定します。</p>
-    <div class="grid-2">
-      <div class="field">
-        <label>認証引き継ぎ方式</label>
-        <select id="idMode" onchange="renderIdentityPreview()">
-          <option value="http_header">HTTP 認証ヘッダ透伝 (SSO / リバースプロキシ連携)</option>
-          <option value="cookie_session">既存 Cookie セッション検証</option>
-          <option value="demo_switcher">Demo ペルソナ切替 (PoC / デモ用)</option>
-          <option value="api_key">X-AISB-Key 固定キー方式</option>
-        </select>
+    <h2>2. ログイン中の人を AI に伝える方法</h2>
+    <p class="doing">このステップでやること：AI が「今だれがログインしているか」を知る方法を1つ選ぶ</p>
+    <div class="choice-grid" id="idChoices">
+      <button type="button" class="choice-card" data-id-mode="demo_switcher" onclick="selectIdMode('demo_switcher')">
+        <b>🎭 デモ用に役割を切り替える</b><span>まず試すならこれ。営業・経理などを画面で切り替えて見え方を比べます。</span></button>
+      <button type="button" class="choice-card" data-id-mode="http_header" onclick="selectIdMode('http_header')">
+        <b>🔐 社内のシングルサインオンから受け取る</b><span>SSO やプロキシがユーザー名・役割を渡している場合。本番向け。</span></button>
+      <button type="button" class="choice-card" data-id-mode="cookie_session" onclick="selectIdMode('cookie_session')">
+        <b>🍪 今のシステムのログイン状態を使う</b><span>今のシステムにログインしていれば、そのまま AI も使えます。</span></button>
+      <button type="button" class="choice-card" data-id-mode="api_key" onclick="selectIdMode('api_key')">
+        <b>🔑 共通のキーで接続する</b><span>全員が同じ権限で使う場合（個人ごとの権限は分けません）。</span></button>
+    </div>
+    <div class="plain-example" id="identityPlain"></div>
+    <details class="adv">
+      <summary>詳細設定（会社 ID・ヘッダ名・技術的な流れ）</summary>
+      <div class="adv-body">
+        <div class="grid-2">
+          <div class="field">
+            <label>連携方式</label>
+            <select id="idMode" onchange="onIdModeChange()">
+              <option value="http_header">HTTP ヘッダ (SSO / リバースプロキシ)</option>
+              <option value="cookie_session">既存 Cookie セッション</option>
+              <option value="demo_switcher">デモ用ペルソナ切替</option>
+              <option value="api_key">X-AISB-Key 固定キー</option>
+            </select>
+          </div>
+          <div class="field"><label>会社 ID (tenant) <span class="tip" data-tip="会社ごとにデータを分ける ID です。1社だけなら変更不要です。">?</span></label><input id="idTenant" value="acme" oninput="renderIdentityPreview()" /></div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>ユーザー ID ヘッダ名</label><input id="idHeaderUser" value="X-Remote-User" oninput="renderIdentityPreview()" /></div>
+          <div class="field"><label>役割 ヘッダ名</label><input id="idHeaderRoles" value="X-Remote-Roles" oninput="renderIdentityPreview()" /></div>
+          <div class="field"><label>部署 ヘッダ名 / Cookie 名</label><input id="idHeaderDept" value="X-Remote-Dept" oninput="renderIdentityPreview()" /></div>
+        </div>
+        <div class="flow-box" id="identityFlowPreview"></div>
       </div>
-      <div class="field"><label>デフォルト テナント (tenant)</label><input id="idTenant" value="acme" oninput="renderIdentityPreview()" /></div>
-    </div>
-    <div class="grid-3">
-      <div class="field"><label>ユーザーID ヘッダ名</label><input id="idHeaderUser" value="X-Remote-User" oninput="renderIdentityPreview()" /></div>
-      <div class="field"><label>ロール ヘッダ名</label><input id="idHeaderRoles" value="X-Remote-Roles" oninput="renderIdentityPreview()" /></div>
-      <div class="field"><label>部署 ヘッダ名 / Cookie 名</label><input id="idHeaderDept" value="X-Remote-Dept" oninput="renderIdentityPreview()" /></div>
-    </div>
-    <div class="flow-box" id="identityFlowPreview"></div>
+    </details>
     <div class="nav-footer">
       <button class="btn" onclick="goStep(1)">← 戻る</button>
-      <button class="btn primary" onclick="markStepDone(2); goStep(3)">次へ: データソース接続 →</button>
+      <button class="btn primary next-btn" onclick="markStepDone(2); goStep(3)">次へ →</button>
     </div>
   </section>
 
-  <!-- STEP 3: Connect & Discover -->
+  <!-- STEP 3 -->
   <section class="card step-pane hidden" id="step-3">
-    <h2>3. データソース接続と自動検出 (Connect & Discover)</h2>
-    <p class="desc">旧システムの DB / 夜間バッチファイル / 一覧 API へ読み取り専用で接続テストします。検出されたテーブル・ファイルからワンクリックで Step 4 へ自動マッピングできます。</p>
-    <div class="templates" id="templateBar"></div>
-    <div class="grid-2">
-      <div class="field"><label>ソース名 (bridge.yaml の sources[].name)</label><input id="srcName" value="legacy_db_wizard" /></div>
-      <div class="field">
-        <label>コネクタ種別</label>
-        <select id="srcType" onchange="renderConfigFields(); clearProbeOutput();">
-          <option value="sql">sql (SQLite / ODBC 読み取り専用)</option>
-          <option value="file">file (CSV / TSV / 固定長 cp932)</option>
-          <option value="http_list">http_list (既存 HTTP 一覧API)</option>
-        </select>
-      </div>
+    <h2>3. AI に読ませるデータをつなぐ</h2>
+    <p class="doing">このステップでやること：データの場所を選び「接続を確認」を押す（データは読むだけで変更しません）</p>
+    <div class="sample-row"><span class="sub-label" style="margin:0;">サンプルを使う：</span><div class="templates" id="templateBar"></div></div>
+    <label class="sub-label">データはどこにありますか？</label>
+    <div class="choice-grid three" id="srcChoices">
+      <button type="button" class="choice-card" data-src-type="sql" onclick="selectSrcType('sql')"><b>🗄️ データベース</b><span>SQLite / ODBC など</span></button>
+      <button type="button" class="choice-card" data-src-type="file" onclick="selectSrcType('file')"><b>📄 ファイル</b><span>CSV / 固定長（夜間バッチ出力など）</span></button>
+      <button type="button" class="choice-card" data-src-type="http_list" onclick="selectSrcType('http_list')"><b>🔌 Web API</b><span>一覧を返す社内 API</span></button>
     </div>
     <div id="configFields"></div>
     <div class="btn-row">
-      <button class="btn primary" onclick="runProbe()">接続テスト & Schema 自動検出</button>
+      <button class="btn primary" onclick="runProbe()">接続を確認する</button>
       <span id="probeBadge"></span>
     </div>
     <div id="probeOutput"></div>
+    <details class="adv">
+      <summary>詳細設定（接続名・コネクタ種別）</summary>
+      <div class="adv-body grid-2">
+        <div class="field"><label>接続名 (sources[].name)</label><input id="srcName" value="legacy_db_wizard" /></div>
+        <div class="field">
+          <label>コネクタ種別</label>
+          <select id="srcType" onchange="onSrcTypeChange()">
+            <option value="sql">sql (SQLite / ODBC 読み取り専用)</option>
+            <option value="file">file (CSV / TSV / 固定長 cp932)</option>
+            <option value="http_list">http_list (既存 HTTP 一覧API)</option>
+          </select>
+        </div>
+      </div>
+    </details>
     <div class="nav-footer">
       <button class="btn" onclick="goStep(2)">← 戻る</button>
-      <button class="btn primary" onclick="goStep(4)">次へ: 項目 & ACL 設定 →</button>
+      <button class="btn primary next-btn" onclick="goStep(4)">次へ →</button>
     </div>
   </section>
 
-  <!-- STEP 4: Field Mapping & ACL (Multi-Entity + Visual Column Chips) -->
+  <!-- STEP 4 -->
   <section class="card step-pane hidden" id="step-4">
-    <h2>4. フィールドマッピング & ACL 権限設定</h2>
-    <p class="desc">1つのデータソースに対して複数エンティティを設定できます。検出された列チップをクリックするだけで JSON を手書きせずにマッピングを完成できます。</p>
+    <h2>4. どのデータを、誰が見られるか</h2>
+    <p class="doing">このステップでやること：AI が読む列を選び、表で「見てよい役割」にチェックを入れる</p>
 
-    <!-- Entity Management Bar -->
     <div class="entity-bar">
       <div class="entity-tabs" id="entityTabs"></div>
       <div class="entity-bar-actions">
-        <button class="btn sm" onclick="addBlankEntity()">+ エンティティを追加</button>
-        <button class="btn sm" onclick="goStep(3)">Step 3 検出結果から追加</button>
+        <button class="btn sm" onclick="addBlankEntity()">+ データの種類を追加</button>
+        <button class="btn sm" onclick="goStep(3)">Step 3 の検出結果から追加</button>
         <button class="btn sm danger hidden" id="btnDeleteEntity" onclick="deleteCurrentEntity()">削除</button>
       </div>
     </div>
 
-    <!-- Visual Column Mapper (shown when columns are detected or inferred) -->
     <div id="columnMapperPanel" class="mapper-panel hidden">
       <div class="mapper-header">
-        <span class="mapper-title">検出された列をクリックして割り当て</span>
+        <span class="mapper-title">① 列をクリック：今の操作 →</span>
         <div class="mapper-modes" id="mapperModes">
-          <button type="button" class="mode-pill active" data-mode="text" onclick="setChipAssignMode('text')">本文 (text) 切替</button>
-          <button type="button" class="mode-pill" data-mode="pk" onclick="setChipAssignMode('pk')">PK 列に設定</button>
-          <button type="button" class="mode-pill" data-mode="title" onclick="setChipAssignMode('title')">タイトル列に設定</button>
-          <button type="button" class="mode-pill" data-mode="acl" onclick="setChipAssignMode('acl')">ACL 部署 ($列) に設定</button>
+          <button type="button" class="mode-pill active" data-mode="text" onclick="setChipAssignMode('text')">AI が読む列（オン/オフ）</button>
+          <button type="button" class="mode-pill" data-mode="pk" onclick="setChipAssignMode('pk')">ID 列にする</button>
+          <button type="button" class="mode-pill" data-mode="title" onclick="setChipAssignMode('title')">見出しにする</button>
+          <button type="button" class="mode-pill" data-mode="acl" onclick="setChipAssignMode('acl')">部署の列にする</button>
         </div>
       </div>
       <div class="chip-list" id="columnChipList"></div>
     </div>
 
-    <!-- Fixed-width sample lines helper -->
     <div id="sampleLinesBox" class="sample-lines-box hidden"></div>
 
-    <div class="grid-2">
-      <div class="field"><label>エンティティ名</label><input id="entName" value="Employee" oninput="onEntityFieldChange()" /></div>
-      <div class="field"><label>表示ラベル (検索/AI文脈用、任意)</label><input id="entLabel" value="従業員 社員" oninput="onEntityFieldChange()" /></div>
-      <div class="field"><label>主キー列 (pk)</label><input id="entPk" value="Id" oninput="onEntityFieldChange()" /></div>
-      <div class="field"><label>タイトル列 (title)</label><input id="entTitle" value="Name" oninput="onEntityFieldChange()" /></div>
-    </div>
-    <div class="field"><label>本文フィールド (text、カンマ区切り)</label><input id="entText" value="Name, Department, Position, HireDate" oninput="onEntityFieldChange()" /></div>
     <div class="grid-3">
-      <div class="field"><label>ACL テナント</label><input id="aclTenant" value="acme" oninput="onEntityFieldChange()" /></div>
-      <div class="field"><label>ACL 許可ロール (カンマ区切り)</label><input id="aclRoles" value="hr, manager" oninput="onEntityFieldChange()" /></div>
-      <div class="field"><label>ACL 部署制限 (定数 または $列名)</label><input id="aclDepts" value="$Department" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>データの種類（名前） <span class="tip" data-tip="例: 従業員、出荷、顧客。英数字で付けると設定ファイルで扱いやすくなります。">?</span></label><input id="entName" value="Employee" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>ID 列 <span class="tip" data-tip="1行ごとに重ならない番号の列（社員番号・伝票番号など）。">?</span></label><input id="entPk" value="Id" oninput="onEntityFieldChange()" /></div>
+      <div class="field"><label>見出しの列 <span class="tip" data-tip="AI の回答で見出しとして表示する列（氏名・会社名など）。">?</span></label><input id="entTitle" value="Name" oninput="onEntityFieldChange()" /></div>
+    </div>
+    <div class="field"><label>AI が読む列 <span class="tip" data-tip="質問への回答に使う列です。上の列ボタンでも切り替えられます。">?</span></label><input id="entText" value="Name, Department, Position, HireDate" oninput="onEntityFieldChange()" /></div>
+
+    <div class="acl-matrix-box">
+      <div class="mapper-title">② 誰が見られるか <span class="tip" data-tip="チェックした役割の人だけが、そのデータを AI で検索できます。チェックなし＝同じ会社の全員が見られます。">?</span></div>
+      <div id="aclMatrix"></div>
+      <div class="dept-row">
+        <label>さらに部署で絞る：</label>
+        <select id="aclDeptSelect" onchange="onAclDeptSelect()"></select>
+        <span class="hint">例：営業部の人には営業部の行だけ見せる</span>
+      </div>
     </div>
 
-    <details class="opt-details" id="entOptionsDetails">
-      <summary>
-        <span>▸ 詳細オプション (JSON 直接編集 / 自動生成済み)</span>
-        <span id="entOptionsSummary" class="opt-summary-pill">未設定</span>
-      </summary>
-      <div class="opt-body field" style="margin-bottom:0;">
-        <label style="margin-top:6px;">コネクタ固有 options (JSON: table / query / path / format / columns 等)</label>
-        <textarea id="entOptions" oninput="onOptionsInput()">{}</textarea>
+    <details class="adv">
+      <summary>詳細設定（表示ラベル・会社 ID・権限の直接入力・コネクタ options）<span id="entOptionsSummary" class="opt-summary-pill">未設定</span></summary>
+      <div class="adv-body">
+        <div class="grid-2">
+          <div class="field"><label>表示ラベル（検索のヒント語）</label><input id="entLabel" value="従業員 社員" oninput="onEntityFieldChange()" /></div>
+          <div class="field"><label>会社 ID (ACL tenant)</label><input id="aclTenant" value="acme" oninput="onEntityFieldChange()" /></div>
+          <div class="field"><label>許可する役割 (ACL roles、カンマ区切り)</label><input id="aclRoles" value="hr, manager" oninput="onEntityFieldChange(); renderAclMatrix();" /></div>
+          <div class="field"><label>部署制限 (定数 または $列名)</label><input id="aclDepts" value="$Department" oninput="onEntityFieldChange(); renderDeptSelect();" /></div>
+        </div>
+        <details class="opt-details" id="entOptionsDetails" open>
+          <summary><span>コネクタ固有 options (JSON: table / query / path / format / columns)</span></summary>
+          <div class="opt-body field" style="margin-bottom:0;">
+            <textarea id="entOptions" oninput="onOptionsInput()">{}</textarea>
+          </div>
+        </details>
       </div>
     </details>
 
     <div class="btn-row">
-      <button class="btn primary" onclick="runPreview()">サンプリング & ACL 権限プレビュー実行</button>
+      <button class="btn primary" onclick="runPreview()">サンプルを見る</button>
     </div>
     <div id="previewOutput"></div>
     <div class="nav-footer">
       <button class="btn" onclick="goStep(3)">← 戻る</button>
-      <button class="btn primary" onclick="goStep(5)">次へ: Dry-Run 権限比較 →</button>
+      <button class="btn primary next-btn" onclick="goStep(5)">次へ →</button>
     </div>
   </section>
 
-  <!-- STEP 5: Dry-Run Search -->
+  <!-- STEP 5 -->
   <section class="card step-pane hidden" id="step-5">
-    <h2>5. インメモリ Dry-Run & 多権限検索比較</h2>
-    <p class="desc">本番 DB を一切汚染せず、メモリ上の一時インデックスで複数ロールの検索結果・ACL 遮断件数を比較します。</p>
+    <h2>5. 権限テスト</h2>
+    <p class="doing">このステップでやること：質問を1つ入れて、役割ごとに見える件数が正しいか確かめる（本番データは変更しません）</p>
     <div id="dryEntityWrap" class="field hidden">
-      <label>検証対象エンティティ</label>
+      <label>テストするデータの種類</label>
       <select id="dryEntitySelect"></select>
     </div>
-    <div class="grid-2">
-      <div class="field"><label>テスト検索クエリ</label><input id="dryQuery" value="経理部の従業員" /></div>
-      <div class="field"><label>サンプル上限件数</label><input id="dryLimit" type="number" value="30" min="1" max="100" /></div>
-    </div>
+    <div class="field"><label>テストの質問</label><input id="dryQuery" value="経理部の従業員" onkeydown="if(event.key==='Enter') runDryRun()" /></div>
+    <details class="adv">
+      <summary>詳細設定（サンプル件数）</summary>
+      <div class="adv-body"><div class="field"><label>読み込むサンプル件数の上限</label><input id="dryLimit" type="number" value="30" min="1" max="100" /></div></div>
+    </details>
     <div class="btn-row">
-      <button class="btn primary" onclick="runDryRun()">Dry-Run 検索を実行</button>
+      <button class="btn primary" onclick="runDryRun()">テストする</button>
     </div>
     <div id="dryRunOutput"></div>
     <div class="nav-footer">
       <button class="btn" onclick="goStep(4)">← 戻る</button>
-      <button class="btn primary" onclick="goStep(6); runGenerateBundle();">次へ: デプロイ一式 & ライブ体験 →</button>
+      <button class="btn primary next-btn" onclick="goStep(6)">次へ →</button>
     </div>
   </section>
 
-  <!-- STEP 6: Deploy Bundle & Live Side Panel Preview -->
+  <!-- STEP 6 -->
   <section class="card step-pane hidden" id="step-6">
-    <h2>6. デプロイ一式生成 & AI Side Panel ライブプレビュー</h2>
-    <p class="desc">左側に旧システム画面、右側に外付け AI Side Panel を再現したライブプレビューと、そのまま顧客現場へ持ち込める ZIP 交付パッケージを生成します。</p>
+    <h2>6. 完成！実際の画面で試す</h2>
+    <p class="doing">このステップでやること：右の AI に質問して、役割を切り替えたときの違いを確かめる</p>
 
-    <!-- Live Preview Shell -->
     <div class="preview-shell">
       <div class="legacy-mock">
         <div class="legacy-topbar">
@@ -828,26 +1046,26 @@
         </div>
         <div class="legacy-screen">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-            <strong>レガシー業務画面 (無改造)</strong>
-            <label style="font-size:11px;">ログイン中ロール:
-              <select id="pvPersona" style="font-size:11px;padding:2px 6px;"></select>
+            <strong>今のシステムの画面（変更なし）</strong>
+            <label style="font-size:12px;">ログイン中の人:
+              <select id="pvPersona" style="font-size:12px;padding:2px 6px;"></select>
             </label>
           </div>
-          <p style="margin:0 0 10px;">この画面のソースコードは一切変更せず、右側の AI Side Panel がログイン中ユーザーの権限 (ACL) に応じた業務データだけを安全に検索・回答します。</p>
-          <div id="pvMountSummary" class="badge ok">搭載方式: caddy_proxy</div>
+          <p style="margin:0 0 10px;">ログイン中の人を切り替えると、右の AI が答えられる範囲も変わります。</p>
+          <div id="pvMountSummary" class="badge ok">差し込み方式</div>
         </div>
       </div>
       <div class="sidepanel-mock">
         <div class="sp-header">
-          <span>AI Side Panel (Live Dry-Run)</span>
-          <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;">ACL 強制</span>
+          <span>🤖 AI サイドパネル</span>
+          <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;">権限を守って回答</span>
         </div>
         <div id="spEntityWrap" class="sp-entity-bar hidden">
-          <span>検証対象エンティティ:</span>
+          <span>データの種類:</span>
           <select id="spEntitySelect"></select>
         </div>
         <div class="sp-messages" id="spMessages">
-          <div class="sp-bubble ai">こんにちは。左上でロールを切り替えて質問すると、現在の設定 (Step 3〜4) で AI Side Panel が返す結果をリアルタイム検証できます。</div>
+          <div class="sp-bubble ai">こんにちは。質問を送ってみてください。左の「ログイン中の人」を変えると、見える範囲が変わります。</div>
         </div>
         <div class="sp-input">
           <input id="spQueryInput" placeholder="例: 経理部の従業員を教えて" onkeydown="if(event.key==='Enter') runSidePanelPreview()" />
@@ -856,56 +1074,80 @@
       </div>
     </div>
 
-    <!-- One-Click Deployment ZIP Banner -->
-    <div class="deploy-banner">
-      <div>
-        <div class="deploy-meta" id="bundleEntitySummary">含まれるエンティティ: 1 件 (Employee)</div>
-        <div class="deploy-files-hint" id="bundleFilesHint">ZIP 同梱物: bridge.yaml / ゲートウェイ設定 / .env.example (自動抽出) / README_DEPLOY.md</div>
-      </div>
-      <div class="btn-row" style="margin-top:0;">
-        <button class="btn zip-cta" id="btnDownloadZip" onclick="runDownloadBundle()">📦 デプロイ一式をダウンロード (.zip)</button>
-        <button class="btn" onclick="runGenerateBundle()">構成を再生成</button>
-      </div>
-    </div>
-    <div id="downloadMsg"></div>
-
-    <!-- Deployment Artifacts Tabs -->
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="yaml" onclick="switchTab('yaml')">1. bridge.yaml</button>
-      <button class="tab-btn" data-tab="gateway" onclick="switchTab('gateway')" id="tabGatewayLabel">2. ゲートウェイ / 起動設定</button>
-      <button class="tab-btn" data-tab="embed" onclick="switchTab('embed')">3. 導入コマンド & チェックリスト</button>
+    <div class="next-todo">
+      <h3>次にやること</h3>
+      <ol>
+        <li><b>導入ファイルをダウンロード</b> <button class="btn zip-cta sm" id="btnDownloadZip" onclick="runDownloadBundle()">📦 ダウンロード (.zip)</button></li>
+        <li><b>IT 担当者に渡す</b>：ZIP 内の <code>README_DEPLOY.md</code> の手順どおりにサーバーへ配置します。</li>
+        <li><b>今のシステムを開いて確認</b>：画面右下に 🤖 が表示されれば完了です。</li>
+      </ol>
+      <div id="downloadMsg"></div>
     </div>
 
-    <div id="tab-yaml">
-      <div class="btn-row">
-        <button class="btn" onclick="copyPre('yamlPreview', this)">コピー</button>
-        <label style="font-size:13px;"><input type="checkbox" id="triggerSync" checked /> 公開後に初回差分同期を実行</label>
-        <button class="btn ok" onclick="runPublish()">bridge.yaml に反映 & ホットリロード (Admin)</button>
+    <details class="adv" id="deployDetails">
+      <summary>導入ファイルの中身（IT 担当者・FDE 向け）</summary>
+      <div class="adv-body">
+        <div class="deploy-banner">
+          <div>
+            <div class="deploy-meta" id="bundleEntitySummary">含まれるデータの種類: 1 件</div>
+            <div class="deploy-files-hint" id="bundleFilesHint">ZIP の中身: bridge.yaml / ゲートウェイ設定 / .env.example / README_DEPLOY.md</div>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn" onclick="runGenerateBundle()">作り直す</button>
+          </div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="yaml" onclick="switchTab('yaml')">1. bridge.yaml</button>
+          <button class="tab-btn" data-tab="gateway" onclick="switchTab('gateway')" id="tabGatewayLabel">2. ゲートウェイ / 起動設定</button>
+          <button class="tab-btn" data-tab="embed" onclick="switchTab('embed')">3. 導入コマンド & チェックリスト</button>
+        </div>
+        <div id="tab-yaml">
+          <div class="btn-row">
+            <button class="btn" onclick="copyPre('yamlPreview', this)">コピー</button>
+            <label style="font-size:13px;"><input type="checkbox" id="triggerSync" checked /> 反映後すぐにデータを取り込む</label>
+            <button class="btn ok" onclick="runPublish()">このサーバーに反映 (管理者キーが必要)</button>
+          </div>
+          <div id="publishMsg"></div>
+          <pre id="yamlPreview"># bridge.yaml プレビュー</pre>
+        </div>
+        <div id="tab-gateway" class="hidden">
+          <div class="btn-row"><button class="btn" onclick="copyPre('gatewayPreview', this)">コピー</button></div>
+          <pre id="gatewayPreview"># ゲートウェイ / 起動設定プレビュー</pre>
+        </div>
+        <div id="tab-embed" class="hidden">
+          <div class="btn-row"><button class="btn" onclick="copyPre('embedPreview', this)">コマンドをコピー</button></div>
+          <pre id="embedPreview"># 導入手順</pre>
+          <ul class="checklist" id="deployChecklist"></ul>
+        </div>
       </div>
-      <div id="publishMsg"></div>
-      <pre id="yamlPreview"># bridge.yaml プレビュー</pre>
-    </div>
-
-    <div id="tab-gateway" class="hidden">
-      <div class="btn-row">
-        <button class="btn" onclick="copyPre('gatewayPreview', this)">コピー</button>
-      </div>
-      <pre id="gatewayPreview"># ゲートウェイ / 起動設定プレビュー</pre>
-    </div>
-
-    <div id="tab-embed" class="hidden">
-      <div class="btn-row">
-        <button class="btn" onclick="copyPre('embedPreview', this)">コマンドをコピー</button>
-      </div>
-      <pre id="embedPreview"># 導入手順</pre>
-      <ul class="checklist" id="deployChecklist"></ul>
-    </div>
+    </details>
 
     <div class="nav-footer">
       <button class="btn" onclick="goStep(5)">← 戻る</button>
       <span></span>
     </div>
   </section>
+  </div><!-- /main-col -->
+
+  <aside class="summary-col">
+    <div class="summary-card" id="summaryCard">
+      <h3>これまでの設定</h3>
+      <div id="summaryBody"></div>
+    </div>
+  </aside>
+  </div><!-- /layout -->
+</div>
+
+<!-- Guided tour -->
+<div id="tourLayer" class="tour-layer hidden">
+  <div class="tour-pop" id="tourPop">
+    <div class="tour-step" id="tourStepNo"></div>
+    <div class="tour-text" id="tourText"></div>
+    <div class="tour-actions">
+      <button class="btn sm" onclick="endTour()">スキップ</button>
+      <button class="btn sm primary" id="tourNextBtn" onclick="nextTour()">次へ</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast-container" id="toastContainer"></div>
@@ -944,6 +1186,7 @@ function esc(s) {
 
 function showToast(message, type = "") {
   const box = document.getElementById("toastContainer");
+  while (box.children.length >= 2) box.firstElementChild.remove();
   const el = document.createElement("div");
   el.className = `toast ${type}`;
   el.textContent = message;
@@ -992,11 +1235,17 @@ function goStep(n) {
     syncEntitySelectors();
     updateLivePreviewHeader();
     updateBundleEntitySummary();
+    runGenerateBundle().then(quickAutoAsk);
   }
+  renderSummary();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  quickAutoRun(n);
 }
 
-function selectMountMode(mode) {
+function selectMountMode(mode, fromQa = false) {
   mountMode = mode;
+  if (!fromQa) { mountQa.manual = true; renderMountQa(); }
+  renderSummary();
   document.querySelectorAll(".mount-card").forEach(el => {
     el.classList.toggle("selected", el.dataset.mode === mode);
   });
@@ -1023,6 +1272,8 @@ function renderIdentityPreview() {
            `    └──► キーに紐づく固定 Principal (tenant: "${tenant}") で検索を実行`;
   }
   document.getElementById("identityFlowPreview").textContent = text;
+  renderIdentityPlain();
+  renderSummary();
 }
 
 function readLegacySystem() {
@@ -1051,15 +1302,15 @@ function renderConfigFields(preset = {}) {
   const type = document.getElementById("srcType").value;
   const box = document.getElementById("configFields");
   if (type === "sql") {
-    box.innerHTML = `<div class="field"><label>DSN (例: sqlite:///path/to.db または odbc:... / \${ENV} 可)</label>
+    box.innerHTML = `<div class="field"><label>データベースの場所（接続文字列） <span class="tip" data-tip="例: sqlite:///path/to.db または odbc:DSN=...。\${環境変数} も使えます。">?</span></label>
       <input id="cfgDsn" value="${esc(preset.dsn || "sqlite:///${AISB_LEGACY_DB_PATH:-../demo-legacy-system/erp.db}")}" /></div>`;
   } else if (type === "file") {
     box.innerHTML = `<div class="grid-2">
-      <div class="field"><label>base_dir</label><input id="cfgBaseDir" value="${esc(preset.base_dir || "${AISB_LEGACY_EXPORT_DIR:-../demo-legacy-system/aisb_profile/legacy_exports}")}" /></div>
-      <div class="field"><label>encoding</label><input id="cfgEnc" value="${esc(preset.encoding || "cp932")}" /></div>
+      <div class="field"><label>ファイルのあるフォルダ <span class="tip" data-tip="CSV や固定長ファイルが置かれているフォルダです。">?</span></label><input id="cfgBaseDir" value="${esc(preset.base_dir || "${AISB_LEGACY_EXPORT_DIR:-../demo-legacy-system/aisb_profile/legacy_exports}")}" /></div>
+      <div class="field"><label>文字コード <span class="tip" data-tip="日本の古いシステムは cp932 (Shift_JIS) が多いです。新しいものは utf-8。">?</span></label><input id="cfgEnc" value="${esc(preset.encoding || "cp932")}" /></div>
     </div>`;
   } else {
-    box.innerHTML = `<div class="field"><label>base_url</label>
+    box.innerHTML = `<div class="field"><label>API の URL <span class="tip" data-tip="一覧データを返す社内 API の URL です（読み取りのみ）。">?</span></label>
       <input id="cfgBaseUrl" value="${esc(preset.base_url || "${AISB_LEGACY_BASE_URL:-http://localhost:5010}")}" /></div>`;
   }
 }
@@ -1224,6 +1475,8 @@ function loadEntityToForm(idx) {
   renderColumnMapper();
   renderSampleLines();
   syncEntitySelectors();
+  renderAclMatrix();
+  renderDeptSelect();
 }
 
 function renderEntityTabs() {
@@ -1271,6 +1524,8 @@ function onEntityFieldChange() {
   renderEntityTabs();
   renderColumnMapper();
   syncEntitySelectors();
+  renderAclMatrix();
+  renderSummary();
 }
 
 function onOptionsInput() {
@@ -1311,10 +1566,10 @@ function renderColumnMapper() {
   listEl.innerHTML = cols.map((col, idx) => {
     const inText = textSet.has(col);
     const badges = [];
-    if (col === pkVal) badges.push(`<span class="chip-role pk">PK</span>`);
-    if (col === titleVal) badges.push(`<span class="chip-role title">Title</span>`);
-    if (inText) badges.push(`<span class="chip-role text">Text</span>`);
-    if (col === aclCol) badges.push(`<span class="chip-role acl">$ACL</span>`);
+    if (col === pkVal) badges.push(`<span class="chip-role pk">ID</span>`);
+    if (col === titleVal) badges.push(`<span class="chip-role title">見出し</span>`);
+    if (inText) badges.push(`<span class="chip-role text">AI</span>`);
+    if (col === aclCol) badges.push(`<span class="chip-role acl">部署</span>`);
     return `<button type="button" class="col-chip ${inText ? "in-text" : ""}" data-col-idx="${idx}" onclick="onColumnChipClick(${idx})">
       <span>${esc(col)}</span>${badges.join("")}
     </button>`;
@@ -1331,18 +1586,18 @@ function onColumnChipClick(colIdx) {
 
   if (chipAssignMode === "pk") {
     document.getElementById("entPk").value = col;
-    showToast(`PK 列を "${col}" に設定しました`);
+    showToast(`ID 列を "${col}" にしました`);
   } else if (chipAssignMode === "title") {
     document.getElementById("entTitle").value = col;
-    showToast(`タイトル列を "${col}" に設定しました`);
+    showToast(`見出しを "${col}" にしました`);
   } else if (chipAssignMode === "acl") {
     const cur = document.getElementById("aclDepts").value.trim();
     if (cur === "$" + col) {
       document.getElementById("aclDepts").value = "";
-      showToast(`ACL 部署列をクリアしました`);
+      showToast(`部署での絞り込みを外しました`);
     } else {
       document.getElementById("aclDepts").value = "$" + col;
-      showToast(`ACL 部署列を "$${col}" に設定しました`);
+      showToast(`列 "${col}" の部署で絞ります`);
     }
   } else {
     const curList = document.getElementById("entText").value.split(",").map(s => s.trim()).filter(Boolean);
@@ -1352,6 +1607,7 @@ function onColumnChipClick(colIdx) {
     document.getElementById("entText").value = curList.join(", ");
   }
   onEntityFieldChange();
+  renderDeptSelect();
 }
 
 function renderSampleLines() {
@@ -1607,24 +1863,25 @@ async function loadTemplates(autoApply = false) {
     sel.innerHTML = defaultPersonas.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
     if (data.sandbox_mode) {
       modeBadge.className = "badge";
-      modeBadge.textContent = "Sandbox Demo モード (認証不要)";
+      modeBadge.textContent = "体験モード（キー不要）";
     } else {
       modeBadge.className = "badge ok";
-      modeBadge.textContent = "Admin モード (全機能可)";
+      modeBadge.textContent = "管理者モード";
     }
     const bar = document.getElementById("templateBar");
-    bar.innerHTML = templates.map((t, i) => `<button type="button" class="tpl-btn" onclick="applyTemplate(${i})">Sandbox: ${esc(t.label)}</button>`).join("");
-    if (autoApply && templates.length) applyTemplate(0);
-    else if (!autoApply) showToast(data.sandbox_mode ? "Sandbox モードで読み込みました" : "Admin モードで認証しました", "ok");
+    bar.innerHTML = templates.map((t, i) => `<button type="button" class="tpl-btn" onclick="applyTemplate(${i})">${esc((QUICK_SYSTEMS[t.id] || {}).ico || "📦")} ${esc(t.label)}</button>`).join("");
+    renderQuickPicker();
+    if (autoApply && templates.length) applyTemplate(0, true);
+    else if (!autoApply) showToast(data.sandbox_mode ? "キーが確認できませんでした。体験モードのままです" : "管理者キーを確認しました", data.sandbox_mode ? "" : "ok");
   } catch (e) {
     modeBadge.className = "badge err";
-    modeBadge.textContent = "認証エラー";
-    document.getElementById("templateBar").innerHTML = `<span class="badge err">認証エラー: ${esc(e.message)}</span>`;
-    showToast(`認証エラー: ${e.message}`, "err");
+    modeBadge.textContent = "キーが正しくありません";
+    document.getElementById("templateBar").innerHTML = friendlyErrorHtml(e);
+    friendlyToast("", e);
   }
 }
 
-function applyTemplate(idx) {
+function applyTemplate(idx, silent = false) {
   const t = templates[idx];
   if (!t) return;
   document.getElementById("srcName").value = t.source.name;
@@ -1642,7 +1899,11 @@ function applyTemplate(idx) {
   document.getElementById("dryRunOutput").innerHTML = "";
   document.getElementById("dryQuery").value = t.sample_query || "";
   document.getElementById("spQueryInput").value = t.sample_query || "";
-  showToast(`テンプレート「${t.label}」を読み込みました`);
+  appliedTemplateLabel = t.label;
+  lastDrySummary = "";
+  renderSrcChoices();
+  renderSummary();
+  if (!silent) showToast(`サンプル「${t.label}」を読み込みました`);
 }
 
 function formatBytes(n) {
@@ -1665,7 +1926,9 @@ async function runProbe() {
     lastProbeData = data;
     markStepDone(3);
     const resources = data.resources || [];
-    badge.innerHTML = `<span class="badge ok">接続成功 (${resources.length} 件検出)</span>`;
+    badge.innerHTML = `<span class="badge ok">✅ 接続できました（${resources.length} 件見つかりました）</span>`;
+    probeStatus = `✅ 接続OK（${resources.length} 件）`;
+    renderSummary();
     if (resources.length) {
       const rowsHtml = resources.map((r, idx) => {
         const metaInfo = r.kind === "file"
@@ -1695,21 +1958,23 @@ async function runProbe() {
           <td>${colPreviewHtml}</td>
           <td>
             <div class="probe-actions">
-              <button type="button" class="btn sm primary" onclick="applyProbeResource(${idx}, false)">このリソースを設定 (Step 4へ)</button>
-              <button type="button" class="btn sm" onclick="applyProbeResource(${idx}, true)">+ 別エンティティで追加</button>
+              <button type="button" class="btn sm primary" onclick="applyProbeResource(${idx}, false)">これを使う →</button>
+              <button type="button" class="btn sm" onclick="applyProbeResource(${idx}, true)">+ 追加で使う</button>
             </div>
           </td>
         </tr>`;
       }).join("");
-      out.innerHTML = `<table><thead><tr><th>リソース名</th><th>種別 / 件数</th><th>検出された列 / JSON フィールド</th><th>ワンクリック設定</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      out.innerHTML = `<div class="hint" style="margin-top:8px;">AI に読ませたいものの「これを使う」を押してください。</div><table><thead><tr><th>名前</th><th>種類 / 件数</th><th>見つかった列</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     } else {
       out.innerHTML = `<div class="msg ok">接続に成功しました (HTTP Status: ${esc(data.http_status ?? "OK")})。Step 4 でエンティティを設定してください。</div><pre>${esc(JSON.stringify(data, null, 2))}</pre>`;
     }
-    showToast(`接続成功 (${resources.length} 件検出)`, "ok");
+    showToast(`接続できました（${resources.length} 件）`, "ok");
   } catch (e) {
-    badge.innerHTML = `<span class="badge err">失敗</span>`;
-    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
-    showToast(`接続テスト失敗: ${e.message}`, "err");
+    badge.innerHTML = `<span class="badge err">接続できませんでした</span>`;
+    out.innerHTML = friendlyErrorHtml(e);
+    probeStatus = "⚠ 接続できませんでした";
+    renderSummary();
+    friendlyToast("接続：", e);
   }
 }
 
@@ -1739,15 +2004,22 @@ async function runPreview() {
     renderEntityTabs();
     renderColumnMapper();
 
-    const visHtml = `<table><thead><tr><th>ペルソナ</th><th>閲覧可能件数 / 全 ${data.total_fetched} 件</th></tr></thead><tbody>` +
-      data.persona_visibility.map(v => `<tr><td>${esc(v.label)}</td><td><strong>${v.visible_count}</strong></td></tr>`).join("") + `</tbody></table>`;
-    const sampleHtml = data.samples.map(s => `<tr><td>${esc(s.pk)}</td><td><strong>${esc(s.document.title)}</strong><br/>${esc(s.document.body)}</td><td><code>${esc(JSON.stringify(s.acl))}</code><br/><small>可視: ${esc(s.visible_to.join(", ") || "なし")}</small></td></tr>`).join("");
-    out.innerHTML = `<div class="msg ok">取得件数: ${data.total_fetched} 件 (無効スキップ: ${data.skipped_invalid}) — エンティティ: <strong>${esc(entity.name)}</strong></div>${visHtml}
-      <table><thead><tr><th>PK</th><th>生成ドキュメント</th><th>展開された ACL</th></tr></thead><tbody>${sampleHtml}</tbody></table>`;
-    showToast(`サンプリング完了 (${data.total_fetched} 件)`, "ok");
+    const tot = Math.max(1, data.total_fetched || 0);
+    const visHtml = `<div class="vis-list">` + data.persona_visibility.map(v => {
+      const blocked = !v.visible_count;
+      return `<div class="vis-row ${blocked ? "blocked" : ""}"><span>${esc(v.label)}</span>
+        <div class="vis-bar"><i style="width:${Math.round(100 * v.visible_count / tot)}%"></i></div>
+        <span class="vis-count">${v.visible_count} 件 ${blocked ? "🔒" : "✅"}</span></div>`;
+    }).join("") + `</div>`;
+    const sampleHtml = data.samples.map(s => `<tr><td>${esc(s.pk)}</td><td><strong>${esc(s.document.title)}</strong><br/>${esc(s.document.body)}</td><td>${esc(s.visible_to.join("、") || "なし")}<br/><small style="color:var(--muted)"><code>${esc(JSON.stringify(s.acl))}</code></small></td></tr>`).join("");
+    out.innerHTML = `<div class="msg ok">「${esc(entity.name)}」のサンプル ${data.total_fetched} 件を読みました。役割ごとに見える件数：</div>${visHtml}
+      <details class="adv"><summary>サンプルの中身を見る${data.skipped_invalid ? `（読めなかった行: ${data.skipped_invalid}）` : ""}</summary><div class="adv-body">
+      <table><thead><tr><th>ID</th><th>AI が読む内容</th><th>見られる人</th></tr></thead><tbody>${sampleHtml}</tbody></table></div></details>`;
+    renderSummary();
+    showToast(`サンプル ${data.total_fetched} 件を読みました`, "ok");
   } catch (e) {
-    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
-    showToast(`プレビュー失敗: ${e.message}`, "err");
+    out.innerHTML = friendlyErrorHtml(e);
+    friendlyToast("サンプル：", e);
   }
 }
 
@@ -1766,17 +2038,20 @@ async function runDryRun() {
       top_k: 5,
     });
     markStepDone(5);
-    const rows = data.comparisons.map(c => `<tr>
-      <td><strong>${esc(c.label)}</strong></td>
-      <td>${c.hit_count} 件 (ACL 遮断: ${c.acl_filtered})</td>
-      <td>${c.results.map(r => `<div>• <b>${esc(r.title)}</b> (${r.score}) — ${esc(r.snippet)}</div>`).join("") || "<span style='color:#94a3b8'>ヒットなし</span>"}</td>
-    </tr>`).join("");
-    out.innerHTML = `<div class="msg ok">エンティティ <strong>${esc(entity.name)}</strong>: サンプル ${data.indexed_sample_count} 件をインメモリ検索 (本番DB未変更)</div>
-      <table><thead><tr><th>ペルソナ</th><th>件数</th><th>検索結果</th></tr></thead><tbody>${rows}</tbody></table>`;
-    showToast("Dry-Run 検索が完了しました", "ok");
+    const cards = data.comparisons.map(c => {
+      const blocked = !c.hit_count;
+      const hits = c.results.map(r => `<div>• <b>${esc(r.title)}</b> — ${esc(r.snippet)}</div>`).join("") || "<span style='color:#94a3b8'>表示できるデータはありません</span>";
+      return `<details class="dry-card ${blocked ? "blocked" : ""}"><summary><span><b>${esc(c.label)}</b></span>
+        <span>${c.hit_count} 件 ${blocked ? "🔒" : "✅"}${c.acl_filtered ? ` <small style="color:var(--muted)">（権限で非表示 ${c.acl_filtered} 件）</small>` : ""}</span></summary>
+        <div class="dry-hits">${hits}</div></details>`;
+    }).join("");
+    lastDrySummary = data.comparisons.map(c => `${esc(c.label.replace(/\s*\(.*\)$/, ""))}: ${c.hit_count}件 ${c.hit_count ? "✅" : "🔒"}`).join("<br>");
+    renderSummary();
+    out.innerHTML = `<div class="msg ok">「${esc(document.getElementById("dryQuery").value.trim())}」を役割ごとに検索しました（本番データは変更していません）。クリックで中身を表示。</div>${cards}`;
+    showToast("権限テストが終わりました", "ok");
   } catch (e) {
-    out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
-    showToast(`Dry-Run 失敗: ${e.message}`, "err");
+    out.innerHTML = friendlyErrorHtml(e);
+    friendlyToast("権限テスト：", e);
   }
 }
 
@@ -1784,14 +2059,14 @@ function updateLivePreviewHeader() {
   const sys = readLegacySystem();
   document.getElementById("pvSysTitle").textContent = sys.name || "レガシー業務システム";
   document.getElementById("pvSysUrl").textContent = `https://${sys.public_domain}/${sys.slug}/`;
-  document.getElementById("pvMountSummary").textContent = `搭載方式: ${sys.mount_mode} / 認証: ${readIdentity().mode}`;
+  document.getElementById("pvMountSummary").textContent = `導入方法: ${MOUNT_LABELS[sys.mount_mode] || sys.mount_mode} / ログイン連携: ${ID_LABELS[readIdentity().mode] || readIdentity().mode}`;
 }
 
 function updateBundleEntitySummary() {
   ensureAtLeastOneEntity();
   const names = entities.map(e => e.name || "(無題)").join(", ");
   document.getElementById("bundleEntitySummary").innerHTML =
-    `含まれるエンティティ: <strong>${entities.length} 件</strong> (${esc(names)})`;
+    `含まれるデータの種類: <strong>${entities.length} 件</strong> (${esc(names)})`;
 }
 
 async function runSidePanelPreview() {
@@ -1818,13 +2093,14 @@ async function runSidePanelPreview() {
     });
     const c = (data.comparisons || [])[0];
     if (!c || !c.results.length) {
-      box.innerHTML += `<div class="sp-bubble ai">該当する閲覧可能データはありませんでした。(ACL 遮断: ${c ? c.acl_filtered : 0} 件)</div>`;
+      box.innerHTML += `<div class="sp-bubble ai">🔒 あなたの権限で見られるデータはありませんでした。${c && c.acl_filtered ? `（権限で非表示: ${c.acl_filtered} 件）` : ""}</div>`;
     } else {
       const items = c.results.map(r => `<div>• <b>${esc(r.title)}</b> — ${esc(r.snippet)}</div>`).join("");
-      box.innerHTML += `<div class="sp-bubble ai"><div style="margin-bottom:4px;color:#059669;font-weight:600;">${c.hit_count} 件ヒット (ACL 遮断: ${c.acl_filtered} 件)</div>${items}</div>`;
+      box.innerHTML += `<div class="sp-bubble ai"><div style="margin-bottom:4px;color:#059669;font-weight:600;">${c.hit_count} 件見つかりました${c.acl_filtered ? `（権限で非表示: ${c.acl_filtered} 件）` : ""}</div>${items}</div>`;
     }
   } catch (e) {
-    box.innerHTML += `<div class="sp-bubble ai" style="color:#991b1b;">エラー: ${esc(e.message)}</div>`;
+    const f = friendlyError(e.message);
+    box.innerHTML += `<div class="sp-bubble ai" style="color:#991b1b;">⚠ ${esc(f.title)}<br><small>${esc(f.hint)}</small></div>`;
   }
   box.scrollTop = box.scrollHeight;
 }
@@ -1877,7 +2153,7 @@ async function runGenerateBundle() {
     document.getElementById("embedPreview").textContent = data.embed_snippet;
     document.getElementById("tabGatewayLabel").textContent = `2. ${data.gateway_filename}`;
     document.getElementById("bundleFilesHint").textContent =
-      `ZIP 同梱物: bridge.yaml / ${data.gateway_filename} / .env.example (自動抽出) / README_DEPLOY.md`;
+      `ZIP の中身: bridge.yaml / ${data.gateway_filename} / .env.example / README_DEPLOY.md（手順書）`;
     document.getElementById("deployChecklist").innerHTML = (data.checklist || []).map(x => `<li>${esc(x)}</li>`).join("");
     markStepDone(6);
   } catch (e) {
@@ -1891,7 +2167,7 @@ async function runDownloadBundle() {
   msg.innerHTML = "";
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "パッケージ生成中...";
+  btn.textContent = "作成中...";
   try {
     const payload = {
       legacy_system: readLegacySystem(),
@@ -1923,8 +2199,8 @@ async function runDownloadBundle() {
     markStepDone(6);
     showToast(`${filename} をダウンロードしました`, "ok");
   } catch (e) {
-    msg.innerHTML = `<div class="msg err">ZIP ダウンロード失敗: ${esc(e.message)}</div>`;
-    showToast(`ZIP ダウンロード失敗: ${e.message}`, "err");
+    msg.innerHTML = friendlyErrorHtml(e);
+    friendlyToast("ダウンロード：", e);
   } finally {
     btn.disabled = false;
     btn.textContent = origText;
@@ -1941,17 +2217,396 @@ async function runPublish() {
     });
     document.getElementById("yamlPreview").textContent = data.yaml;
     const syncText = data.sync ? ` / 初回同期: upserted=${data.sync.upserted}, errors=${data.sync.errors}` : "";
-    msg.innerHTML = `<div class="msg ok">公開完了: ${esc(data.profile_path || "memory")} (バックアップ: ${esc(data.backup_path || "なし")})${syncText}</div>`;
-    showToast("bridge.yaml 反映・ホットリロードが完了しました", "ok");
+    msg.innerHTML = `<div class="msg ok">反映しました: ${esc(data.profile_path || "memory")} (バックアップ: ${esc(data.backup_path || "なし")})${syncText}</div>`;
+    showToast("このサーバーに反映しました", "ok");
   } catch (e) {
-    msg.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
-    showToast(`反映エラー: ${e.message}`, "err");
+    msg.innerHTML = friendlyErrorHtml(e);
+    friendlyToast("反映：", e);
   }
 }
 
+
+/* =====================================================================
+ * Low-learning-cost UX layer (entry modes / Q&A / ACL matrix / summary /
+ * friendly errors / quick-mode autoplay / guided tour)
+ * ===================================================================== */
+let appMode = "";            // "quick" | "guided" | "expert"
+let autoRan = {};            // quick-mode: step -> true once auto-executed
+let appliedTemplateLabel = "";
+let probeStatus = "";        // summary text
+let lastDrySummary = "";
+let mountQa = { gw: null, gwType: null, html: null, py: null, manual: false };
+
+const MOUNT_LABELS = {
+  caddy_proxy: "サーバー経由で自動差し込み (Caddy)",
+  nginx_proxy: "今の Nginx で自動差し込み",
+  aisb_embed_host: "起動方法を変えて差し込み (Python)",
+  chrome_extension: "ブラウザ拡張で試す",
+  script_tag: "HTML に 1 行追加",
+};
+const MOUNT_REASONS = {
+  caddy_proxy: "サーバーの入口で差し込むため、今のシステムのコードは 1 行も変えません。",
+  nginx_proxy: "今の Nginx に数行足すだけで、全画面に AI が表示されます。",
+  aisb_embed_host: "起動コマンドを差し替えるだけで、コードは変えません。",
+  chrome_extension: "サーバーに触れずに、ブラウザだけで今日から試せます。",
+  script_tag: "共通の HTML に 1 行足すだけの最小構成です。",
+};
+const ID_LABELS = {
+  demo_switcher: "デモ用に役割を切り替え",
+  http_header: "シングルサインオン (SSO)",
+  cookie_session: "今のログイン状態 (Cookie)",
+  api_key: "共通キー",
+};
+const ID_EXAMPLES = {
+  demo_switcher: "例：画面で「営業担当」に切り替える → AI は<b>営業部のデータだけ</b>を答えます。",
+  http_header: "例：田中さん（営業部）が SSO でログイン → AI は<b>営業部のデータだけ</b>を答えます。",
+  cookie_session: "例：田中さんが今のシステムにログイン済み → AI も<b>田中さんの権限のまま</b>答えます。",
+  api_key: "例：全員が同じキーで接続 → <b>全員が同じ範囲</b>のデータを見られます（個人ごとの区別なし）。",
+};
+const SRC_LABELS = { sql: "データベース", file: "ファイル", http_list: "Web API" };
+const ROLE_LABELS = { sales: "営業", accounting: "経理", purchasing: "購買", hr: "人事", manager: "管理職" };
+const QUICK_SYSTEMS = {
+  erp_sqlite_employee: { name: "人事システム（従業員マスタ）", slug: "hr", ico: "👥" },
+  erp_fixed_shipment: { name: "物流システム（出荷データ）", slug: "logistics", ico: "🚚" },
+  erp_http_customer: { name: "顧客管理 CRM（顧客マスタ）", slug: "crm", ico: "🤝" },
+};
+
+function roleLabel(r) { return ROLE_LABELS[r] ? `${ROLE_LABELS[r]}` : r; }
+
+/* ---------- Friendly errors ---------- */
+function friendlyError(raw) {
+  const m = String(raw || "");
+  const rules = [
+    [/相対パス/, "体験モードでは、サンプルフォルダ内のファイルだけ指定できます", "「../」や「/」で始まるパスは使えません。サンプルを選び直すか、右上の「🔑 管理者キー」を入力してください。"],
+    [/bridge_admin|403|Forbidden|Unauthorized|401/i, "この操作には管理者キーが必要です", "サンプルでの体験はキーなしで使えます。自社データへの接続や本番への反映には、右上の「🔑 管理者キー」にキーを入れて「確認」を押してください。"],
+    [/options JSON|JSONDecodeError|Expecting .* delimiter/i, "詳細設定の JSON の書き方に誤りがあります", "「詳細設定」を開き、カンマや括弧を確認してください。わからない場合はサンプルを選び直すと元に戻ります。"],
+    [/Failed to fetch|NetworkError|Load failed/i, "サーバーに接続できません", "ネットワークを確認して、ページを再読み込みしてください。"],
+    [/no such table|no such column|OperationalError/i, "テーブルまたは列が見つかりません", "Step 3 の「接続を確認する」で表示された名前を使ってください。"],
+    [/UnicodeDecodeError|codec/i, "文字コードが合っていません", "日本の古いシステムのファイルは「cp932」が多いです。文字コードを変えてみてください。"],
+    [/Connection ?refused|ConnectError|timed out|Timeout/i, "接続先が応答しません", "URL とポートが正しいか、接続先が起動しているか確認してください。"],
+    [/No such file|FileNotFound|not found|存在しません/i, "ファイルまたはフォルダが見つかりません", "場所と名前を確認してください。"],
+    [/必須|required|missing|pk/i, "必須の項目が空です", "Step 4 で「データの種類」「ID 列」「AI が読む列」を入力してください。"],
+  ];
+  for (const [re, title, hint] of rules) if (re.test(m)) return { title, hint, raw: m };
+  return { title: "うまくいきませんでした", hint: "設定を見直すか、サンプルを選び直してください。", raw: m };
+}
+function friendlyErrorHtml(e) {
+  const f = friendlyError(e && e.message ? e.message : e);
+  return `<div class="msg err"><b>⚠ ${esc(f.title)}</b><div class="msg-hint">👉 ${esc(f.hint)}</div>` +
+    `<details style="margin-top:4px;font-size:11px;"><summary>技術的な詳細</summary><code>${esc(f.raw)}</code></details></div>`;
+}
+function friendlyToast(prefix, e) {
+  const f = friendlyError(e && e.message ? e.message : e);
+  showToast(`${prefix}${f.title}`, "err");
+}
+
+/* ---------- Entry / modes ---------- */
+function openEntry() {
+  document.getElementById("entryScreen").classList.remove("hidden");
+  document.getElementById("quickPicker").classList.add("hidden");
+}
+function applyModeUi() {
+  document.body.classList.remove("mode-quick", "mode-guided", "mode-expert");
+  if (appMode) document.body.classList.add(`mode-${appMode}`);
+  const names = { quick: "3分で体験", guided: "自社システムで設定", expert: "詳細モード" };
+  document.getElementById("modeLabel").textContent = names[appMode] || "未選択";
+  document.querySelectorAll("details.adv").forEach(d => { d.open = appMode === "expert"; });
+  document.getElementById("quickBanner").classList.toggle("hidden", appMode !== "quick");
+}
+function chooseMode(mode) {
+  if (mode === "quick") {
+    renderQuickPicker();
+    document.getElementById("quickPicker").classList.remove("hidden");
+    return;
+  }
+  appMode = mode;
+  autoRan = {};
+  applyModeUi();
+  document.getElementById("entryScreen").classList.add("hidden");
+  goStep(1);
+  maybeStartTour();
+}
+function renderQuickPicker() {
+  const grid = document.getElementById("quickPickerGrid");
+  if (!templates.length) {
+    grid.innerHTML = `<div class="hint">サンプルを読み込み中です…</div>`;
+    return;
+  }
+  grid.innerHTML = templates.map((t, i) => {
+    const q = QUICK_SYSTEMS[t.id] || { name: t.label, ico: "📦" };
+    return `<button type="button" class="entry-card" onclick="startQuick(${i})">
+      <span class="entry-ico">${q.ico}</span><b>${esc(q.name)}</b>
+      <span>質問の例：「${esc(t.sample_query || "")}」</span><em>これで試す →</em></button>`;
+  }).join("");
+}
+function startQuick(idx) {
+  appMode = "quick";
+  autoRan = {};
+  completedSteps = new Set();
+  applyTemplate(idx, true);
+  const t = templates[idx];
+  const q = QUICK_SYSTEMS[t.id] || { name: t.label, slug: "erp" };
+  document.getElementById("sysName").value = q.name;
+  document.getElementById("sysSlug").value = q.slug || "erp";
+  mountQa = { gw: "yes", gwType: "caddy", html: null, py: null, manual: false };
+  selectMountMode("caddy_proxy");
+  selectIdMode("demo_switcher");
+  applyModeUi();
+  document.getElementById("entryScreen").classList.add("hidden");
+  document.getElementById("spMessages").innerHTML =
+    `<div class="sp-bubble ai">こんにちは。質問を送ってみてください。左の「ログイン中の人」を変えると、見える範囲が変わります。</div>`;
+  goStep(1);
+  maybeStartTour();
+}
+
+/* ---------- Step 1: mount Q&A ---------- */
+function qaOpt(key, val, label) {
+  const on = mountQa[key] === val ? "on" : "";
+  return `<button type="button" class="qa-opt ${on}" onclick="answerQa('${key}','${val}')">${label}</button>`;
+}
+function answerQa(key, val) {
+  mountQa[key] = val;
+  mountQa.manual = false;
+  if (key === "gw") { mountQa.gwType = null; mountQa.html = null; mountQa.py = null; }
+  if (key === "html") mountQa.py = null;
+  const rec = recommendMount();
+  if (rec) selectMountMode(rec, true);
+  renderMountQa();
+}
+function recommendMount() {
+  const q = mountQa;
+  if (q.gw === "yes") {
+    if (q.gwType === "nginx") return "nginx_proxy";
+    if (q.gwType) return "caddy_proxy";
+    return null;
+  }
+  if (q.gw === "no" || q.gw === "unknown") {
+    if (q.html === "yes") return "script_tag";
+    if (q.html === "no") {
+      if (q.py === "yes") return "aisb_embed_host";
+      if (q.py === "no") return "chrome_extension";
+    }
+  }
+  return null;
+}
+function renderMountQa() {
+  const box = document.getElementById("mountQa");
+  if (!box) return;
+  const q = mountQa;
+  let html = `<div class="qa-item"><div class="qa-q">Q1. サーバーの設定（入口の Web サーバー）を変更できますか？</div>
+    <div class="qa-opts">${qaOpt("gw", "yes", "はい")}${qaOpt("gw", "no", "いいえ")}${qaOpt("gw", "unknown", "わからない")}</div></div>`;
+  if (q.gw === "yes") {
+    html += `<div class="qa-item"><div class="qa-q">Q2. 使っているのはどれですか？</div>
+      <div class="qa-opts">${qaOpt("gwType", "caddy", "Caddy")}${qaOpt("gwType", "nginx", "Nginx")}${qaOpt("gwType", "other", "その他 / 新しく入れる")}</div></div>`;
+  } else if (q.gw === "no" || q.gw === "unknown") {
+    html += `<div class="qa-item"><div class="qa-q">Q2. 今のシステムの HTML（共通レイアウト）に 1 行追加できますか？</div>
+      <div class="qa-opts">${qaOpt("html", "yes", "はい")}${qaOpt("html", "no", "いいえ / わからない")}</div></div>`;
+    if (q.html === "no") {
+      html += `<div class="qa-item"><div class="qa-q">Q3. 今のシステムは Python で動いていて、起動方法を変えられますか？</div>
+        <div class="qa-opts">${qaOpt("py", "yes", "はい")}${qaOpt("py", "no", "いいえ / わからない")}</div></div>`;
+    }
+  }
+  const rec = recommendMount();
+  if (rec || q.manual) {
+    html += `<div class="qa-result">✅ おすすめ：<b>${esc(MOUNT_LABELS[mountMode])}</b>${q.manual ? "（手動で選択）" : ""}<br>${esc(MOUNT_REASONS[mountMode])}</div>`;
+  } else {
+    html += `<div class="hint" style="margin-top:10px;">質問に答えると、導入方法が自動で選ばれます。わからなければ、そのまま「次へ」で OK（おすすめ方式になります）。</div>`;
+  }
+  box.innerHTML = html;
+}
+
+/* ---------- Step 2: identity cards ---------- */
+function selectIdMode(mode) {
+  document.getElementById("idMode").value = mode;
+  onIdModeChange();
+}
+function onIdModeChange() {
+  renderIdentityPreview();
+}
+function renderIdentityPlain() {
+  const mode = document.getElementById("idMode").value;
+  document.querySelectorAll("#idChoices .choice-card").forEach(el => el.classList.toggle("selected", el.dataset.idMode === mode));
+  const el = document.getElementById("identityPlain");
+  if (el) el.innerHTML = ID_EXAMPLES[mode] || "";
+}
+
+/* ---------- Step 3: source type cards ---------- */
+function selectSrcType(t) {
+  document.getElementById("srcType").value = t;
+  onSrcTypeChange();
+}
+function onSrcTypeChange() {
+  renderConfigFields();
+  clearProbeOutput();
+  appliedTemplateLabel = "";
+  renderSrcChoices();
+  renderSummary();
+}
+function renderSrcChoices() {
+  const t = document.getElementById("srcType").value;
+  document.querySelectorAll("#srcChoices .choice-card").forEach(el => el.classList.toggle("selected", el.dataset.srcType === t));
+}
+
+/* ---------- Step 4: ACL matrix & dept select ---------- */
+function knownRoles() {
+  const set = [];
+  const push = r => { if (r && r !== "dept:*" && !set.includes(r)) set.push(r); };
+  Object.keys(ROLE_LABELS).forEach(push);
+  defaultPersonas.forEach(p => (p.roles || []).forEach(push));
+  entities.forEach(e => ((e.acl && e.acl.roles) || []).forEach(push));
+  return set;
+}
+function renderAclMatrix() {
+  const box = document.getElementById("aclMatrix");
+  if (!box) return;
+  ensureAtLeastOneEntity();
+  const roles = knownRoles();
+  const head = `<tr><th>データの種類 ＼ 役割</th>${roles.map(r => `<th>${esc(roleLabel(r))}</th>`).join("")}<th>結果</th></tr>`;
+  const rows = entities.map((e, i) => {
+    const cur = (e.acl && e.acl.roles) || [];
+    const cells = roles.map(r => `<td><input type="checkbox" ${cur.includes(r) ? "checked" : ""} onchange="toggleAclRole(${i}, '${esc(r)}')" aria-label="${esc(e.name)} ${esc(roleLabel(r))}" /></td>`).join("");
+    const note = cur.length ? `${cur.map(roleLabel).join("・")} だけ` : `<span class="all-note">チェックなし＝社内全員</span>`;
+    return `<tr class="${i === activeEntityIdx ? "active-ent" : ""}"><td>${esc(e.name || "(無題)")}</td>${cells}<td>${note}</td></tr>`;
+  }).join("");
+  box.innerHTML = `<table class="acl-matrix"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+}
+function toggleAclRole(i, role) {
+  if (i === activeEntityIdx) saveCurrentEntityForm(true);
+  const ent = entities[i];
+  const acl = Object.assign({}, ent.acl || {});
+  const roles = (acl.roles || []).slice();
+  const pos = roles.indexOf(role);
+  if (pos >= 0) roles.splice(pos, 1); else roles.push(role);
+  if (roles.length) acl.roles = roles; else delete acl.roles;
+  ent.acl = acl;
+  if (i === activeEntityIdx) document.getElementById("aclRoles").value = roles.join(", ");
+  if (entityMeta[i]) entityMeta[i].previewed = false;
+  renderAclMatrix();
+  renderSummary();
+}
+function renderDeptSelect() {
+  const sel = document.getElementById("aclDeptSelect");
+  if (!sel) return;
+  const cur = document.getElementById("aclDepts").value.trim();
+  const meta = entityMeta[activeEntityIdx] || {};
+  const cols = (meta.detectedColumns && meta.detectedColumns.length) ? meta.detectedColumns : inferColumnsFromEntity(entities[activeEntityIdx]);
+  let opts = `<option value="">絞らない</option>` + cols.map(c => `<option value="$${esc(c)}">列「${esc(c)}」の部署で絞る</option>`).join("");
+  if (cur && !cols.some(c => "$" + c === cur)) opts += `<option value="${esc(cur)}">${esc(cur.startsWith("$") ? `列「${cur.slice(1)}」の部署で絞る` : `固定: ${cur}`)}</option>`;
+  sel.innerHTML = opts;
+  sel.value = cur;
+}
+function onAclDeptSelect() {
+  document.getElementById("aclDepts").value = document.getElementById("aclDeptSelect").value;
+  onEntityFieldChange();
+}
+
+/* ---------- Summary card ---------- */
+function renderSummary() {
+  const body = document.getElementById("summaryBody");
+  if (!body) return;
+  const v = (x, todo) => x ? `<div class="sum-v">${x}</div>` : `<div class="sum-v todo">${todo || "未設定"}</div>`;
+  const sysName = esc(document.getElementById("sysName").value.trim());
+  const idMode = document.getElementById("idMode").value;
+  const srcType = document.getElementById("srcType").value;
+  const ents = entities.length ? entities : [];
+  const entNames = ents.map(e => esc(e.name || "(無題)")).join("、");
+  const access = ents.map(e => {
+    const r = (e.acl && e.acl.roles) || [];
+    const d = e.acl && e.acl.depts ? "・部署で絞る" : "";
+    return `${esc(e.name || "(無題)")}：${r.length ? esc(r.map(roleLabel).join("・")) : "社内全員"}${d}`;
+  }).join("<br>");
+  const src = `${SRC_LABELS[srcType] || srcType}${appliedTemplateLabel ? `<br><small>${esc(appliedTemplateLabel)}</small>` : ""}${probeStatus ? `<br><small>${probeStatus}</small>` : ""}`;
+  body.innerHTML = [
+    ["システム", v(sysName)],
+    ["導入方法", v(esc(MOUNT_LABELS[mountMode] || mountMode))],
+    ["ログイン連携", v(esc(ID_LABELS[idMode] || idMode))],
+    ["データの場所", v(src)],
+    ["データの種類", v(entNames)],
+    ["見られる人", v(access)],
+    ["権限テスト", v(lastDrySummary, "未実施")],
+  ].map(([k, val]) => `<div class="sum-row"><div class="sum-k">${k}</div>${val}</div>`).join("");
+}
+
+/* ---------- Quick-mode autoplay ---------- */
+function quickAutoRun(n) {
+  if (appMode !== "quick" || autoRan[n]) return;
+  autoRan[n] = true;
+  if (n === 3) runProbe();
+  if (n === 4) runPreview();
+  if (n === 5) runDryRun();
+}
+async function quickAutoAsk() {
+  if (appMode !== "quick" || autoRan.ask) return;
+  autoRan.ask = true;
+  if (document.getElementById("spQueryInput").value.trim()) await runSidePanelPreview();
+}
+
+/* ---------- Guided tour ---------- */
+const TOUR = [
+  { sel: "#stepper", text: "全部で 6 ステップです。上のボタンでいつでも前後に移動できます。" },
+  { sel: ".step-pane:not(.hidden) .doing", text: "各ステップで「やること」は、ここに 1 行で書いてあります。" },
+  { sel: ".summary-col", text: "ここに今までの設定が、ことばでまとめて表示されます。" },
+  { sel: ".step-pane:not(.hidden) .next-btn", text: "終わったら「次へ」を押すだけ。細かい項目は「詳細設定」にしまってあります。" },
+];
+let tourIdx = 0;
+let tourEl = null;
+function maybeStartTour() {
+  try { if (localStorage.getItem("aisb_wizard_tour_done")) return; } catch {}
+  setTimeout(() => startTour(false), 300);
+}
+function startTour() {
+  document.getElementById("entryScreen").classList.add("hidden");
+  tourIdx = 0;
+  document.getElementById("tourLayer").classList.remove("hidden");
+  showTourStep();
+}
+function clearTourHl() { if (tourEl) tourEl.classList.remove("tour-hl"); tourEl = null; }
+function showTourStep() {
+  clearTourHl();
+  const step = TOUR[tourIdx];
+  let el = document.querySelector(step.sel);
+  if (!el || el.offsetParent === null) el = document.querySelector("#stepper");
+  if (el.closest(".summary-col") && !el.classList.contains("summary-col")) el = el.closest(".summary-col");
+  el.scrollIntoView({ block: "center", behavior: "instant" });
+  el.classList.add("tour-hl");
+  tourEl = el;
+  document.getElementById("tourStepNo").textContent = `ガイド ${tourIdx + 1} / ${TOUR.length}`;
+  document.getElementById("tourText").textContent = step.text;
+  document.getElementById("tourNextBtn").textContent = tourIdx === TOUR.length - 1 ? "はじめる" : "次へ";
+  const pop = document.getElementById("tourPop");
+  const r = el.getBoundingClientRect();
+  const w = 300;
+  let left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+  let top = r.bottom + 10;
+  if (top + 150 > window.innerHeight) top = Math.max(8, r.top - 160);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+function nextTour() {
+  tourIdx++;
+  if (tourIdx >= TOUR.length) return endTour();
+  showTourStep();
+}
+function endTour() {
+  clearTourHl();
+  document.getElementById("tourLayer").classList.add("hidden");
+  try { localStorage.setItem("aisb_wizard_tour_done", "1"); } catch {}
+}
+window.addEventListener("resize", () => { if (!document.getElementById("tourLayer").classList.contains("hidden")) showTourStep(); });
+
 renderConfigFields();
 renderIdentityPreview();
-loadTemplates(true);
+renderMountQa();
+renderSrcChoices();
+renderSummary();
+(function initEntry() {
+  const m = new URLSearchParams(location.search).get("mode");
+  loadTemplates(true).then(() => {
+    if (m === "quick") { openEntry(); chooseMode("quick"); }
+    else if (m === "guided" || m === "expert") chooseMode(m);
+    else openEntry();
+  });
+})();
 </script>
 </body>
 </html>

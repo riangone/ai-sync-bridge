@@ -44,6 +44,7 @@ from app.routers.bridge import admin_dep, resolve_human_principal
 router = APIRouter(tags=["bridge-onboarding"])
 
 _WIZARD_HTML_PATH = Path(__file__).resolve().parent.parent / "static" / "onboarding.html"
+_POC_HTML_PATH = Path(__file__).resolve().parent.parent / "static" / "poc-demo.html"
 
 
 def _optional_admin(request: Request, bridge: BridgeRuntime = Depends(get_bridge)) -> Principal | None:
@@ -115,6 +116,14 @@ def onboarding_page():
     if not _WIZARD_HTML_PATH.exists():
         raise HTTPException(status_code=404, detail="onboarding UI not found")
     return HTMLResponse(_WIZARD_HTML_PATH.read_text(encoding="utf-8"))
+
+
+@router.get("/poc-demo", response_class=HTMLResponse, include_in_schema=False)
+def poc_demo_page():
+    """顧客向けの反復可能な PoC 演習ページ。状態はブラウザ内だけに保存する。"""
+    if not _POC_HTML_PATH.exists():
+        raise HTTPException(status_code=404, detail="PoC demo UI not found")
+    return HTMLResponse(_POC_HTML_PATH.read_text(encoding="utf-8"))
 
 
 @router.get("/api/bridge/onboarding/templates")
