@@ -280,8 +280,16 @@
   border-left: 4px solid #8a929e;
   white-space: pre-wrap;
 }
+/* タブが複数行に折り返しても入力欄が画面外に出ないよう、
+   固定の calc(100vh - 220px) ではなく #aisb-body の残り高さに合わせる。 */
+.aisb-panel-pane[data-panel="chat"] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 #aisb-chat-log {
-  height: calc(100vh - 220px);
+  flex: 1;
+  min-height: 120px;
   overflow-y: auto;
   margin-bottom: 8px;
 }

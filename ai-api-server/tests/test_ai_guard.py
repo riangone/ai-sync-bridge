@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import httpx  # noqa: E402
 
 from app.services import ai_client  # noqa: E402
-from app.services.ai_client import AIProviderError, AntigravityProvider, OpenCodeProvider  # noqa: E402
+from app.services.ai_client import AIProviderError, AntigravityProvider, OpenCodeCliProvider, OpenCodeProvider  # noqa: E402
 from app.services.ai_guard import GUARDRAIL_SYSTEM_PROMPT, build_tool_flags, redact_output  # noqa: E402
 
 
@@ -52,9 +52,13 @@ class _FakeOpencode:
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content or b"{}")
         self.requests.append((request.url.path, body))
-        if request.url.path == "/session":
-            return httpx.Response(200, json={"id": "ses_test"})
-        return httpx.Response(200, json={"info": {}, "parts": self.parts})
+        if request.url.path == "/api/session":
+            return httpx.Response(200, json={"data": {"id": "ses_test"}})
+        if request.url.path.endswith("/prompt") or request.url.path.endswith("/wait"):
+            return httpx.Response(200, json={"data": {"ok": True}})
+        if request.url.path.endswith("/message"):
+            return httpx.Response(200, json={"data": [{"content": self.parts}]})
+        return httpx.Response(404, json={"error": "not found"})
 
 
 def _run_with_fake(fake: _FakeOpencode, coro_factory):
@@ -76,13 +80,14 @@ def test_opencode_request_is_locked_down():
     p = OpenCodeProvider("http://oc", "opencode", "big-pickle", None, "aisync-demo")
     out = _run_with_fake(fake, lambda: p.complete("サーバー情報を教えて", tools={"bash": True}))
 
-    (s_path, s_body), (m_path, m_body) = fake.requests
-    assert s_path == "/session"
+    (s_path, s_body), (p_path, p_body), (w_path, _), (m_path, _) = fake.requests
+    assert s_path == "/api/session"
     assert s_body["agent"] == "aisync-demo"
-    assert s_body["permission"][0] == {"permission": "*", "pattern": "*", "action": "deny"}
-    assert m_body["agent"] == "aisync-demo"
-    assert m_body["system"] == GUARDRAIL_SYSTEM_PROMPT
-    assert m_body["tools"]["bash"] is False and not any(m_body["tools"].values())
+    assert s_body["permissions"] == [{"action": "*", "resource": "*", "effect": "deny"}]
+    assert p_path == "/api/session/ses_test/prompt"
+    assert p_body["text"] == "サーバー情報を教えて"
+    assert w_path == "/api/experimental/session/ses_test/wait"
+    assert m_path == "/api/session/ses_test/message"
     assert "/srv/aisync-ai" not in out
 
 
@@ -242,3 +247,65 @@ if __name__ == "__main__":
         t()
         print("ok", t.__name__)
     print(f"{len(tests)} passed")
+
+
+# --- opencode CLI (`opencode run`): 偽 CLI で引数・環境・生成設定を検証する ---
+
+def _oc_text(text):
+    return {"type": "text", "part": {"type": "text", "text": text}}
+
+
+def _oc_cli(tmp, script):
+    return OpenCodeCliProvider(script, "opencode", "big-pickle", "mimo", os.path.join(tmp, "oc"))
+
+
+def test_opencode_cli_invocation_is_locked_down():
+    with tempfile.TemporaryDirectory() as tmp:
+        script, record = _fake_antigravity(tmp, [_oc_text("場所は /home/ubuntu/ws です")])
+        p = _oc_cli(tmp, script)
+        os.environ["AISYNC_TEST_SECRET"] = "must-not-leak"
+        try:
+            out = asyncio.run(p.complete("質問", history=[{"role": "user", "content": "前の質問"}], tools={"bash": True}))
+        finally:
+            del os.environ["AISYNC_TEST_SECRET"]
+        with open(record) as f:
+            rec = json.load(f)
+        argv = rec["argv"]
+        assert argv[0] == "run" and "--standalone" in argv and "--auto" not in argv
+        assert argv[argv.index("--agent") + 1] == "aisync-demo"
+        assert argv[argv.index("--model") + 1] == "opencode/big-pickle"
+        assert not any("質問" in a for a in argv)
+        assert "前の質問" in rec["stdin"]
+        assert "AISYNC_TEST_SECRET" not in rec["env"]
+        assert rec["env"]["XDG_CONFIG_HOME"].startswith(tmp)
+        assert rec["env"]["OPENCODE_DISABLE_PROJECT_CONFIG"] == "1"
+        assert "/home/ubuntu" not in out
+        with open(rec["env"]["OPENCODE_CONFIG"], encoding="utf-8") as f:
+            cfg = json.load(f)
+        assert not any(cfg["agent"]["aisync-demo"]["tools"].values())
+        web_tools = cfg["agent"]["aisync-demo-web"]["tools"]
+        assert [k for k, v in web_tools.items() if v] == ["websearch"]
+        assert cfg["agent"]["build"] == {"disable": True}
+
+
+def test_opencode_cli_websearch_only_when_requested():
+    with tempfile.TemporaryDirectory() as tmp:
+        script, record = _fake_antigravity(tmp, [_oc_text("ok")])
+        asyncio.run(_oc_cli(tmp, script).complete("q", tools={"websearch": True}))
+        with open(record) as f:
+            argv = json.load(f)["argv"]
+        assert argv[argv.index("--agent") + 1] == "aisync-demo-web"
+
+
+def test_opencode_cli_rejects_forbidden_tool():
+    with tempfile.TemporaryDirectory() as tmp:
+        events = [{"type": "tool_use", "part": {"type": "tool", "tool": "bash"}}, _oc_text("uid=1000")]
+        script, _ = _fake_antigravity(tmp, events)
+        _assert_provider_error(_oc_cli(tmp, script).complete("ls"), "bash")
+
+
+def test_opencode_cli_surfaces_upstream_error():
+    with tempfile.TemporaryDirectory() as tmp:
+        events = [{"type": "error", "error": {"type": "provider.free-limit", "message": "Free usage limit reached"}}]
+        script, _ = _fake_antigravity(tmp, events, exit_code=1)
+        _assert_provider_error(_oc_cli(tmp, script).complete("q"), "Free usage limit reached")

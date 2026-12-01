@@ -202,33 +202,29 @@ class GeminiProvider(AiProvider):
 
 
 class OpenCodeProvider(AiProvider):
-    """ローカル OpenCode CLI サーバー (`opencode serve`, 既定 localhost:4096) を叩くプロバイダ。
+    """ローカル OpenCode CLI サーバー (`opencode serve` v2 API, 既定 localhost:4096) を叩くプロバイダ。
 
-    注意: 実際の OpenCode サーバーAPIは `/chat` のような単純なチャットエンドポイントを
-    公開していない（誤って想定していた旧実装は `/doc` の OpenAPI 定義で未定義と判明し、
-    実際にはSPAのcatch-allルートにフォールバックしHTMLが返っていた＝サイレント破損）。
-    実APIは「セッション作成 → セッションにメッセージ投稿 → parts配列からtext partを抽出」
-    という3段階の流れになっている（`GET /doc` で確認済み）:
-      POST /session                              -> {"id": "ses_..."}
-      POST /session/{sessionID}/message
-           body: {"model": {"providerID","modelID"}, "parts": [{"type":"text","text":...}]}
-           -> {"info": AssistantMessage, "parts": [Part, ...]}
-    会話履歴(history)はこちら側(demo_data.py)のセッション管理と別物なので、
-    OpenCode側にも二重にセッションを持たせず、呼び出しごとに使い捨てセッションを
-    作成し、history をプロンプト先頭に文脈として埋め込む設計にした。
+    opencode v2.2+ は Basic 認証 (`OPENCODE_SERVER_PASSWORD`) と v2 API を使う:
+      POST /api/session                              -> {"data": {"id": "ses_..."}}
+      POST /api/session/{sessionID}/prompt           -> {"data": {...}}
+      POST /api/experimental/session/{sessionID}/wait -> 204
+      GET  /api/session/{sessionID}/message?type=assistant -> {"data": [{"content": [...], "error": ...}]}
+    呼び出しごとに使い捨てセッションを作成し、history をプロンプト先頭に文脈として埋め込む。
     """
     name = "opencode"
     embedder_id = "ngram-hash-64"  # embed() は MockProvider へ委譲している
     supports_web_search = True
 
-    # セッション単位の権限: 全ツール deny、websearch のみ allow (後勝ち評価)。
-    # opencode 側設定(ops/opencode/aisync-opencode.json)でも deny 済みだが二重に塞ぐ。
-    _SESSION_PERMISSION = [
-        {"permission": "*", "pattern": "*", "action": "deny"},
-        {"permission": "websearch", "pattern": "*", "action": "allow"},
-    ]
-
-    def __init__(self, endpoint: str, provider_id: str, model_id: str, vision_model_id: str | None = None, agent: str = "aisync-demo"):
+    def __init__(
+        self,
+        endpoint: str,
+        provider_id: str,
+        model_id: str,
+        vision_model_id: str | None = None,
+        agent: str = "aisync-demo",
+        username: str = "opencode",
+        password: str | None = None,
+    ):
         # 既定モデル(model_id)はテキスト専用のことが多いため vision_model_id を別枠で持つ。
         # 未指定(None)の場合は complete_vision() 自体を非サポート扱いにする(誤って
         # テキスト専用モデルに画像を送って静かに無視されるより、明示的に弾く方が安全)。
@@ -241,15 +237,71 @@ class OpenCodeProvider(AiProvider):
         # 既定の build エージェント(bash等フル装備)を絶対に使わないよう常に明示する。
         # 設定が読み込まれていない opencode に繋いだ場合はエージェント不明で失敗する(fail closed)。
         self.agent = agent
+        self._auth = (username, password) if password else None
 
-    def _session_body(self) -> dict:
-        return {"title": "aisync-demo", "agent": self.agent, "permission": self._SESSION_PERMISSION}
+    def _session_body(self, model_id: str, tools: dict[str, bool] | None = None) -> dict:
+        flags = build_tool_flags(tools)
+        permissions = [{"action": "*", "resource": "*", "effect": "deny"}]
+        if flags.get("websearch"):
+            permissions.append({"action": "websearch", "resource": "*", "effect": "allow"})
+        return {
+            "title": "aisync-demo",
+            "agent": self.agent,
+            "model": {"providerID": self.provider_id, "id": model_id},
+            "permissions": permissions,
+        }
 
     def _assert_no_forbidden_tool_use(self, parts: list[dict]) -> None:
         """許可外ツールが1つでも実行されていたら応答ごと破棄する(設定が効いていない異常系の検知)。"""
         for p in parts:
-            if p.get("type") == "tool" and p.get("tool") not in ("websearch",):
-                raise AIProviderError(self.name, f"許可されていないツール実行を検知したため応答を破棄しました: {p.get('tool')}")
+            ptype = str(p.get("type") or "")
+            if ptype == "tool" or ptype.startswith("tool-"):
+                tool_name = p.get("tool") or p.get("name")
+                if tool_name not in ("websearch",):
+                    raise AIProviderError(self.name, f"許可されていないツール実行を検知したため応答を破棄しました: {tool_name}")
+
+    async def _run_session(self, model_id: str, prompt_body: dict, tools: dict[str, bool] | None = None) -> str:
+        try:
+            async with httpx.AsyncClient(timeout=120, auth=self._auth) as client:
+                session_resp = await client.post(
+                    f"{self.endpoint}/api/session",
+                    json=self._session_body(model_id, tools),
+                )
+                session_resp.raise_for_status()
+                session_id = session_resp.json()["data"]["id"]
+
+                prompt_resp = await client.post(
+                    f"{self.endpoint}/api/session/{session_id}/prompt",
+                    json=prompt_body,
+                )
+                prompt_resp.raise_for_status()
+
+                wait_resp = await client.post(f"{self.endpoint}/api/experimental/session/{session_id}/wait")
+                wait_resp.raise_for_status()
+
+                msg_resp = await client.get(
+                    f"{self.endpoint}/api/session/{session_id}/message",
+                    params={"type": "assistant"},
+                )
+                msg_resp.raise_for_status()
+                messages = msg_resp.json().get("data") or []
+                if not messages:
+                    raise AIProviderError(self.name, "assistant message not returned")
+
+                msg = messages[0]
+                error = msg.get("error")
+                if error:
+                    message = (error.get("message") if isinstance(error, dict) else None) or str(error)
+                    raise AIProviderError(self.name, message)
+
+                parts = msg.get("content") or []
+                self._assert_no_forbidden_tool_use(parts)
+                text = "".join(p.get("text", "") for p in parts if p.get("type") == "text")
+                return redact_output(text) or "[opencode-empty-response]"
+        except AIProviderError:
+            raise
+        except Exception as exc:
+            raise AIProviderError(self.name, exc) from exc
 
     async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
         """tools: {"websearch": true} のように明示指定すると、そのツールだけを有効化する。
@@ -257,84 +309,405 @@ class OpenCodeProvider(AiProvider):
         未指定時は全ツール無効(旧実装は「未指定=全ツール利用可」で、チャットから実サーバーの
         bash が実行された。2026-10-26 インシデント)。"""
         full_prompt = _prompt_with_history(prompt, history)
+        return await self._run_session(self.model_id, {"text": full_prompt}, tools=tools)
+
+    async def complete_vision(self, prompt: str, image_bytes: bytes, mime: str) -> str:
+        """画像を FileAttachment(uri=data URL) として添付し、vision対応モデルに問い合わせる。"""
+        if not self.vision_model_id:
+            raise NotImplementedError(
+                "OPENCODE_VISION_MODEL_ID が未設定のため画像入力に対応できません"
+            )
+        data_url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
+        return await self._run_session(
+            self.vision_model_id,
+            {"text": prompt, "files": [{"uri": data_url}]},
+            tools=None,
+        )
+
+    async def embed(self, text: str) -> list[float]:
+        # OpenCodeサーバーは埋め込み専用APIを公開していないため、
+        # 3段階フォールバック(仕様8.2)の末端である n-gram 擬似埋め込みに委譲する。
+        return await MockProvider().embed(text)
+
+
+class OpenCodeCliProvider(AiProvider):
+    """ローカルの `opencode run --standalone` CLI をヘッドレス実行するプロバイダ。
+
+    `OPENCODE_CONFIG` でツール無し・安全プロンプト付きの専用エージェント設定(aisync-opencode.json)を
+    読み込み、`--agent aisync-demo` を明示する。プロンプトは stdin 経由で渡し、
+    JSON イベントストリームで許可外ツール実行を検知したら即座に打ち切る。
+    """
+    name = "opencode-cli"
+    embedder_id = "ngram-hash-64"
+    supports_web_search = True
+    _ENV_KEYS = ("HOME", "USER", "PATH", "LANG")
+    _STREAM_LINE_LIMIT = 8 * 1024 * 1024
+
+    def __init__(
+        self,
+        binary: str,
+        config_path: str,
+        provider_id: str,
+        model_id: str,
+        vision_model_id: str | None = None,
+        agent: str = "aisync-demo",
+        workdir: str = "~/.cache/aisync-opencode-cli",
+        timeout: float = 90,
+        max_concurrency: int = 2,
+        max_calls_per_hour: int = 120,
+    ):
+        self.binary = binary
+        self.config_path = config_path
+        self.provider_id = provider_id
+        self.model_id = model_id
+        self.vision_model_id = vision_model_id
+        self.supports_vision = bool(vision_model_id)
+        self.agent = agent
+        self.workdir = os.path.expanduser(workdir)
+        self.timeout = timeout
+        self.max_calls_per_hour = max_calls_per_hour
+        self._semaphore = asyncio.Semaphore(max_concurrency)
+        self._recent_calls: deque[float] = deque()
+        Path(self.workdir).mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    def _reserve_call(self) -> None:
+        now = time.monotonic()
+        while self._recent_calls and now - self._recent_calls[0] > 3600:
+            self._recent_calls.popleft()
+        if len(self._recent_calls) >= self.max_calls_per_hour:
+            raise AIProviderError(self.name, "1時間あたりの呼び出し上限に達しました")
+        self._recent_calls.append(now)
+
+    async def _read_events(self, stdout: asyncio.StreamReader, allowed_tools: frozenset[str]) -> tuple[str, str | None]:
+        chunks: list[str] = []
+        error_msg: str | None = None
+        async for line in stdout:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            etype = str(event.get("type") or "")
+            part = event.get("part") if isinstance(event.get("part"), dict) else {}
+            ptype = str(part.get("type") or "")
+            if etype == "text" and isinstance(part.get("text"), str):
+                chunks.append(part["text"])
+            elif etype == "error":
+                err = event.get("error") or event.get("message") or part
+                error_msg = (err.get("message") if isinstance(err, dict) else None) or str(err)
+            elif etype.startswith("tool") or ptype == "tool" or ptype.startswith("tool-"):
+                tool_name = part.get("tool") or part.get("name") or event.get("tool") or "unknown"
+                if tool_name not in allowed_tools:
+                    raise AIProviderError(
+                        self.name,
+                        f"許可されていないツール実行を検知したため応答を破棄しました: {tool_name}",
+                    )
+        return "".join(chunks), error_msg
+
+    async def _run(
+        self,
+        prompt: str,
+        model_id: str,
+        allow_web: bool = False,
+        attach_file: Path | None = None,
+    ) -> str:
+        if not os.path.isfile(self.config_path):
+            raise AIProviderError(self.name, f"OPENCODE_CLI_CONFIG が見つかりません: {self.config_path}")
+
+        cmd = [
+            self.binary,
+            "run",
+            "--standalone",
+            "--format", "json",
+            "--archived",
+            "--agent", self.agent,
+            "--model", f"{self.provider_id}/{model_id}",
+        ]
+        if attach_file is not None:
+            cmd.extend(["--file", str(attach_file)])
+
+        env = {k: os.environ[k] for k in self._ENV_KEYS if k in os.environ}
+        env["OPENCODE_CONFIG"] = self.config_path
+
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=self.workdir,
+            env=env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=self._STREAM_LINE_LIMIT,
+            start_new_session=True,
+        )
+        allowed_tools = frozenset({"websearch"}) if allow_web else frozenset()
+
+        async def communicate() -> tuple[str, str | None, bytes]:
+            proc.stdin.write(prompt.encode("utf-8"))
+            await proc.stdin.drain()
+            proc.stdin.close()
+            stderr_task = asyncio.create_task(proc.stderr.read())
+            try:
+                text, error_msg = await self._read_events(proc.stdout, allowed_tools)
+                await proc.wait()
+                return text, error_msg, await stderr_task
+            finally:
+                stderr_task.cancel()
+
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
-                session_resp = await client.post(f"{self.endpoint}/session", json=self._session_body())
-                session_resp.raise_for_status()
-                session_id = session_resp.json()["id"]
+            text, error_msg, stderr = await asyncio.wait_for(communicate(), timeout=self.timeout)
+        except asyncio.TimeoutError as exc:
+            raise AIProviderError(self.name, f"{self.timeout:.0f}秒以内に応答がありませんでした") from exc
+        finally:
+            if proc.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                await proc.wait()
 
-                body: dict = {
-                    "model": {"providerID": self.provider_id, "modelID": self.model_id},
-                    "agent": self.agent,
-                    "system": GUARDRAIL_SYSTEM_PROMPT,
-                    "tools": build_tool_flags(tools),
-                    "parts": [{"type": "text", "text": full_prompt}],
-                }
+        if error_msg:
+            raise AIProviderError(self.name, redact_output(error_msg)[:500])
+        if proc.returncode != 0 or not text.strip():
+            detail = stderr.decode("utf-8", "replace").strip() or f"exit={proc.returncode}"
+            raise AIProviderError(self.name, redact_output(detail)[:500])
+        return redact_output(text)
 
-                msg_resp = await client.post(
-                    f"{self.endpoint}/session/{session_id}/message",
-                    json=body,
-                )
-                msg_resp.raise_for_status()
-                msg_json = msg_resp.json()
-                # HTTPは200でも、上流(opencode Zen)のモデル側エラー(無料枠終了401等)は
-                # info.error に埋め込まれて返ってくる仕様(2026-08-21実地確認)。ここを
-                # 見ないと「エラーなのに空文字列成功扱い」でサイレント失敗する。
-                error = (msg_json.get("info") or {}).get("error")
-                if error:
-                    message = (error.get("data") or {}).get("message") or error.get("name") or str(error)
-                    raise AIProviderError(self.name, message)
-                parts = msg_json.get("parts", [])
-                self._assert_no_forbidden_tool_use(parts)
-                text = "".join(p.get("text", "") for p in parts if p.get("type") == "text")
-                return redact_output(text) or "[opencode-empty-response]"
+    async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
+        self._reserve_call()
+        allow_web = build_tool_flags(tools)["websearch"]
+        try:
+            async with self._semaphore:
+                return await self._run(_prompt_with_history(prompt, history), self.model_id, allow_web=allow_web)
         except AIProviderError:
             raise
         except Exception as exc:
             raise AIProviderError(self.name, exc) from exc
 
     async def complete_vision(self, prompt: str, image_bytes: bytes, mime: str) -> str:
-        """画像を FilePart(type=file, url=data URL) として添付し、vision対応モデルに
-        問い合わせる(`GET /doc` の FilePartInput スキーマで url が data URL 可であることを
-        確認済み)。model_id ではなく vision_model_id を明示指定する(既定モデルは
-        capabilities.input.image=false のことが多く、画像を送っても無視されるため)。"""
         if not self.vision_model_id:
-            raise NotImplementedError(
-                "OPENCODE_VISION_MODEL_ID が未設定のため画像入力に対応できません"
-            )
-        data_url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
+            raise NotImplementedError("OPENCODE_VISION_MODEL_ID が未設定のため画像入力に対応できません")
+        self._reserve_call()
+        ext = ".png"
+        if mime in ("image/jpeg", "image/jpg"):
+            ext = ".jpg"
+        elif mime == "image/webp":
+            ext = ".webp"
+        elif mime == "image/gif":
+            ext = ".gif"
+        tmp_dir = Path(self.workdir) / ".tmp_ocr"
+        tmp_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tmp_file = tmp_dir / f"ocr_{os.getpid()}_{time.time_ns()}{ext}"
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
-                session_resp = await client.post(f"{self.endpoint}/session", json=self._session_body())
-                session_resp.raise_for_status()
-                session_id = session_resp.json()["id"]
+            tmp_file.write_bytes(image_bytes)
+            async with self._semaphore:
+                return await self._run(prompt, self.vision_model_id, allow_web=False, attach_file=tmp_file)
+        except AIProviderError:
+            raise
+        except Exception as exc:
+            raise AIProviderError(self.name, exc) from exc
+        finally:
+            with contextlib.suppress(OSError):
+                if tmp_file.exists():
+                    tmp_file.unlink()
 
-                msg_resp = await client.post(
-                    f"{self.endpoint}/session/{session_id}/message",
-                    json={
-                        "model": {"providerID": self.provider_id, "modelID": self.vision_model_id},
-                        "agent": self.agent,
-                        "system": GUARDRAIL_SYSTEM_PROMPT,
-                        "tools": build_tool_flags(None),
-                        "parts": [
-                            {"type": "file", "mime": mime, "url": data_url},
-                            {"type": "text", "text": prompt},
-                        ],
-                    },
+    async def embed(self, text: str) -> list[float]:
+        return await MockProvider().embed(text)
+
+
+class OpenCodeCliProvider(AiProvider):
+    """`opencode run` CLI を呼び出しごとにヘッドレス実行するプロバイダ (opencode v2.2+)。
+
+    `opencode serve`(aisync-ai 沙盒ユーザー)の Zen 無料枠が冷却中でも、API サーバーと同じ
+    ユーザーの CLI 状態で無料枠を使えるようにするためのもの。OS レベルの隔離が無い分、次を必ず重ねる:
+      1. XDG_CONFIG_HOME/OPENCODE_CONFIG を専用ディレクトリに向け、ユーザーのグローバル設定
+         (フル装備の build エージェント・MCP・プラグイン)を一切読ませない。プロジェクト設定も無効化。
+      2. ツール無しの専用エージェント(websearch 要求時のみ websearch だけ許可)を --agent で常に明示する。
+         エージェントが無ければ CLI はエラー終了する(fail closed)。
+      3. --standalone で私設サーバーを使う(ユーザーの常駐 `opencode serve --service` には繋がない)。
+      4. JSON イベントで許可外ツールを検知した時点でプロセスグループごと止めて応答を破棄する。
+      5. 環境変数は最小限、cwd は空の作業ディレクトリ、プロンプトは stdin で渡す。
+    --auto(権限の自動承認)は絶対に付けないこと。
+    """
+    name = "opencode-cli"
+    embedder_id = "ngram-hash-64"  # opencode(serve) と同じ。切り替えても再埋め込み不要
+    supports_web_search = True
+
+    _AGENT = "aisync-demo"
+    _WEB_AGENT = "aisync-demo-web"
+    _WEB_TOOL = "websearch"
+    _ENV_KEYS = ("HOME", "USER", "PATH", "LANG")
+    _STREAM_LINE_LIMIT = 8 * 1024 * 1024
+    _BASE_CONFIG = Path(__file__).resolve().parents[3] / "ops" / "opencode" / "aisync-opencode.json"
+
+    def __init__(self, binary: str, provider_id: str, model_id: str, vision_model_id: str | None,
+                 workdir: str, timeout: float = 120, max_concurrency: int = 2, max_calls_per_hour: int = 120):
+        self.binary = binary
+        self.provider_id = provider_id
+        self.model_id = model_id
+        self.vision_model_id = vision_model_id
+        self.supports_vision = bool(vision_model_id)
+        self.workdir = Path(workdir)
+        self.timeout = timeout
+        self.max_calls_per_hour = max_calls_per_hour
+        self._semaphore = asyncio.Semaphore(max_concurrency)
+        self._recent_calls: deque[float] = deque()
+        self._config_home = self.workdir / "config"
+        self._config_file = self._config_home / "opencode" / "opencode.json"
+        self._cwd = self.workdir / "work"
+        self._write_config()
+
+    def _write_config(self) -> None:
+        """ops/opencode/aisync-opencode.json を元に、websearch 無し/有りの2エージェントを生成する。"""
+        config = json.loads(self._BASE_CONFIG.read_text(encoding="utf-8"))
+        base_agent = config["agent"][self._AGENT]
+        no_web = json.loads(json.dumps(base_agent))
+        no_web["tools"] = {k: False for k in no_web.get("tools", {})} | {self._WEB_TOOL: False}
+        no_web["permission"] = dict(no_web.get("permission", {}), websearch="deny")
+        web = json.loads(json.dumps(base_agent))
+        web["tools"] = {k: False for k in web.get("tools", {})} | {self._WEB_TOOL: True}
+        web["permission"] = dict(web.get("permission", {}), websearch="allow")
+        config["agent"][self._AGENT] = no_web
+        config["agent"][self._WEB_AGENT] = web
+        for name in ("build", "plan", "general", "explore"):
+            config["agent"][name] = {"disable": True}
+        config["default_agent"] = self._AGENT
+
+        self.workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self._cwd.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self._config_file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tmp = self._config_file.with_name(f".opencode.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(config, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, self._config_file)
+
+    def _env(self) -> dict[str, str]:
+        env = {k: os.environ[k] for k in self._ENV_KEYS if k in os.environ}
+        env.update({
+            "XDG_CONFIG_HOME": str(self._config_home),
+            "OPENCODE_CONFIG": str(self._config_file),
+            "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+            "OPENCODE_DISABLE_CLAUDE_CODE": "1",
+            "OPENCODE_DISABLE_AUTOUPDATE": "1",
+            "OPENCODE_DISABLE_LSP_DOWNLOAD": "1",
+        })
+        return env
+
+    def _reserve_call(self) -> None:
+        now = time.monotonic()
+        while self._recent_calls and now - self._recent_calls[0] > 3600:
+            self._recent_calls.popleft()
+        if len(self._recent_calls) >= self.max_calls_per_hour:
+            raise AIProviderError(self.name, "1時間あたりの呼び出し上限に達しました")
+        self._recent_calls.append(now)
+
+    async def _read_events(self, stdout: asyncio.StreamReader, allowed_tools: frozenset[str]) -> tuple[str, str | None]:
+        """JSON イベントを順に読み、テキストを連結する。許可外ツールを見つけた時点で打ち切る。"""
+        texts: list[str] = []
+        error: str | None = None
+        async for line in stdout:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            etype = str(event.get("type") or "")
+            part = event.get("part") or {}
+            ptype = str(part.get("type") or "")
+            if etype.startswith("tool") or ptype == "tool" or ptype.startswith("tool-"):
+                tool_name = part.get("tool") or part.get("name")
+                if tool_name not in allowed_tools:
+                    raise AIProviderError(
+                        self.name, f"許可されていないツール実行を検知したため応答を破棄しました: {tool_name}"
+                    )
+            elif etype == "text" and ptype == "text":
+                texts.append(part.get("text") or "")
+            elif etype == "error":
+                err = event.get("error") or {}
+                error = (err.get("message") if isinstance(err, dict) else None) or str(err)
+        return "".join(texts), error
+
+    async def _run(self, prompt: str, model_id: str, agent: str, allowed_tools: frozenset[str],
+                   files: list[str] | None = None) -> str:
+        args = [
+            self.binary, "run", "--standalone", "--format", "json",
+            "--agent", agent,
+            "--model", f"{self.provider_id}/{model_id}",
+            "--archived", "--title", "aisync-demo",
+        ]
+        for f in files or []:
+            args += ["--file", f]
+        proc = await asyncio.create_subprocess_exec(
+            *args,
+            cwd=str(self._cwd),
+            env=self._env(),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=self._STREAM_LINE_LIMIT,
+            start_new_session=True,
+        )
+
+        async def communicate() -> tuple[str, str | None, bytes]:
+            proc.stdin.write(prompt.encode("utf-8"))
+            await proc.stdin.drain()
+            proc.stdin.close()
+            stderr_task = asyncio.create_task(proc.stderr.read())
+            try:
+                text, error = await self._read_events(proc.stdout, allowed_tools)
+                await proc.wait()
+                return text, error, await stderr_task
+            finally:
+                stderr_task.cancel()
+
+        try:
+            text, error, stderr = await asyncio.wait_for(communicate(), timeout=self.timeout)
+        except asyncio.TimeoutError as exc:
+            raise AIProviderError(self.name, f"{self.timeout:.0f}秒以内に応答がありませんでした") from exc
+        finally:
+            if proc.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                await proc.wait()
+
+        if error or proc.returncode != 0 or not text.strip():
+            detail = error or stderr.decode("utf-8", "replace").strip() or f"exit={proc.returncode}"
+            raise AIProviderError(self.name, redact_output(detail)[:500])
+        return redact_output(text)
+
+    async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
+        """tools に {"websearch": true} を明示した場合のみ Web 検索を許可する。他は常に無効。"""
+        self._reserve_call()
+        allow_web = build_tool_flags(tools)["websearch"]
+        try:
+            async with self._semaphore:
+                return await self._run(
+                    _prompt_with_history(prompt, history),
+                    self.model_id,
+                    self._WEB_AGENT if allow_web else self._AGENT,
+                    frozenset({self._WEB_TOOL}) if allow_web else frozenset(),
                 )
-                msg_resp.raise_for_status()
-                parts = msg_resp.json().get("parts", [])
-                self._assert_no_forbidden_tool_use(parts)
-                text = "".join(p.get("text", "") for p in parts if p.get("type") == "text")
-                return redact_output(text) or "[opencode-empty-response]"
         except AIProviderError:
             raise
         except Exception as exc:
             raise AIProviderError(self.name, exc) from exc
 
+    async def complete_vision(self, prompt: str, image_bytes: bytes, mime: str) -> str:
+        """画像を作業ディレクトリ内の一時ファイルに書き出し --file で添付する(ツールは使わせない)。"""
+        if not self.vision_model_id:
+            raise NotImplementedError("OPENCODE_VISION_MODEL_ID が未設定のため画像入力に対応できません")
+        self._reserve_call()
+        ext = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}.get(mime, ".png")
+        tmp_dir = self.workdir / "tmp"
+        tmp_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tmp_file = tmp_dir / f"img_{os.getpid()}_{time.time_ns()}{ext}"
+        try:
+            tmp_file.write_bytes(image_bytes)
+            async with self._semaphore:
+                return await self._run(prompt, self.vision_model_id, self._AGENT, frozenset(), [str(tmp_file)])
+        except AIProviderError:
+            raise
+        except Exception as exc:
+            raise AIProviderError(self.name, exc) from exc
+        finally:
+            with contextlib.suppress(OSError):
+                tmp_file.unlink()
+
     async def embed(self, text: str) -> list[float]:
-        # OpenCodeサーバーは埋め込み専用APIを公開していないため、
-        # 3段階フォールバック(仕様8.2)の末端である n-gram 擬似埋め込みに委譲する。
         return await MockProvider().embed(text)
 
 
@@ -651,6 +1024,30 @@ def build_ai_provider(settings: Settings) -> AiProvider:
         return OpenAIProvider(settings.openai_api_key)
     if settings.ai_provider == "gemini" and settings.gemini_api_key:
         return GeminiProvider(settings.gemini_api_key)
+    if settings.ai_provider == "opencode-cli":
+        return OpenCodeCliProvider(
+            settings.opencode_binary,
+            settings.opencode_provider_id,
+            settings.opencode_model_id,
+            settings.opencode_vision_model_id,
+            settings.opencode_cli_workdir,
+            settings.opencode_cli_timeout,
+            settings.antigravity_max_concurrency,
+            settings.antigravity_max_calls_per_hour,
+        )
+    if settings.ai_provider == "opencode-cli":
+        return OpenCodeCliProvider(
+            settings.opencode_cli_binary,
+            settings.opencode_cli_config,
+            settings.opencode_provider_id,
+            settings.opencode_model_id,
+            settings.opencode_vision_model_id,
+            settings.opencode_agent,
+            settings.opencode_cli_workdir,
+            settings.opencode_cli_timeout,
+            settings.opencode_cli_max_concurrency,
+            settings.opencode_cli_max_calls_per_hour,
+        )
     if settings.ai_provider == "opencode":
         return OpenCodeProvider(
             settings.opencode_endpoint,
@@ -658,5 +1055,7 @@ def build_ai_provider(settings: Settings) -> AiProvider:
             settings.opencode_model_id,
             settings.opencode_vision_model_id,
             settings.opencode_agent,
+            settings.opencode_username,
+            settings.opencode_password,
         )
     return MockProvider()

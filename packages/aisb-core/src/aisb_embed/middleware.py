@@ -72,7 +72,7 @@ def script_files(profile: EmbedProfile) -> list[str]:
 
 
 def _build_injection(prefix: str, files: list[str], ai_notice: dict[str, str] | None = None) -> str:
-    script_tags = "\n".join(f'<script src="{prefix}/aisb-embed/static/{f}" defer></script>' for f in files)
+    script_tags = "\n".join(f'<script src="{prefix}/aisb-embed/static/{f}?v=pre-a2a-2" defer></script>' for f in files)
     # config-base.js側(LEGACY_ORIGIN組み立て)・ui-base.js側(sidebar.css読み込み)が
     # 参照する、このページが公開されている外部パスプレフィックス。
     # 文字列中の </script> でタグが閉じないよう "<" をエスケープする。
