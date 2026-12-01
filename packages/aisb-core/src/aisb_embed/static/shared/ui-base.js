@@ -82,7 +82,7 @@ window.AISB.uiBase = (function () {
 
     const linkEl = document.createElement("link");
     linkEl.rel = "stylesheet";
-    linkEl.href = (window.AISB_BASE_PATH || "") + "/aisb-embed/static/sidebar.css";
+    linkEl.href = (window.AISB_BASE_PATH || "") + "/aisb-embed/static/sidebar.css?v=pre-a2a-2";
     shadow.appendChild(linkEl);
 
     const root = document.createElement("div");

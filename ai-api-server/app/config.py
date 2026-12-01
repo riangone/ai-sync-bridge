@@ -17,7 +17,7 @@ class Settings(BaseModel):
     demo_mode: bool = os.getenv("AISB_DEMO_MODE", "true").lower() == "true"
 
     # マルチAIプロバイダ抽象化 (8.2)
-    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|antigravity|openai|gemini|openai_compat|vllm|ollama
+    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|opencode-cli|antigravity|openai|gemini|openai_compat|vllm|ollama
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY")
 
@@ -33,9 +33,9 @@ class Settings(BaseModel):
     llm_vision_model: str | None = os.getenv("AISB_LLM_VISION_MODEL") or None
     llm_timeout: float = float(os.getenv("AISB_LLM_TIMEOUT", "120"))
 
-    # antigravity CLI。既定モデルは `antigravity models` の中で最も安い Flash の low。
+    # antigravity CLI。既定モデルは `antigravity models` の中で最も安い low モデル。
     antigravity_binary: str = os.getenv("ANTIGRAVITY_BINARY", os.path.expanduser("~/.local/bin/antigravity"))
-    antigravity_model: str = os.getenv("ANTIGRAVITY_MODEL", "gemini-3.8-flash-low")
+    antigravity_model: str = os.getenv("ANTIGRAVITY_MODEL", "gemini-4-neon-low")
     antigravity_workdir: str = os.getenv("ANTIGRAVITY_WORKDIR", os.path.expanduser("~/.cache/aisync-antigravity"))
     antigravity_timeout: float = float(os.getenv("ANTIGRAVITY_TIMEOUT", "90"))
     # 以下2つはインスタンス(プロセス)ごとの値。
@@ -82,6 +82,23 @@ class Settings(BaseModel):
     # ツール無し・安全プロンプト付きの専用エージェント名(ops/opencode/aisync-opencode.json で定義)。
     # 既定の build エージェントは bash/read 等を持つため、デモからは絶対に使わない(2026-10-26 インシデント)。
     opencode_agent: str = os.getenv("OPENCODE_AGENT", "aisync-demo")
+    # opencode v2.2+ は /api/* に Basic 認証を要求する (既定ユーザー名 opencode + OPENCODE_SERVER_PASSWORD)
+    opencode_username: str = os.getenv("OPENCODE_SERVER_USERNAME", "opencode")
+    opencode_password: str | None = os.getenv("OPENCODE_SERVER_PASSWORD") or None
+
+    # AISB_AI_PROVIDER=opencode-cli: serve を介さず `opencode run` を呼び出しごとに実行する。
+    # 2026-12-01: aisync-ai 側(serve)の Zen 無料枠が冷却中でも ubuntu 側 CLI は使えたため追加。
+    # 設定は workdir/config に隔離生成され、ユーザーのグローバル設定は読まない。
+    opencode_binary: str = os.getenv("OPENCODE_BINARY", os.path.expanduser("~/.opencode/bin/opencode"))
+    opencode_cli_binary: str = os.getenv("OPENCODE_CLI_BINARY", os.path.expanduser("~/.opencode/bin/opencode"))
+    opencode_cli_config: str = os.getenv(
+        "OPENCODE_CLI_CONFIG",
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "ops", "opencode", "aisync-opencode.json")),
+    )
+    opencode_cli_workdir: str = os.getenv("OPENCODE_CLI_WORKDIR", os.path.expanduser("~/.cache/aisync-opencode-cli"))
+    opencode_cli_timeout: float = float(os.getenv("OPENCODE_CLI_TIMEOUT", "120"))
+    opencode_cli_max_concurrency: int = int(os.getenv("OPENCODE_CLI_MAX_CONCURRENCY", "2"))
+    opencode_cli_max_calls_per_hour: int = int(os.getenv("OPENCODE_CLI_MAX_CALLS_PER_HOUR", "120"))
 
     # ベクトル検索エンジン選択 (8.3): sqlite-vec -> ann -> brute-force
     vector_backend: str = os.getenv("AISB_VECTOR_BACKEND", "brute-force")
