@@ -149,6 +149,17 @@ class Settings(BaseModel):
     # 拡張機能の ID は配布方法で変わるので形式で許可する
     cors_origin_regex: str = os.getenv("AISB_CORS_ORIGIN_REGEX", r"^chrome-extension://[a-p]{32}$")
 
+    # HTTP /mcp (Streamable HTTP)。DNS リバインディング対策で Origin を検査する。
+    # 未設定なら cors_origins を流用。Origin ヘッダの無い要求(IDE/CLI 等の非ブラウザ)は通す。
+    mcp_allowed_origins: list[str] = [
+        o.strip() for o in os.getenv("AISB_MCP_ALLOWED_ORIGINS", "").split(",") if o.strip()
+    ]
+    # Mcp-Session-Id の署名鍵。複数 worker で共有するため未設定ならデータディレクトリに生成して保存する。
+    mcp_session_secret: str = os.getenv("AISB_MCP_SESSION_SECRET", "")
+    mcp_session_ttl_seconds: int = int(os.getenv("AISB_MCP_SESSION_TTL", "86400"))
+    # true にすると initialize 以外で Mcp-Session-Id を必須にする(仕様どおりの厳格モード)
+    mcp_require_session: bool = os.getenv("AISB_MCP_REQUIRE_SESSION", "false").lower() in ("1", "true", "yes")
+
 
 @lru_cache
 def get_settings() -> Settings:

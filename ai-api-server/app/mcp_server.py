@@ -26,6 +26,13 @@ import sys
 import httpx
 
 PROTOCOL_VERSION = "2025-06-18"
+# 新しい順。stdio / HTTP の両方で使う
+SUPPORTED_VERSIONS = (PROTOCOL_VERSION, "2025-03-26", "2024-11-05")
+
+
+def negotiate_version(requested) -> str:
+    """クライアントの希望が対応版ならそれを、未対応なら最新版を返す(切断判断はクライアント側)。"""
+    return requested if requested in SUPPORTED_VERSIONS else PROTOCOL_VERSION
 SERVER_INFO = {"name": "aisb-bridge", "version": "0.1.0"}
 
 TOOLS = [
@@ -114,8 +121,8 @@ class BridgeMCP:
         if mid is None:  # 通知(notifications/initialized 等)には応答しない
             return None
         if method == "initialize":
-            client_ver = (msg.get("params") or {}).get("protocolVersion") or PROTOCOL_VERSION
-            return _ok(mid, {"protocolVersion": client_ver if client_ver <= PROTOCOL_VERSION else PROTOCOL_VERSION,
+            ver = negotiate_version((msg.get("params") or {}).get("protocolVersion"))
+            return _ok(mid, {"protocolVersion": ver,
                              "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO})
         if method == "ping":
             return _ok(mid, {})
