@@ -100,13 +100,19 @@ def _entity_from_cfg(e: dict) -> EntitySpec:
     )
 
 
+def _vector_namespace(store_path: str) -> str:
+    """共有ベクトルストア上の区画名。Bridge ごとに BridgeStore のパスは別なので、それから決める。"""
+    return "store-" + hashlib.sha256(os.path.abspath(store_path).encode()).hexdigest()[:16]
+
+
 class BridgeRuntime:
     def __init__(self, profile: dict, *, embed, embedder_id: str, default_store_path: str,
                  vector_backend: str = "brute-force", profile_path: str | None = None,
                  complete=None, embed_query=None):
         profile = _expand_env(profile or {})
         self.profile_path = profile_path
-        self.store = BridgeStore((profile.get("store") or {}).get("path") or default_store_path)
+        store_path = (profile.get("store") or {}).get("path") or default_store_path
+        self.store = BridgeStore(store_path)
         self.audit = AuditLog(self.store)
         self.resolver = PrincipalResolver(profile.get("auth"))
         self.demo = DemoGateway(profile["demo"]) if profile.get("demo") else None
@@ -143,6 +149,7 @@ class BridgeRuntime:
             min_matched_terms=int(rcfg.get("min_matched_terms", 2 if pseudo else 1)),
             min_score_ratio=float(rcfg.get("min_score_ratio", 0.5 if pseudo else 0.0)),
             vector_only_hits=bool(rcfg.get("vector_only_hits", not pseudo)),
+            namespace=str(rcfg.get("namespace") or _vector_namespace(store_path)),
         )
         self.sources: dict[str, Source] = {}
         for s in profile.get("sources") or []:

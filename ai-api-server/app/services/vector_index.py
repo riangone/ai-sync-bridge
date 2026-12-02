@@ -178,18 +178,25 @@ class PgVectorBackend(VectorBackend):
     PostgreSQL + pgvector 永続化バックエンド (1万件超の大規模導入向け)。
     環境変数 AISB_PGVECTOR_DSN (または明示 dsn) と psycopg / psycopg2 が利用可能な場合のみ有効。
     未設定・未導入時は初期化で例外を投げ、build_vector_backend() が sqlite-vec/ann/brute-force へ自動降格する。
+
+    - namespace: 同じ DSN を共有する複数 Bridge(ERP/CRM/物流)の doc_id 衝突を防ぐ区画。
+    - 次元ごとに別テーブル ({table}_d{dim})。埋め込みモデルを替えても既存テーブルと衝突しない。
+    - HNSW(cosine) 索引を作成する。無いと「1万件超」でも毎回全件走査になる。
+    - 再起動後も既存テーブルの次元を DB から読み戻すので search/remove が効く。
     """
     name = "pgvector"
 
-    def __init__(self, dsn: str | None = None, table: str = "aisb_vectors") -> None:
+    def __init__(self, dsn: str | None = None, table: str | None = None, namespace: str = "default") -> None:
         import os
 
         self._dsn = dsn or os.environ.get("AISB_PGVECTOR_DSN", "").strip()
         if not self._dsn:
             raise RuntimeError("AISB_PGVECTOR_DSN is not configured")
-        if not table.replace("_", "").isalnum():
+        table = table or os.environ.get("AISB_PGVECTOR_TABLE", "").strip() or "aisb_vectors"
+        if not table.replace("_", "").isalnum() or not table[0].isalpha():
             raise ValueError(f"invalid pgvector table name: {table}")
-        self._table = table
+        self._base = table.lower()
+        self._ns = str(namespace or "default")
         self._dim: int | None = None
         try:
             import psycopg  # type: ignore
@@ -198,61 +205,110 @@ class PgVectorBackend(VectorBackend):
             import psycopg2  # type: ignore
             self._conn = psycopg2.connect(self._dsn)
             self._conn.autocommit = True
-
-    def _ensure_table(self, dim: int) -> None:
-        if self._dim is not None:
-            return
         with self._conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        self._dim = self._existing_dim()
+
+    def _table(self, dim: int | None = None) -> str:
+        return f"{self._base}_d{int(dim if dim is not None else self._dim)}"
+
+    def _existing_dim(self) -> int | None:
+        """この namespace が既に書き込まれている次元テーブルを探す(再起動後の復元)。"""
+        with self._conn.cursor() as cur:
             cur.execute(
-                f"CREATE TABLE IF NOT EXISTS {self._table} "
-                f"(id BIGINT PRIMARY KEY, embedding vector({int(dim)}))"
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = current_schema() AND table_name LIKE %s",
+                (self._base + "\\_d%",),
             )
+            names = [r[0] for r in cur.fetchall()]
+        for name in sorted(names):
+            suffix = name[len(self._base) + 2:]
+            if not suffix.isdigit():
+                continue
+            with self._conn.cursor() as cur:
+                cur.execute(f"SELECT 1 FROM {name} WHERE ns = %s LIMIT 1", (self._ns,))
+                if cur.fetchone():
+                    return int(suffix)
+        return None
+
+    def _ensure_table(self, dim: int) -> None:
+        if self._dim == dim:
+            return
+        t = self._table(dim)
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"CREATE TABLE IF NOT EXISTS {t} "
+                f"(ns TEXT NOT NULL, id BIGINT NOT NULL, embedding vector({int(dim)}) NOT NULL, "
+                f"PRIMARY KEY (ns, id))"
+            )
+            # pgvector の HNSW は 2000 次元まで
+            if dim <= 2000:
+                cur.execute(f"CREATE INDEX IF NOT EXISTS {t}_hnsw ON {t} USING hnsw (embedding vector_cosine_ops)")
+            if self._dim is not None:
+                # 埋め込みモデル変更: 旧次元に残ったこの namespace の行は検索不能なので消す
+                cur.execute(f"DELETE FROM {self._table()} WHERE ns = %s", (self._ns,))
         self._dim = dim
 
     @staticmethod
     def _vec_literal(vector: list[float]) -> str:
-        return "[" + ",".join(f"{float(x):.6f}" for x in vector) + "]"
+        return "[" + ",".join(repr(float(x)) for x in vector) + "]"
+
+    def reset(self) -> None:
+        """この namespace の全ベクトルを消す(Retriever.load で全件再投入する前に呼ぶ)。"""
+        if self._dim is None:
+            return
+        with self._conn.cursor() as cur:
+            cur.execute(f"DELETE FROM {self._table()} WHERE ns = %s", (self._ns,))
+        # 次の index() で次元を決め直す(埋め込みモデルを替えた直後の全件再投入に備える)
+        self._dim = None
 
     def index(self, id_: int, vector: list[float]) -> None:
-        self._ensure_table(len(vector))
-        if len(vector) != self._dim:
+        if not vector:
+            raise ValueError("empty embedding")
+        if self._dim is not None and len(vector) != self._dim:
             raise ValueError(f"embedding dimension mismatch: expected {self._dim}, got {len(vector)}")
-        lit = self._vec_literal(vector)
+        self._ensure_table(len(vector))
         with self._conn.cursor() as cur:
             cur.execute(
-                f"INSERT INTO {self._table} (id, embedding) VALUES (%s, %s::vector) "
-                f"ON CONFLICT (id) DO UPDATE SET embedding = EXCLUDED.embedding",
-                (id_, lit),
+                f"INSERT INTO {self._table()} (ns, id, embedding) VALUES (%s, %s, %s::vector) "
+                f"ON CONFLICT (ns, id) DO UPDATE SET embedding = EXCLUDED.embedding",
+                (self._ns, id_, self._vec_literal(vector)),
             )
 
     def remove(self, id_: int) -> None:
         if self._dim is None:
             return
         with self._conn.cursor() as cur:
-            cur.execute(f"DELETE FROM {self._table} WHERE id = %s", (id_,))
+            cur.execute(f"DELETE FROM {self._table()} WHERE ns = %s AND id = %s", (self._ns, id_))
 
     def search(self, query: list[float], top_k: int) -> list[tuple[int, float]]:
-        if self._dim is None:
+        if self._dim is None or len(query) != self._dim or top_k <= 0:
             return []
         lit = self._vec_literal(query)
         with self._conn.cursor() as cur:
             cur.execute(
-                f"SELECT id, 1.0 - (embedding <=> %s::vector) AS score "
-                f"FROM {self._table} ORDER BY embedding <=> %s::vector LIMIT %s",
-                (lit, lit, top_k),
+                f"SELECT id, 1.0 - (embedding <=> %s::vector) AS score FROM {self._table()} "
+                f"WHERE ns = %s ORDER BY embedding <=> %s::vector LIMIT %s",
+                (lit, self._ns, lit, int(top_k)),
             )
             return [(int(rid), float(score)) for rid, score in cur.fetchall()]
 
+    def close(self) -> None:
+        try:
+            self._conn.close()
+        except Exception:
+            pass
 
-def build_vector_backend(preferred: str) -> tuple[VectorBackend, str]:
-    """希望バックエンドから開始し、初期化に失敗した層は自動的に読み飛ばす。"""
+
+def build_vector_backend(preferred: str, namespace: str = "default") -> tuple[VectorBackend, str]:
+    """希望バックエンドから開始し、初期化に失敗した層は自動的に読み飛ばす。
+    namespace は共有ストア(pgvector)上で Bridge ごとの区画を分けるために使う。"""
     order = ["pgvector", "sqlite-vec", "ann", "brute-force"]
     start = order.index(preferred) if preferred in order else 1
     for name in order[start:]:
         try:
             if name == "pgvector":
-                return PgVectorBackend(), "pgvector"
+                return PgVectorBackend(namespace=namespace), "pgvector"
             if name == "sqlite-vec":
                 return SqliteVecBackend(), "sqlite-vec"
             if name == "ann":

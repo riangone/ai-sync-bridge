@@ -40,8 +40,9 @@ class Retriever:
                  hybrid: bool = True, vector_weight: float = 1.0, lexical_weight: float = 1.0,
                  rrf_k: int = 60, min_matched_terms: int = 1, short_query_terms: int = 3,
                  min_score_ratio: float = 0.0,
-                 vector_only_hits: bool = True):
+                 vector_only_hits: bool = True, namespace: str = "default"):
         self.preferred_backend = preferred_backend
+        self.namespace = namespace
         self.exact_threshold = exact_threshold
         self.oversample = oversample
         self.hybrid = hybrid
@@ -57,11 +58,18 @@ class Retriever:
         self._docs: dict[int, DocRecord] = {}
         self.backend: VectorBackend
         self.backend_name: str
-        self.backend, self.backend_name = build_vector_backend(preferred_backend)
+        self.backend, self.backend_name = build_vector_backend(preferred_backend, namespace)
 
     def load(self, docs: list[DocRecord]) -> None:
         with self._lock:
-            self.backend, self.backend_name = build_vector_backend(self.preferred_backend)
+            old = self.backend
+            self.backend, self.backend_name = build_vector_backend(self.preferred_backend, self.namespace)
+            if old is not self.backend and hasattr(old, "close"):
+                old.close()
+            # 永続バックエンド(pgvector)は前回起動分が残っている。全件入れ直すので先に空にする
+            # (削除済み文書の行が残ると上位 k 件の枠を食い、ACL 後置フィルタで件数が欠ける)
+            if hasattr(self.backend, "reset"):
+                self.backend.reset()
             self._docs = {}
             self.lexical = LexicalIndex()
             for d in docs:

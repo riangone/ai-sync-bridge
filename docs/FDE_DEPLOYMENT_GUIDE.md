@@ -260,3 +260,27 @@ python3 ops/deploy/render_landing.py --profile a2a-live   # 生成 landing/_site
 ```
 
 不设置 profile 时即为标准构成（ERP 5010/5011、CRM 5020/5021、物流 5030/5031、landing 挂根路径），与以前完全一致。
+
+## 九、pgvector 向量后端与 A2A 互通验证
+
+**pgvector（文档超过 1 万件时）**
+
+```bash
+pip install "psycopg[binary]==3.3.9"           # 可选依赖，未安装时自动降级
+export AISB_VECTOR_BACKEND=pgvector
+export AISB_PGVECTOR_DSN=postgresql://aisb:***@db:5432/aisb
+export AISB_PGVECTOR_TABLE=aisb_vectors         # 可选，表名前缀
+```
+
+- 多个 Bridge（ERP / CRM / 物流）可以共用同一个库：每个 Bridge 有独立的 namespace，默认由 store 路径推导，也可以在 profile 里用 `retrieval.namespace` 显式指定。
+- 表按 embedding 维度分开（`aisb_vectors_d768` 等），并自动创建 HNSW（cosine）索引。更换 embedding 模型后，旧维度里本 namespace 的行会被清掉。
+- Bridge 启动时会先清空本 namespace，再全量重建索引，已删除文档不会残留。
+- PostgreSQL 连接不上时，按 `sqlite-vec → ann → brute-force` 自动降级，不影响启动。
+- 集成测试：`AISB_PGVECTOR_TEST_DSN=... pytest tests/test_pgvector_live.py`（CI 使用 `pgvector/pgvector:pg16` 服务容器）。
+
+**A2A 互通（官方 a2a-sdk 1.3.1）**
+
+```bash
+ops/a2a-interop/run.sh --fixture                # 双向验证，不需要 secrets（CI 同款）
+ops/a2a-interop/run.sh http://127.0.0.1:5021    # 对线上 CRM Bridge 做 SDK 客户端方向验证
+```

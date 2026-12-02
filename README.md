@@ -146,7 +146,7 @@ scripts/test-all.sh          # 全テスト(ai-api-server / aisb-core / demo-leg
 | SQL ウォーターマーク同期での物理削除の検出 | 実装・試験済み(主キーの突き合わせ)。以前は初回以外の削除が索引に残っていた |
 | データ辞書・用語集の下書き生成 | 実装・試験済み(デモデータと架空の旧ソースで確認)。実顧客のソースでは未検証 |
 | MCP サーバー | 実装・試験済み(stdio、読み取り 4 道具)。実クライアント(Claude Desktop 等)での接続は未確認 |
-| A2A 1.0(Agent Card `/.well-known/agent-card.json`、SendMessage・GetTask・CancelTask・ListTasks、`A2A-Version` による版交渉と 0.3 互換、委譲の上限、双方向の権限分離、受信主体の固定、双方向遮断、多段中継と縮退、統合回答) | 実装・試験済み。ERP・CRM・物流の3者(ERP ハブ)。ストリーミング・プッシュ通知は未対応。タスク・連携状態(遮断・招待)はメモリ保持で再起動で消える。Peer キーは共有秘密(受信側も平文で保持)。公式 a2a-sdk(Python 1.3.1)クライアントからの SendMessage・GetTask・ListTasks・CancelTask を確認済み(`ops/a2a-interop/run.sh`)。こちらが公式 SDK サーバへ委譲する方向は未検証 |
+| A2A 1.0(Agent Card `/.well-known/agent-card.json`、SendMessage・GetTask・CancelTask・ListTasks、`A2A-Version` による版交渉と 0.3 互換、委譲の上限、双方向の権限分離、受信主体の固定、双方向遮断、多段中継と縮退、統合回答) | 実装・試験済み。ERP・CRM・物流の3者(ERP ハブ)。SendStreamingMessage(SSE)対応。タスク・連携状態(遮断・招待)は SQLite に永続化。Peer キーは共有秘密(受信側も平文で保持)。公式 a2a-sdk(Python 1.3.1)と双方向の相互接続を CI で検証(SDK クライアント → Bridge: SendMessage・SendStreamingMessage・GetTask・ListTasks・CancelTask・認証拒否 / Bridge → SDK サーバ: 同期・ストリーミング委譲と 401 の扱い。`ops/a2a-interop/run.sh --fixture`) |
 | 実 LLM での AI 回答 | antigravity で ERP デモの1問を確認した範囲。回答の精度評価は未実施(検索・定型クエリは上記ゲートで評価済み) |
 | OpenAI / Gemini の実接続 | 未検証 |
 | ODBC 接続(SQL Server / Oracle / Access) | コードのみ。試験は SQLite のみ |
