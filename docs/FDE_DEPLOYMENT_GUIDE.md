@@ -203,6 +203,28 @@ auth:
 
 > 旧配置 `hs256_secret` 仍然可用（会自动允许 HS256），但仅建议在内部网关签发 token 时使用。
 
+**Keycloak 接入（已在真实 Keycloak 26 上做端到端验证，CI 任务 `oidc-keycloak`）**：
+
+```yaml
+auth:
+  mode: oidc
+  oidc:
+    issuer: https://<kc-host>/realms/<realm>
+    audience: aisb-api                 # 必须在 Keycloak 侧加 Audience mapper，否则 token 没有 aud，会被 401 拒绝
+    algorithms: [RS256, ES256]
+    user_claim: preferred_username     # 默认 sub（Keycloak 的 sub 是 UUID，审计中不易读）
+    roles_claim: realm_access.roles    # realm 角色；客户端角色用 resource_access.<client>.roles
+    tenant_claim: tenant               # User Attribute mapper（单值）
+    depts_claim: depts                 # User Attribute mapper（Multivalued = ON）
+```
+
+Keycloak 侧需要做三件事（参考 `ops/keycloak/realm-aisb-test.json`）：
+1. 客户端添加 **Audience** mapper（Included Custom Audience = `aisb-api`，Add to access token = ON）。
+2. 添加 `tenant` / `depts` 两个 **User Attribute** mapper。Keycloak 24 及以上版本默认会丢弃 user profile 未声明的属性，所以要么在 Realm settings → User profile 中声明这两个属性，要么把 Unmanaged attributes 设为 Enabled。
+3. 管理员用户分配 realm 角色 `bridge_admin`。
+
+验证命令：`ops/keycloak/run-test-idp.sh`，然后在 `ai-api-server` 目录执行 `AISB_KEYCLOAK_TEST_URL=http://127.0.0.1:18080 pytest tests/test_oidc_keycloak_live.py`。覆盖 discovery、RS256 和 ES256、嵌套 claim 映射、管理员门禁、文档 ACL、审计 actor、audience 和 issuer 不符时的拒绝、篡改 token 的拒绝，以及不重启进程完成密钥轮换。
+
 **PII 脱敏**：
 
 ```yaml

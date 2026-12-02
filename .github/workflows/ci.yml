@@ -63,3 +63,31 @@ jobs:
         env:
           A2A_INTEROP_VENV: ${{ runner.temp }}/a2a-interop-venv
         run: ops/a2a-interop/run.sh --fixture
+
+  oidc-keycloak:
+    # 実 IdP(Keycloak)発行の RS256/ES256 トークンで discovery→JWKS→claims 写像→管理者ゲート→ACL→監査、
+    # および鍵ローテーションを端到端で検証する(tests/test_oidc_keycloak_live.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-api-server/requirements.txt
+      - name: Start Keycloak
+        run: ops/keycloak/run-test-idp.sh
+      - name: Install
+        run: |
+          python -m venv ai-api-server/.venv
+          ai-api-server/.venv/bin/pip install -r ai-api-server/requirements.txt pytest
+          ai-api-server/.venv/bin/pip install -e packages/aisb-core
+      - name: OIDC end-to-end
+        working-directory: ai-api-server
+        env:
+          AISB_KEYCLOAK_TEST_URL: http://127.0.0.1:18080
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_oidc_keycloak_live.py
+      - name: Keycloak logs on failure
+        if: failure()
+        run: docker logs --tail 200 aisb-kc-test
