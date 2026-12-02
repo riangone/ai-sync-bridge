@@ -122,9 +122,8 @@ cd aisb-offline-kit-<version>
   curl -fsS -X POST http://127.0.0.1:5011/api/bridge/sync \
     -H "X-AISB-Key: ${AISB_ADMIN_KEY}"
   ```
-- **数据备份**：
-  - Docker 模式定时备份持久化卷 `aisb_data`（`/data/bridge_*.db` 与 `/data/aisb_*.db`）。
-  - venv 模式备份 `ai-api-server/data/` 与 `config/bridge.yaml`、`.env`（加密保管）。
+- **数据备份**：bridge store（索引、审计、A2A、巡检）由内置定时备份负责，配置方法和恢复步骤见第十节。
+  - 另外需要备份 `config/bridge.yaml`、`.env`（加密保管）。Docker 模式下 `aisb_data` 卷中的 `/data/aisb_*.db`（演示业务数据）照旧备份。
 - **密钥轮换**：在 `bridge.yaml` 的 `auth.api_keys` 中配置新旧两把 `${ENV_VAR}` 密钥，更新 `.env` 重载后再下线旧密钥。
 - **故障排查**：
   - Docker 日志：`docker compose -f deploy/docker-compose.customer.yml logs -f aisb-bridge`
@@ -306,3 +305,40 @@ export AISB_PGVECTOR_TABLE=aisb_vectors         # 可选，表名前缀
 ops/a2a-interop/run.sh --fixture                # 双向验证，不需要 secrets（CI 同款）
 ops/a2a-interop/run.sh http://127.0.0.1:5021    # 对线上 CRM Bridge 做 SDK 客户端方向验证
 ```
+
+## 十、可运维性：指标 / trace-id / 备份恢复 / 审计链定期校验
+
+### 10.1 `/metrics`（Prometheus）
+- 访问限制：本机直连（不带 `X-Forwarded-*`），或带 `X-AISB-Admin-Key`，或带 `Authorization: Bearer $AISB_METRICS_TOKEN`（用于其他主机上的 Prometheus）。经 Caddy 转发的公网请求一律返回 403。
+- 主要指标：`aisb_http_requests_total{method,route,status}`、`aisb_http_request_duration_seconds`（`route` 取路由模板，避免序列数无限增长）、`aisb_audit_events_total{kind}`、`aisb_audit_chain_ok`、`aisb_backup_last_success_timestamp_seconds`、`aisb_patrol_drafts{status}`。
+- 不引入新依赖（离线安装包不需要增加 wheel）。抓取配置和告警规则在 `ops/prometheus/`，用 `promtool test rules` 做单元测试，CI 任务为 `prometheus-rules`。
+
+### 10.2 trace-id
+- 每个请求都有一个 128bit 的 trace-id。如果请求带了合法的 W3C `traceparent` 就沿用，否则新生成；响应头返回 `X-Trace-Id` 和 `traceparent`。
+- 同一个 trace-id 会出现在：该请求的日志（`[trace=…]` 前缀）、审计记录的 `detail.trace_id`、由该请求发起的 A2A 调用（对方 Bridge 的审计中 `ref` 字段相同）。排查时用 trace-id 一条线串起来。
+- `X-Request-ID` 只原样回显，不作为 trace-id。trace-id 在 A2A 链路追踪中被当作"只有发起人知道的值"，不能让外部指定。
+
+### 10.3 定时备份（附恢复验证）
+```yaml
+ops:
+  backup: {dir: /var/backups/aisb, interval_sec: 86400, keep: 14}   # 也可以只设置环境变量 AISB_BACKUP_DIR
+  audit_verify: {interval_sec: 3600, full_every_sec: 86400}         # 默认开启；设为 0 关闭
+```
+- 每次备份：用 SQLite 在线备份 API 复制数据库，然后对副本跑 `integrity_check` 和审计链校验，**校验通过才写入** `*.db.gz` 和 `.sha256`，文件权限 600。校验不通过时不保留该副本，记一条 `ops.backup.failed`，15 分钟后重试。
+- 多 worker 或多进程部署时，通过 DB 租约保证只有一个实例执行。执行结果写在 `ops_state` 表，任何一个 worker 的 `/metrics` 看到的都是同一个结果。
+
+**恢复步骤**（会覆盖线上数据，务必先停服）：
+```bash
+cd ai-api-server
+.venv/bin/python -m app.bridge.maintenance restore-check /var/backups/aisb/bridge_erp-20261202T000000Z.db.gz  # 只做验证，不改动线上
+pm2 stop aisb-api-erp                                     # 或 docker compose stop
+mv data/bridge_erp.db data/bridge_erp.db.broken; rm -f data/bridge_erp.db-wal data/bridge_erp.db-shm
+.venv/bin/python -m app.bridge.maintenance restore /var/backups/aisb/bridge_erp-….db.gz --to data/bridge_erp.db
+pm2 start aisb-api-erp
+```
+`restore` 会先校验再解压，目标文件已存在时拒绝执行，防止误覆盖正在运行的数据库。
+
+### 10.4 审计哈希链定期校验
+- 每小时做一次增量校验（只校验上次检查点之后新增的记录），每天做一次全量校验（能发现对历史记录的篡改）。如果增量校验不一致，会自动改做全量校验，以区分"合法的 `audit.rebase`（删除敏感字段后重建链）"和真正的篡改。
+- 链断裂时：`aisb_audit_chain_ok=0`，记录一条 `CRITICAL` 日志，并触发 `AisbAuditChainBroken` 告警。手动检查：`python -m app.bridge.maintenance verify --db data/bridge_erp.db`，返回值 1 表示断裂，并给出断裂位置 `broken_at_seq`。
+

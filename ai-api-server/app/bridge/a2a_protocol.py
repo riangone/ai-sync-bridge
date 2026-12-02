@@ -70,7 +70,11 @@ _TP_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
 
 
 def new_trace_id() -> str:
-    return secrets.token_hex(16)
+    """HTTP リクエスト中ならその trace-id(observability.TraceMetricsMiddleware)を使い、
+    アクセスログ・監査・相手 Bridge の記録を同じ id でつなぐ。リクエスト外(定期巡回等)は新規。"""
+    from app.observability import current_trace
+
+    return current_trace.get() or secrets.token_hex(16)
 
 
 def new_span_id() -> str:

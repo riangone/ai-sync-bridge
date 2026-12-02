@@ -1,0 +1,26 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'aisb_audit_chain_ok{instance="erp"}'
+        values: '1 1 0 0'
+      - series: 'aisb_backup_enabled{instance="erp"}'
+        values: '1x200'
+      - series: 'aisb_backup_last_success_timestamp_seconds{instance="erp"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AisbAuditChainBroken
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: erp}
+            exp_annotations:
+              summary: "監査チェーン破損 (erp)"
+              description: "python -m app.bridge.maintenance verify --db <bridge db> で破損位置を確認し、直近の検証済みバックアップと突き合わせる"
+      - eval_time: 1m
+        alertname: AisbAuditChainBroken
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: AisbBackupStale
+        exp_alerts: []

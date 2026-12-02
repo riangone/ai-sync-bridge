@@ -92,7 +92,7 @@ ANONYMOUS_WRITES = {
     ("POST", "/api/a2a/patrol/run"),
     ("POST", "/api/a2a/patrol/drafts/{draft_id}/decision"),
 }
-OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions"}
+OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions", "/metrics"}
 OPERATOR_WRITES = [
     ("POST", "/api/customers", {"name": "x"}), ("PUT", "/api/customers/1", {"name": "x"}),
     ("DELETE", "/api/customers/1", None),

@@ -1,0 +1,15 @@
+# 同一ホストの Prometheus から各 Bridge API を直接スクレイプする例(/metrics は 127.0.0.1 直結のみ許可)。
+# 別ホストからは AISB_METRICS_TOKEN を設定し authorization: {credentials: <token>} を足す。
+global:
+  scrape_interval: 15s
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: aisb
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:5041"]
+        labels: {system: erp}
+      - targets: ["127.0.0.1:5021"]
+        labels: {system: crm}
+      - targets: ["127.0.0.1:5031"]
+        labels: {system: logistics}

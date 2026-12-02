@@ -1,0 +1,58 @@
+# AI-Sync Bridge のアラートルール(Prometheus 2.x / 3.x)。promtool check rules alerts.yml で検証。
+groups:
+  - name: aisb
+    rules:
+      - alert: AisbAuditChainBroken
+        # 監査ハッシュチェーンの不一致 = 改ざんまたは DB 破損。最優先で調査(書き込みを止めて退避)
+        expr: aisb_audit_chain_ok == 0
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: "監査チェーン破損 ({{ $labels.instance }})"
+          description: "python -m app.bridge.maintenance verify --db <bridge db> で破損位置を確認し、直近の検証済みバックアップと突き合わせる"
+      - alert: AisbAuditVerifyStale
+        expr: time() - aisb_audit_chain_last_verify_timestamp_seconds > 3 * 3600
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "監査チェーンの定期検証が 3 時間以上止まっている ({{ $labels.instance }})"
+      - alert: AisbBackupStale
+        expr: aisb_backup_enabled == 1 and (time() - aisb_backup_last_success_timestamp_seconds > 26 * 3600)
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "SQLite バックアップが 26 時間以上成功していない ({{ $labels.instance }})"
+      - alert: AisbBackupNeverSucceeded
+        expr: aisb_backup_enabled == 1 and absent_over_time(aisb_backup_last_success_timestamp_seconds[2h]) == 1
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "バックアップが有効なのに一度も成功していない ({{ $labels.instance }})"
+      - alert: AisbHigh5xxRate
+        expr: |
+          sum by (instance) (rate(aisb_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum by (instance) (rate(aisb_http_requests_total[5m])), 1e-9) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "5xx が 5% 超 ({{ $labels.instance }})。ログの [trace=…] で追跡"
+      - alert: AisbSlowP95
+        expr: |
+          histogram_quantile(0.95, sum by (instance, le) (rate(aisb_http_request_duration_seconds_bucket[5m]))) > 10
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 応答時間が 10 秒超 ({{ $labels.instance }})"
+      - alert: AisbA2ARejectSpike
+        # 同伴 Agent からの拒否(未承認・遮断・回数超過等)が急増 = 設定ミスか攻撃
+        expr: sum by (instance) (rate(aisb_audit_events_total{kind="a2a.task.rejected"}[10m])) * 600 > 30
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "A2A 拒否が 10 分で 30 件超 ({{ $labels.instance }})"
+      - alert: AisbPatrolDraftsPiling
+        expr: aisb_patrol_drafts{status="pending"} > 50
+        for: 1h
+        labels: {severity: info}
+        annotations:
+          summary: "承認待ちの巡回草稿が 50 件超 ({{ $labels.instance }})"

@@ -12,6 +12,7 @@ from app.services.ai_client import AIProviderError, AIRateLimitError
 from app.services.rate_limit import ClientContextMiddleware
 from app.services.request_limits import BodySizeLimitMiddleware
 from app.domains import register_routers
+from app.observability import TraceMetricsMiddleware, install_log_trace
 
 settings = get_settings()
 
@@ -30,6 +31,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
+
+# 最外周: trace-id の付与と HTTP メトリクス(413 等の手前で返る応答も数える)
+app.add_middleware(TraceMetricsMiddleware)
+install_log_trace()
 
 # コア(業種非依存) + AISB_DOMAINS で選択した業種ドメインのルーターを登録(app/domains.py)
 enabled_domains = register_routers(app, settings.domains)
@@ -53,6 +58,9 @@ async def _start_bridge_scheduler():
     # 定期巡回(profile の patrol.schedules)。多ワーカーでも DB リースで1回だけ実行される
     if bridge.patrol.schedules:
         app.state.patrol_task = asyncio.create_task(bridge.patrol.run_forever(bridge))
+    # 定期バックアップ・監査チェーン検証(profile の ops。多ワーカーでも DB リースで1回だけ)
+    if bridge.ops.enabled:
+        app.state.ops_task = asyncio.create_task(bridge.ops.run_forever())
 
 
 @app.exception_handler(AIProviderError)

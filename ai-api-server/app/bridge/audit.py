@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import time
+
+from app.observability import REGISTRY, Counter, current_trace
 
 from app.bridge.store import BridgeStore
 
@@ -22,6 +25,25 @@ GENESIS = "0" * 64
 def _digest(prev_hash: str, body: dict) -> str:
     canon = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256((prev_hash + canon).encode("utf-8")).hexdigest()
+
+
+AUDIT_EVENTS = REGISTRY.register(Counter(
+    "aisb_audit_events_total", "Audit records appended by this process, by kind", ("kind",)))
+
+
+def verify_chain(conn: sqlite3.Connection, *, since_seq: int = 0, prev_hash: str = GENESIS) -> dict:
+    """任意の接続(稼働中 DB・バックアップの複製)でハッシュチェーンを検証する。"""
+    prev, n, last_seq = prev_hash, 0, since_seq
+    cur = conn.execute("SELECT seq, ts, kind, actor, source, entity, ref, detail, prev_hash, hash "
+                       "FROM audit WHERE seq > ? ORDER BY seq", (since_seq,))
+    for seq, ts, kind, actor, source, entity, ref, detail, row_prev, row_hash in cur:
+        body = {"ts": ts, "kind": kind, "actor": actor, "source": source, "entity": entity, "ref": ref,
+                "detail": json.loads(detail)}
+        if row_prev != prev or _digest(prev, body) != row_hash:
+            return {"ok": False, "checked": n, "broken_at_seq": seq}
+        prev, last_seq = row_hash, seq
+        n += 1
+    return {"ok": True, "checked": n, "head": prev, "head_seq": last_seq}
 
 
 class AuditLog:
@@ -35,7 +57,11 @@ class AuditLog:
     def append_receipt(self, kind: str, actor: str, *, source=None, entity=None, ref=None,
                        detail: dict | None = None) -> dict:
         """append と同じだが {seq, hash} を返す。A2A では相手にこの「受領証」を返し、相手は自分の
-        チェーンに書き留める(相互アンカー: どちらか片方だけ書き換えても突き合わせで分かる)。"""
+        チェーンに書き留める(相互アンカー: どちらか片方だけ書き換えても突き合わせで分かる)。
+        リクエスト中なら detail.trace_id に HTTP の trace-id を付け、アクセスログ・A2A と突き合わせられるようにする。"""
+        tid = current_trace.get()
+        if tid and not (detail or {}).get("trace_id"):
+            detail = {**(detail or {}), "trace_id": tid}
         with self.store.lock:
             row = self.store.conn.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
             prev = row["hash"] if row else GENESIS
@@ -49,7 +75,8 @@ class AuditLog:
                 (body["ts"], kind, actor, source, entity, ref,
                  json.dumps(body["detail"], ensure_ascii=False, sort_keys=True), prev, h),
             )
-            return {"seq": cur.lastrowid, "hash": h}
+        AUDIT_EVENTS.inc(kind)
+        return {"seq": cur.lastrowid, "hash": h}
 
     def by_ref(self, ref: str, limit: int = 200) -> list[dict]:
         """ref(A2A では trace_id)で引く。古い順。"""
@@ -76,20 +103,10 @@ class AuditLog:
             rows = self.store.conn.execute(sql, args).fetchall()
         return [{**dict(r), "detail": json.loads(r["detail"])} for r in rows]
 
-    def verify(self) -> dict:
-        prev = GENESIS
-        n = 0
+    def verify(self, since_seq: int = 0, prev_hash: str = GENESIS) -> dict:
+        """チェーン検証。since_seq/prev_hash を渡すとその続きだけを検証する(定期検証の差分用)。"""
         with self.store.lock:
-            for r in self.store.conn.execute("SELECT * FROM audit ORDER BY seq"):
-                body = {
-                    "ts": r["ts"], "kind": r["kind"], "actor": r["actor"], "source": r["source"],
-                    "entity": r["entity"], "ref": r["ref"], "detail": json.loads(r["detail"]),
-                }
-                if r["prev_hash"] != prev or _digest(prev, body) != r["hash"]:
-                    return {"ok": False, "checked": n, "broken_at_seq": r["seq"]}
-                prev = r["hash"]
-                n += 1
-        return {"ok": True, "checked": n, "head": prev}
+            return verify_chain(self.store.conn, since_seq=since_seq, prev_hash=prev_hash)
 
     def rebase_redacting(self, fields: tuple[str, ...], reason: str, actor: str) -> dict:
         """detail から fields を消してチェーンを先頭から張り直す。

@@ -47,6 +47,7 @@ from app.bridge.a2a import A2AAdapter
 from app.bridge.acl import Principal, PrincipalResolver
 from app.bridge.answerer import GroundedAnswerer
 from app.bridge.audit import AuditLog
+from app.bridge.maintenance import Maintenance
 from app.bridge.connectors import Connector, build_connector
 from app.bridge.demo import DemoGateway
 from app.bridge.models import EntitySpec
@@ -114,6 +115,8 @@ class BridgeRuntime:
         store_path = (profile.get("store") or {}).get("path") or default_store_path
         self.store = BridgeStore(store_path)
         self.audit = AuditLog(self.store)
+        # 定期バックアップ(復元検証つき)と監査チェーンの定期検証(maintenance.py)
+        self.ops = Maintenance(self.store, self.audit, profile.get("ops"))
         self.resolver = PrincipalResolver(profile.get("auth"))
         self.demo = DemoGateway(profile["demo"]) if profile.get("demo") else None
         acfg = profile.get("audit") or {}
