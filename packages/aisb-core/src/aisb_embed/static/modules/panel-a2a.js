@@ -952,9 +952,9 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
         .map((st) => {
           const label = PB_STEP_LABEL[`${playbookId}:${st.step}`] || st.step || "";
           const where = st.kind === "action" ? `→ ${peerLabel(st.peer)} の画面で承認すると実行されます` : "";
-          const extra = st.kind === "ask" && st.answer ? `<div style="color:#475569;margin:2px 0 0">${esc(st.answer.slice(0, 160))}</div>` : "";
+          const extraHtml = st.kind === "ask" && st.answer ? `<div style="color:#475569;margin:2px 0 0">${esc(st.answer.slice(0, 160))}</div>` : "";
           const err = st.error || st.rejection_reason || "";
-          return `<li style="margin-bottom:3px"><b>${esc(label)}</b>: <span class="aisb-badge">${esc(stateJa(st.state))}</span> ${esc(where)}${err ? ` <span style="color:#b91c1c">(${esc(String(err))})</span>` : ""}${extra}</li>`;
+          return `<li style="margin-bottom:3px"><b>${esc(label)}</b>: <span class="aisb-badge">${esc(stateJa(st.state))}</span> ${esc(where)}${err ? ` <span style="color:#b91c1c">(${esc(String(err))})</span>` : ""}${extraHtml}</li>`;
         })
         .join("");
       out.innerHTML = `<div style="padding:6px;border-radius:4px;background:#ecfdf5;border:1px solid #a7f3d0">
