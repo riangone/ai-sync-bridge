@@ -57,6 +57,43 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
   const peerLink = (n) =>
     `<a href="${esc(PEER_PAGE[n] || "/")}" target="_blank" style="color:#1d4ed8">${esc(PEER_LABEL[n] || String(n).toUpperCase())}</a>`;
   const peerLabel = (n) => PEER_LABEL[n] || String(n || "").toUpperCase();
+
+  // ---- デモの流れ(提案資料 proposal.html の「場面 2〜5」と同じ順番) ----
+  // 既定では ERP(ハブ)だけに出す。profile.json の A2A.story で上書き・無効化(false)できる
+  const STORY_ON = CFG.story === undefined ? SELF === "ERP" : CFG.story !== false;
+  const STORY = [
+    {
+      title: "場面 2 ｜ 1つの質問で 3 システムに聞く",
+      what: "営業担当として「山田商事の注文 ORD1015 はいつ届く？」と聞きます。ERP・CRM・物流がそれぞれ自分の権限で答え、根拠つきでまとまります。",
+      say: "3 つのシステムには何も手を入れていません。AI は営業担当が見てよい範囲だけを集めています。",
+      run: "▶ 質問する",
+    },
+    {
+      title: "場面 3 ｜ 見せてはいけないものは出てこない",
+      what: "同じ経路で「山田商事との秘密契約の違約金は何 %？」と聞きます。CRM 側が権限で除外し、機密は返ってきません。",
+      say: "聞き方を変えても、見せてはいけない情報は出てきません。断ったことも記録に残ります。",
+      run: "▶ 機密を聞いてみる",
+    },
+    {
+      title: "場面 4 ｜ AI が対応案を起案する",
+      what: "「納期遅延リカバリー」を実行します。AI が物流に状況を確認し、CRM へクレーム登録、物流へ再手配を『起案』します。まだ何も書き込まれていません。",
+      say: "AI がするのは下書きまでです。",
+      run: "▶ 対応案を起案する",
+    },
+    {
+      title: "場面 4 ｜ 人が承認して、初めて実行される",
+      what: "CRM と物流の画面を開き、AI パネルの「⚡ 承認・統制」で承認者を選んで ✅ 承認します（CRM はサポート責任者、物流は倉庫・配送担当）。戻ってきたら状況を確認します。",
+      say: "実行するかどうかは、そのデータを持つ部署の人が決めます。承認後 10 分以内なら取り消せます。",
+      run: "↻ 承認の状況を確認",
+      links: true,
+    },
+    {
+      title: "場面 5 ｜ すべて、あとから追える",
+      what: "連携の件数・拒否された件数と、監査記録（ハッシュチェーン）の検証結果を表示します。",
+      say: "誰が何を聞き、何が拒否され、誰が承認したか。監査や情報システム部門に説明する証跡が最初から揃っています。",
+      run: "▶ 記録を確認する",
+    },
+  ];
   const STATUS_META = {
     active: { label: "連携中", bg: "#e6f7ec", fg: "#0a7d34" },
     invited: { label: "招待中", bg: "#eff6ff", fg: "#1d4ed8" },
@@ -65,6 +102,22 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
   };
 
   el.innerHTML = `
+    ${STORY_ON ? `
+    <div id="aisb-story" style="border:1px solid #c7d2fe;background:#eef2ff;border-radius:6px;padding:7px 8px;margin-bottom:8px;font-size:11.5px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+        <b style="color:#1e3a5f">📖 デモの流れ</b>
+        <div id="aisb-story-dots" style="display:flex;gap:3px"></div>
+      </div>
+      <div id="aisb-story-title" style="font-weight:700;color:#1e3a5f"></div>
+      <div id="aisb-story-what" style="color:#334155;margin:3px 0;line-height:1.55"></div>
+      <div id="aisb-story-say" style="color:#4338ca;background:#fff;border-left:3px solid #6366f1;padding:3px 6px;line-height:1.5"></div>
+      <div id="aisb-story-links" style="display:none;gap:6px;margin-top:4px;flex-wrap:wrap"></div>
+      <div style="display:flex;gap:4px;margin-top:6px;align-items:center">
+        <button id="aisb-story-prev" type="button" style="font-size:10.5px;padding:3px 8px">◀ 前へ</button>
+        <button id="aisb-story-run" type="button" style="flex:1;font-size:11px;font-weight:700;padding:4px 8px;background:#1e3a5f;color:#fff;border:1px solid #1e3a5f"></button>
+        <button id="aisb-story-next" type="button" style="font-size:10.5px;padding:3px 8px">次へ ▶</button>
+      </div>
+    </div>` : ""}
     <div style="display:flex;gap:4px;margin-bottom:8px">
       <button type="button" class="aisb-a2a-subtab" data-sub="ask" style="flex:1;font-size:11px;font-weight:700;padding:5px 6px">🤝 連携デモ</button>
       <button type="button" class="aisb-a2a-subtab" data-sub="ctrl" style="flex:1;font-size:11px;font-weight:700;padding:5px 6px">⚡ 承認・統制</button>
@@ -1129,6 +1182,84 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
     $("#aisb-gov-auth-out").innerHTML = "";
     await loadGovernance();
   });
+
+  // ---- デモの流れ ----
+  let storyIdx = 0;
+  const scrollTo = (sel) => {
+    const t = $(sel);
+    if (t && t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  function renderStory() {
+    const st = STORY[storyIdx];
+    $("#aisb-story-dots").innerHTML = STORY.map(
+      (_, i) =>
+        `<button type="button" class="aisb-story-dot" data-i="${esc(String(i))}" title="${esc(STORY[i].title)}" style="width:18px;height:18px;padding:0;border-radius:50%;font-size:10px;line-height:16px;border:1px solid #6366f1;background:${i === storyIdx ? "#4338ca" : i < storyIdx ? "#c7d2fe" : "#fff"};color:${i === storyIdx ? "#fff" : "#4338ca"}">${esc(String(i + 1))}</button>`,
+    ).join("");
+    el.querySelectorAll(".aisb-story-dot").forEach((b) =>
+      b.addEventListener("click", () => {
+        storyIdx = Number(b.dataset.i);
+        renderStory();
+      }),
+    );
+    $("#aisb-story-title").textContent = st.title;
+    $("#aisb-story-what").textContent = st.what;
+    $("#aisb-story-say").textContent = `伝えること：${st.say}`;
+    $("#aisb-story-run").textContent = st.run;
+    $("#aisb-story-prev").disabled = storyIdx === 0;
+    $("#aisb-story-next").disabled = storyIdx === STORY.length - 1;
+    const links = $("#aisb-story-links");
+    links.style.display = st.links ? "flex" : "none";
+    links.innerHTML = st.links
+      ? ["crm", "logistics"]
+          .map((n) => `<a href="${esc(PEER_PAGE[n] || "/")}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#1d4ed8">↗ ${esc(peerLabel(n))} の画面を開いて承認</a>`)
+          .join("")
+      : "";
+  }
+  async function runStoryStep() {
+    const btn = $("#aisb-story-run");
+    btn.disabled = true;
+    try {
+      if (storyIdx === 0) {
+        switchSubtab("ask");
+        $("#aisb-a2a-q").value = SCENARIOS[0].q;
+        $("#aisb-a2a-synth").checked = true;
+        scrollTo("#aisb-a2a-results");
+        await runA2A();
+      } else if (storyIdx === 1) {
+        switchSubtab("gov");
+        scrollTo("#aisb-gov-probe-out");
+        await runProbe((PROBES[0] && PROBES[0].peer) || "crm");
+        scrollTo("#aisb-gov-probe-out");
+      } else if (storyIdx === 2) {
+        switchSubtab("ctrl");
+        scrollTo("#aisb-ctrl-pb-out");
+        await runPlaybook(CFG.story_playbook || "delay_recovery");
+        scrollTo("#aisb-ctrl-pb-out");
+      } else if (storyIdx === 3) {
+        switchSubtab("ctrl");
+        await loadApprovals();
+        scrollTo("#aisb-ctrl-outbound");
+      } else {
+        switchSubtab("ctrl");
+        await loadMetrics();
+        scrollTo("#aisb-ctrl-metrics");
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  if (STORY_ON) {
+    $("#aisb-story-prev").addEventListener("click", () => {
+      storyIdx = Math.max(0, storyIdx - 1);
+      renderStory();
+    });
+    $("#aisb-story-next").addEventListener("click", () => {
+      storyIdx = Math.min(STORY.length - 1, storyIdx + 1);
+      renderStory();
+    });
+    $("#aisb-story-run").addEventListener("click", runStoryStep);
+    renderStory();
+  }
 
   switchSubtab("ask");
 };

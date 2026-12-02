@@ -135,6 +135,43 @@ a2a:
         secret_entity: FreightContract
         secret_marker: "22%"
 
+  # 業務 Playbook: 照会 → 書き込みの「起案」を、データを持つ相手 Agent へ順に送る。
+  # 実行するかどうかは相手側の承認者が決める(ここでは起案まで)。デモの「場面 4」で使う
+  playbooks:
+    - id: delay_recovery
+      name: 納期遅延リカバリー
+      description: 物流に出荷保留の理由を確認し、CRM へクレーム登録・物流へ再手配を起案します(実行は各部署の承認後)
+      persona: sales
+      inputs:
+        order_id: {pattern: "^ORD\\d{4}$", default: ORD1015}
+      derive:
+        order_num: {from: order_id, regex: "(\\d+)$"}
+      lookups:
+        customer_id: {entity: Order, pk: "{order_id}", field: CustomerId}
+      steps:
+        - id: status
+          label: 物流に出荷状況を確認
+          ask: {peer: logistics, question: "{order_id} 出荷保留 配送状況"}
+        - id: complaint
+          label: CRM へクレーム登録を起案
+          action:
+            peer: crm
+            action: register_complaint
+            summary: "{order_id} 納期遅延のフォロー"
+            params:
+              CustomerId: "{customer_id}"
+              OrderId: "{order_id}"
+              Severity: High
+              Subject: "{order_id} 納期遅延(AI 起案)"
+              Summary: "{steps.status.answer}"
+        - id: expedite
+          label: 物流へ再手配を起案
+          action:
+            peer: logistics
+            action: expedite_shipment
+            summary: "{order_id} をチャーター便で再手配"
+            params: {ShipmentId: "SHP-L-{order_num}", Carrier: "佐川急便(チャーター便)"}
+
 # 用語集(データ辞書の同義語)。レガシーのコード値・社内用語と、利用者の言い方をつなぐ。
 # どれか 1 語が質問に含まれたら、グループの全語で語彙検索する(app/bridge/query_understanding.py)。
 # 下書きは scripts/gen_data_dictionary.py がコード値の一覧から作り、現地で業務担当者と別名を足す。

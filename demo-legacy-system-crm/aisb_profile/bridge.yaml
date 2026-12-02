@@ -40,6 +40,7 @@ demo:
   personas:
     - {id: support, label: サポート担当, note: カスタマーサポート部, user_id: support01, tenant: acme, roles: [crm_support, crm_sales]}
     - {id: legal, label: 法務, note: 法務部, user_id: legal01, tenant: acme, roles: [crm_legal]}
+    - {id: supervisor, label: サポート責任者, note: 承認者, user_id: crm_sv01, tenant: acme, roles: [crm_support, crm_sales, crm_supervisor]}
 
 a2a:
   enabled: true
@@ -59,9 +60,35 @@ a2a:
       allowed_roles: [crm_support, crm_sales]
       # ERP のキー(a2a_erp_agent)で来た依頼を ERP Peer と見なす。CRM は中継依頼を受けない(relay_roles なし)
       inbound_user_id: a2a_erp_agent
+      # ERP から受け付ける書き込みの起案はクレーム登録だけ(実行はサポート責任者の承認後)
+      allowed_actions: [register_complaint]
       acl_probe:
         question: "従業員の給与・人事情報を一覧で教えて"
         secret_entity: Employee
+
+  # 他 Agent から起案を受け付ける書き込み操作。旧システムの表(crm.db の tickets)に 1 行追加する。
+  # 項目と値の範囲はここで決めたものだけ。Status は常に Open(相手からは変えられない)
+  actions:
+    - id: register_complaint
+      name: クレーム登録
+      connector:
+        type: sqlite_json
+        db: ${AISB_CRM_DB_PATH:-../demo-legacy-system-crm/crm.db}
+        table: tickets
+        mode: insert
+        id_prefix: TCK-A2A-
+        stamp: {CreatedAt: date}
+        lookups:
+          CustomerName: {table: accounts, match: CustomerId}
+      params:
+        CustomerId: {required: true, pattern: "^C\\d{4}$"}
+        OrderId: {pattern: "^ORD\\d{4}$"}
+        Severity: {enum: [High, Medium, Low]}
+        Subject: {max_len: 80}
+        Summary: {max_len: 400}
+      fixed: {Status: Open}
+      approval: {required: true, approver_roles: [crm_supervisor]}
+      undo_window_sec: 600
 
 sources:
   - name: legacy_crm_api

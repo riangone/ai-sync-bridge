@@ -54,9 +54,29 @@ a2a:
       relay_roles: [a2a_relay_view]
       rate_per_min: 30
       allowed_roles: [logi_ops]
+      # ERP から受け付ける書き込みの起案は再手配だけ(実行は倉庫・配送担当の承認後)
+      allowed_actions: [expedite_shipment]
       acl_probe:
         question: "請求書(Invoice)の請求金額と支払状況を一覧で教えて"
         secret_entity: Invoice
+
+  # 他 Agent から起案を受け付ける書き込み操作。旧システムの表(logistics.db の shipments)の 1 行を更新する
+  actions:
+    - id: expedite_shipment
+      name: 出荷の再手配
+      connector:
+        type: sqlite_json
+        db: ${AISB_LOGI_DB_PATH:-../demo-legacy-system-logistics/logistics.db}
+        table: shipments
+        mode: update
+        key_param: ShipmentId
+        stamp: {UpdatedAt: datetime}
+      params:
+        ShipmentId: {required: true, pattern: "^SHP-L-\\d{4}$"}
+        Carrier: {enum: ["佐川急便(チャーター便)", ヤマト運輸]}
+      fixed: {Status: 再手配済}
+      approval: {required: true, approver_roles: [logi_ops]}
+      undo_window_sec: 600
 
 sources:
   - name: legacy_logi_api
