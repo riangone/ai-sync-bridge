@@ -1,7 +1,7 @@
 """
 A2A プロトコルの版差を吸収する層(JSON-RPC バインディング)。
 
-業務ロジック(ACL・中継・縮退)は a2a.py が「版に依らない内部形」で扱い、ここは境界での
+業務ロジック(ACL・中継・縮退)は a2a/ パッケージが「版に依らない内部形」で扱い、ここは境界での
 読み書きだけを受け持つ。内部形は次のとおり:
   - 状態: kebab 小文字(submitted / working / input-required / auth-required /
           completed / failed / canceled / rejected)
@@ -227,7 +227,7 @@ def message_to_wire(m: dict[str, Any] | None, version: str) -> dict[str, Any] | 
 
 # ---------------- Task ----------------
 def task_to_wire(task: Any, version: str, *, history_length: int | None = None) -> dict[str, Any]:
-    """A2ATask(a2a.py)を版ごとの Task 表現にする。"""
+    """A2ATask(a2a/models.py)を版ごとの Task 表現にする。"""
     history = list(task.history)
     if history_length is not None:
         history = history[-history_length:] if history_length > 0 else []
