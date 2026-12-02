@@ -173,12 +173,86 @@ class SqliteVecBackend(VectorBackend):
         return [(rid, 1.0 / (1.0 + dist)) for rid, dist in rows]
 
 
+class PgVectorBackend(VectorBackend):
+    """
+    PostgreSQL + pgvector 永続化バックエンド (1万件超の大規模導入向け)。
+    環境変数 AISB_PGVECTOR_DSN (または明示 dsn) と psycopg / psycopg2 が利用可能な場合のみ有効。
+    未設定・未導入時は初期化で例外を投げ、build_vector_backend() が sqlite-vec/ann/brute-force へ自動降格する。
+    """
+    name = "pgvector"
+
+    def __init__(self, dsn: str | None = None, table: str = "aisb_vectors") -> None:
+        import os
+
+        self._dsn = dsn or os.environ.get("AISB_PGVECTOR_DSN", "").strip()
+        if not self._dsn:
+            raise RuntimeError("AISB_PGVECTOR_DSN is not configured")
+        if not table.replace("_", "").isalnum():
+            raise ValueError(f"invalid pgvector table name: {table}")
+        self._table = table
+        self._dim: int | None = None
+        try:
+            import psycopg  # type: ignore
+            self._conn = psycopg.connect(self._dsn, autocommit=True)
+        except ImportError:
+            import psycopg2  # type: ignore
+            self._conn = psycopg2.connect(self._dsn)
+            self._conn.autocommit = True
+
+    def _ensure_table(self, dim: int) -> None:
+        if self._dim is not None:
+            return
+        with self._conn.cursor() as cur:
+            cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            cur.execute(
+                f"CREATE TABLE IF NOT EXISTS {self._table} "
+                f"(id BIGINT PRIMARY KEY, embedding vector({int(dim)}))"
+            )
+        self._dim = dim
+
+    @staticmethod
+    def _vec_literal(vector: list[float]) -> str:
+        return "[" + ",".join(f"{float(x):.6f}" for x in vector) + "]"
+
+    def index(self, id_: int, vector: list[float]) -> None:
+        self._ensure_table(len(vector))
+        if len(vector) != self._dim:
+            raise ValueError(f"embedding dimension mismatch: expected {self._dim}, got {len(vector)}")
+        lit = self._vec_literal(vector)
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO {self._table} (id, embedding) VALUES (%s, %s::vector) "
+                f"ON CONFLICT (id) DO UPDATE SET embedding = EXCLUDED.embedding",
+                (id_, lit),
+            )
+
+    def remove(self, id_: int) -> None:
+        if self._dim is None:
+            return
+        with self._conn.cursor() as cur:
+            cur.execute(f"DELETE FROM {self._table} WHERE id = %s", (id_,))
+
+    def search(self, query: list[float], top_k: int) -> list[tuple[int, float]]:
+        if self._dim is None:
+            return []
+        lit = self._vec_literal(query)
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT id, 1.0 - (embedding <=> %s::vector) AS score "
+                f"FROM {self._table} ORDER BY embedding <=> %s::vector LIMIT %s",
+                (lit, lit, top_k),
+            )
+            return [(int(rid), float(score)) for rid, score in cur.fetchall()]
+
+
 def build_vector_backend(preferred: str) -> tuple[VectorBackend, str]:
     """希望バックエンドから開始し、初期化に失敗した層は自動的に読み飛ばす。"""
-    order = ["sqlite-vec", "ann", "brute-force"]
-    start = order.index(preferred) if preferred in order else 0
+    order = ["pgvector", "sqlite-vec", "ann", "brute-force"]
+    start = order.index(preferred) if preferred in order else 1
     for name in order[start:]:
         try:
+            if name == "pgvector":
+                return PgVectorBackend(), "pgvector"
             if name == "sqlite-vec":
                 return SqliteVecBackend(), "sqlite-vec"
             if name == "ann":

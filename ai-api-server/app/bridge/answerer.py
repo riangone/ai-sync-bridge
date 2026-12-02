@@ -24,6 +24,7 @@ from collections import OrderedDict
 from typing import Awaitable, Callable
 
 from app.bridge.acl import ANONYMOUS, Principal
+from app.bridge.pii import PiiMasker
 from app.services.rate_limit import current_client
 
 CompleteFn = Callable[..., Awaitable[str]]
@@ -90,10 +91,11 @@ class _HistoryStore:
 
 class GroundedAnswerer:
     def __init__(self, complete: CompleteFn | None, *, max_doc_chars: int = 1200,
-                 store_answer_text: bool = True):
+                 store_answer_text: bool = True, mask_pii: bool = False):
         self._complete = complete
         self.max_doc_chars = max_doc_chars
         self.store_answer_text = store_answer_text
+        self.mask_pii = mask_pii
         self.history = _HistoryStore()
 
     @property
@@ -128,9 +130,21 @@ class GroundedAnswerer:
         if not self.enabled:
             raise RuntimeError("LLM が設定されていないため回答生成は利用できません")
         hkey = self.history.key(principal, session_id)
+        pii_masked = 0
         if docs:
             history = self.history.get(hkey)
-            raw = await self._complete(self.build_prompt(question, docs), history=history)
+            prompt = self.build_prompt(question, docs)
+            if self.mask_pii:
+                masker = PiiMasker()
+                prompt = masker.mask(prompt)
+                masked_history = [
+                    {"role": m["role"], "content": masker.mask(m["content"])} for m in history
+                ]
+                raw = await self._complete(prompt, history=masked_history)
+                raw = masker.unmask(raw or "")
+                pii_masked = masker.masked_count
+            else:
+                raw = await self._complete(prompt, history=history)
             answer, cited_idx = self.extract_citations(raw or "", len(docs))
             llm_called = True
         else:
@@ -151,6 +165,7 @@ class GroundedAnswerer:
             "cited": [f"{c['source']}/{c['entity']}/{c['pk']}" for c in citations],
             "answer_sha256": hashlib.sha256(answer.encode("utf-8")).hexdigest(),
             "principal": principal.to_json(),
+            "pii_masked_count": pii_masked,
         }
         if store_query_text:
             detail["query"] = question

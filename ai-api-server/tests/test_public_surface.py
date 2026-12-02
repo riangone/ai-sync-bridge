@@ -84,6 +84,11 @@ ANONYMOUS_WRITES = {
     ("POST", "/api/bridge/onboarding/generate-bundle"),
     ("POST", "/api/bridge/onboarding/download-bundle"),
     ("POST", "/api/bridge/onboarding/publish"),
+    # Streamable HTTP MCP 端点: principal_dep で主体解決・Peer キー遮断・只読ツールのみ + AuditLog
+    ("POST", "/mcp"),
+    # A2A 主动巡检与 HITL 审批草稿: admin_dep (bridge_admin 必須) で保護
+    ("POST", "/api/a2a/patrol/run"),
+    ("POST", "/api/a2a/patrol/drafts/{draft_id}/decision"),
 }
 OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions"}
 OPERATOR_WRITES = [

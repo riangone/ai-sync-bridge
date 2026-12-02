@@ -14,6 +14,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.routers import (
     a2a,
+    a2a_patrol,
     admin,
     analysis_history,
     analytics,
@@ -27,6 +28,7 @@ from app.routers import (
     customers,
     inventory,
     local_ai,
+    mcp,
     nlsql,
     notifications,
     ocr,
@@ -43,6 +45,8 @@ from app.routers import (
 
 CORE_ROUTERS: list[APIRouter] = [
     a2a.router,
+    a2a_patrol.router,
+    mcp.router,
     bridge.router,
     bridge_demo.router,
     bridge_onboarding.router,
