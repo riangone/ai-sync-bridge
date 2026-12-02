@@ -1520,6 +1520,35 @@ class A2AAdapter:
             "synthesis": synthesis,
         }
 
+    async def ask_peer(self, principal: Principal, peer_name: str, question: str, *,
+                       session_id: str = "patrol") -> dict[str, Any]:
+        """1 つの Peer にだけ問い合わせる(巡検ドラフトの裏付け取りなど)。
+
+        federated_ask と同じ統制(Peer キー主体は起点になれない・遮断/委譲上限)を通し、送信を監査に残す。
+        返すのは公開してよい要約だけ(相手の回答本文・引用エンティティ・状態)。"""
+        if self.peer_for_principal(principal) is not None:
+            self._audit_reject(principal, self.peer_for_principal(principal), "peer_key_on_ask_peer")
+            raise A2AGateError(403, "peer agents cannot initiate delegation; use /a2a")
+        self.refresh_peers()
+        if peer_name not in self.peers:
+            return {"peer": peer_name, "status": "unknown_peer", "error": "peer is not configured"}
+        trace_id = proto.new_trace_id()
+        r = await self._delegate_safe(
+            peer_name, question, principal=principal, session_id=session_id, kind="ask",
+            metadata={"on_behalf_of": principal.user_id, "a2a_chain": []}, trace_id=trace_id,
+        )
+        self.runtime.audit.append(
+            "a2a.delegated", principal.user_id, ref=trace_id,
+            detail={"trace_id": trace_id, "peers": [peer_name], "kind": "ask",
+                    "peer_statuses": {peer_name: r.get("status")},
+                    "peer_latency_ms": {peer_name: r.get("latency_ms")},
+                    "query_sha256": hashlib.sha256(question.encode("utf-8")).hexdigest()},
+        )
+        out = {k: r.get(k) for k in ("peer", "status", "answer", "cited_entities", "task_id", "latency_ms", "error")
+               if r.get(k) is not None}
+        out["trace_id"] = trace_id
+        return out
+
     # ---------------- 書き込み提案(送信側) ----------------
     async def propose_action(
         self, peer_name: str, action: str, params: dict[str, Any], *, principal: Principal,
