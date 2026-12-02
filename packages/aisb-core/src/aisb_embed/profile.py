@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,12 +54,36 @@ class EmbedProfile:
         pj = pdir / "profile.json"
         if pj.exists():
             meta = json.loads(pj.read_text(encoding="utf-8"))
+        client = _apply_env_overrides(meta.get("client"))
         return cls(
             profile_dir=pdir,
             system_label=meta.get("system_label", cls.system_label),
             extra_modules=tuple(meta.get("extra_modules", [])),
             ai_notice=meta.get("ai_notice"),
             embed_exclude_paths=tuple(meta.get("embed_exclude_paths", [])),
-            client=meta.get("client"),
+            client=client,
             host=dict(meta.get("host") or {}),
         )
+
+
+def _apply_env_overrides(client: dict | None) -> dict | None:
+    """配備ごとの差分(ポート・公開パス)をコードやプロファイルを書き換えずに注入する。
+
+    AISB_EMBED_API_BASE_MAP: JSON の {画面オリジン: Bridge の API ベース}。profile.json の
+    client.api_base_map に重ねる。同一ドメインに旧版と新版の ERP を並べる配備(例: /erp と /a2a-erp)
+    ではオリジンだけでは接続先を区別できないため、画面プロセス側で正しい接続先を教える。
+    """
+    raw = os.getenv("AISB_EMBED_API_BASE_MAP", "").strip()
+    if not raw:
+        return client
+    try:
+        override = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"AISB_EMBED_API_BASE_MAP is not valid JSON: {e}") from e
+    if not isinstance(override, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in override.items()
+    ):
+        raise ValueError("AISB_EMBED_API_BASE_MAP must be a JSON object of string -> string")
+    merged = dict(client or {})
+    merged["api_base_map"] = {**(merged.get("api_base_map") or {}), **override}
+    return merged

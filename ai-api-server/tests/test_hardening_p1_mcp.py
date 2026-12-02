@@ -180,3 +180,11 @@ def test_full_client_flow(client):
     )
     assert r.status_code == 200 and r.json()["result"]["isError"] is False
     assert client.delete("/mcp", headers=h).status_code == 204
+
+
+# ------------------------------------------------- deploy: PoC page path ----
+def test_poc_demo_erp_link_follows_deploy_path(client, monkeypatch):
+    assert 'href="/erp/ai-panel"' in client.get("/poc-demo").text
+    monkeypatch.setattr(get_settings(), "erp_ui_path", "/a2a-erp")
+    html = client.get("/poc-demo").text
+    assert 'href="/a2a-erp/ai-panel"' in html and 'href="/erp/' not in html

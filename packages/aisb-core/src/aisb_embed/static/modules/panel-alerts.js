@@ -37,17 +37,21 @@ window.AISB.panels.alerts = function renderAlertsPanel(el, ctx) {
     ctx.runInsight(`${ctx.API_BASE}/api/push/check/insight`, e.target, el.querySelector("#aisb-alert-insight"))
   );
 
+  // 同一オリジンに複数のシステム(旧版 ERP・A2A 版 ERP・CRM・物流)が載るので、
+  // 購読状態はシステム(API_BASE)ごとに分けて保存する。
+  const pushKey = (name) => `aisb-push-${name}:${ctx.API_BASE}`;
+
   function endpointKey() {
-    let ep = localStorage.getItem("aisb-push-endpoint");
+    let ep = localStorage.getItem(pushKey("endpoint"));
     if (!ep) {
       ep = `local:${crypto.randomUUID()}`;
-      localStorage.setItem("aisb-push-endpoint", ep);
+      localStorage.setItem(pushKey("endpoint"), ep);
     }
     return ep;
   }
 
   function renderSubStatus() {
-    const subscribed = localStorage.getItem("aisb-push-subscribed") === "1";
+    const subscribed = localStorage.getItem(pushKey("subscribed")) === "1";
     statusEl.textContent = subscribed ? "この端末は購読中です" : "未購読です";
   }
 
@@ -82,7 +86,7 @@ window.AISB.panels.alerts = function renderAlertsPanel(el, ctx) {
         device_name: navigator.userAgent.slice(0, 40),
       })
       .then(() => {
-        localStorage.setItem("aisb-push-subscribed", "1");
+        localStorage.setItem(pushKey("subscribed"), "1");
         renderSubStatus();
       })
       .catch((e) => alert(`エラー: ${e}`));
@@ -92,7 +96,7 @@ window.AISB.panels.alerts = function renderAlertsPanel(el, ctx) {
     ctx
       .postJson(`${ctx.API_BASE}/api/push/unsubscribe`, { endpoint: endpointKey() })
       .then(() => {
-        localStorage.setItem("aisb-push-subscribed", "0");
+        localStorage.setItem(pushKey("subscribed"), "0");
         renderSubStatus();
       })
       .catch((e) => alert(`エラー: ${e}`));

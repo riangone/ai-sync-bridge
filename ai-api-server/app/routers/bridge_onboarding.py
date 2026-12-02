@@ -38,6 +38,7 @@ from app.bridge.onboarding import (
     publish_source,
 )
 from app.bridge.runtime import BridgeRuntime
+from app.config import get_settings
 from app.deps import get_bridge
 from app.routers.bridge import admin_dep, resolve_human_principal
 
@@ -123,7 +124,11 @@ def poc_demo_page():
     """顧客向けの反復可能な PoC 演習ページ。状態はブラウザ内だけに保存する。"""
     if not _POC_HTML_PATH.exists():
         raise HTTPException(status_code=404, detail="PoC demo UI not found")
-    return HTMLResponse(_POC_HTML_PATH.read_text(encoding="utf-8"))
+    html = _POC_HTML_PATH.read_text(encoding="utf-8")
+    erp_path = get_settings().erp_ui_path
+    if erp_path != "/erp":
+        html = html.replace('href="/erp/', f'href="{erp_path}/')
+    return HTMLResponse(html)
 
 
 @router.get("/api/bridge/onboarding/templates")

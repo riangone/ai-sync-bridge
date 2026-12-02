@@ -234,3 +234,29 @@ patrol:
 
 `watermark` 模式下，每次增量同步会额外只读主键列做对账，旧库中被物理删除的行会从索引删除（`options.reconcile_deletes`，默认开启）。
 超大表可关闭，改用 `full_every` 或逻辑删除列。
+
+## 八、HTTP MCP 接入与部署 profile（P1）
+
+### 8.1 远程 MCP 客户端（IDE / Agent）接入 `/mcp`
+- 传输：MCP 2025-06-18 Streamable HTTP（仅 JSON 响应，不提供服务端 SSE 流；`GET` 带 `Accept: text/event-stream` 返回 405）。
+- 认证：与 `/api/bridge/*` 相同（api_key / trusted_header / oidc），Peer Agent key 一律 403。
+- 会话：`initialize` 响应头返回 `Mcp-Session-Id`（HMAC 签名、绑定 tenant+user、默认 24h）。无效/过期 → 404，客户端应重新 `initialize`。
+- 浏览器来源：带 `Origin` 的请求必须在白名单内，否则 403（防 DNS rebinding）。
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `AISB_MCP_ALLOWED_ORIGINS` | 沿用 `AISB_CORS_ORIGINS` | 逗号分隔 |
+| `AISB_MCP_SESSION_SECRET` | 自动生成到 `data/.mcp_session_key` | 多台机器负载均衡时需显式设置同一值 |
+| `AISB_MCP_SESSION_TTL` | `86400` | 秒 |
+| `AISB_MCP_REQUIRE_SESSION` | `false` | `true` 时除 `initialize` 外必须带会话 ID |
+
+### 8.2 部署 profile（同一代码、多种部署形态）
+部署差异（端口、实例名、公开路径）不再直接改工作区，而是写在 `ops/deploy/<name>.env`（入库、不含密钥）：
+
+```bash
+echo a2a-live > ops/deploy/ACTIVE                 # 选择 profile（gitignore）
+pm2 start ecosystem.config.js && pm2 save          # 所有进程注入 profile 中的变量
+python3 ops/deploy/render_landing.py --profile a2a-live   # 生成 landing/_site/（按公开路径改写链接）
+```
+
+不设置 profile 时即为标准构成（ERP 5010/5011、CRM 5020/5021、物流 5030/5031、landing 挂根路径），与以前完全一致。

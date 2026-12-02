@@ -20,6 +20,7 @@ run() {  # run <label> <dir> [pytest args...]
 
 run "ai-api-server"        "$ROOT/ai-api-server"
 run "aisb-core"            "$ROOT/packages/aisb-core" tests
+run "ops/deploy"           "$ROOT/ops/deploy" tests
 # デモ ERP はモジュール読み込み時に DB を開く。作業ツリーの erp.db を汚さないよう一時ファイルにする
 AISB_ERP_DB_PATH="$(mktemp -d)/erp.db" run "demo-legacy-system" "$ROOT/demo-legacy-system" tests
 
