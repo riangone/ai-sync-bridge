@@ -8,6 +8,9 @@ PY="${PYTHON:-$ROOT/ai-api-server/.venv/bin/python}"
 "$PY" -c "import pytest" 2>/dev/null || { echo "pytest がありません: $PY -m pip install pytest"; exit 2; }
 
 fail=0
+# 秘密の誤コミット検査(最初に流す。値はログに出さない)
+"$ROOT/scripts/check-secrets.sh" || fail=1
+
 run() {  # run <label> <dir> [pytest args...]
   local label="$1" dir="$2"; shift 2
   echo "== $label =="

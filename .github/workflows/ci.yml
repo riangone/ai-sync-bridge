@@ -5,6 +5,14 @@ on:
   pull_request:
 
 jobs:
+  secrets:
+    # 秘密(ops/secrets/・*_KEY= 実値・秘密鍵)が追跡されていないか。値はログに出さない
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-secrets.sh
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

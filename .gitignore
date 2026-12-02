@@ -23,3 +23,9 @@ ops/secrets/
 # 配備プロファイルの選択(ops/deploy/<name>.env を指す1行)と、それで生成した landing
 ops/deploy/ACTIVE
 landing/_site/
+
+# 実秘密(ops/gen-a2a-secrets.sh が生成。ワークツリー間ではシンボリックリンクで共有)。
+# 末尾スラッシュ無し: ディレクトリでもシンボリックリンクでも除外する。
+# 誤って `git add -f` されても scripts/check-secrets.sh(CI/test-all)が落とす。
+ops/secrets
+*.env.local

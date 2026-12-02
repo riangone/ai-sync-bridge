@@ -34,7 +34,7 @@ def test_tool_flags_only_allowlist_can_be_enabled():
 def test_redact_output():
     text = (
         "cwd は /home/ubuntu/ws/ai-sync-bridge、設定は /etc/caddy/Caddyfile、~/.ssh/id_rsa、"
-        "IP は 10.0.0.12 と 152.70.1.2、OPENAI_API_KEY=sk-abcdefghijklmnopqrstuv"
+        "IP は 10.0.0.12 と 152.70.1.2、OPENAI_API_KEY=sk-abcdefghijklmnopqrstuv"  # check-secrets: allow (fake key fixture)
     )
     out = redact_output(text)
     for leaked in ("/home/ubuntu", "/etc/caddy", "~/.ssh", "10.0.0.12", "152.70.1.2", "sk-abcdef"):
