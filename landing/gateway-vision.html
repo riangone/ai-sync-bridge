@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>構想：企業の Agent ゲートウェイ（Agent ファイアウォール）― AI-Sync Bridge</title>
+<link rel="canonical" href="https://aisync.0101.click/gateway-vision.html">
+<meta name="robots" content="noindex">
+<meta name="description" content="企業が自社の AI エージェントを社外に開くとき、認証・伏せ字・利用上限・記録・承認を 1 か所で受け持つ「Agent ゲートウェイ」の構想。現在のご提案との比較つき。">
+<style>
+  :root {
+    --ink: #1f2937; --sub: #4b5563; --mute: #6b7280; --line: #e5e7eb;
+    --navy: #1e3a5f; --blue: #2563eb; --bg: #f8fafc; --violet: #6d28d9;
+    --ok: #047857; --ok-bg: #ecfdf5; --ng: #b91c1c; --warn: #92400e; --warn-bg: #fffbeb;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; color: var(--ink); background: #fff; line-height: 1.8;
+         font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif; }
+  a { color: var(--blue); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.95); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; gap: 12px; }
+  header.top b { color: var(--navy); white-space: nowrap; }
+  header.top nav { display: flex; gap: 14px; font-size: 13px; overflow-x: auto; white-space: nowrap; }
+  header.top nav a { color: var(--sub); text-decoration: none; }
+  header.top nav a:hover { color: var(--blue); }
+  .hero { background: linear-gradient(160deg, #1b1040 0%, #3b1f7a 55%, #1e3a5f 100%); color: #fff; padding: 64px 0 56px; }
+  .hero .eyebrow { font-size: 13px; letter-spacing: .08em; opacity: .8; }
+  .hero h1 { font-size: clamp(26px, 4.2vw, 40px); line-height: 1.4; margin: 10px 0 18px; }
+  .hero p { font-size: 17px; max-width: 760px; opacity: .92; margin: 0; }
+  .hero .switch { margin-top: 22px; font-size: 13.5px; opacity: .9; }
+  .hero .switch a { color: #c7d2fe; }
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  section.alt { background: var(--bg); }
+  h2 { font-size: 26px; color: var(--navy); margin: 0 0 6px; line-height: 1.4; }
+  h2 small { display: block; font-size: 13px; color: var(--mute); font-weight: 400; letter-spacing: .06em; }
+  .lead { font-size: 16.5px; color: var(--sub); margin: 8px 0 24px; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .muted { color: var(--mute); font-size: 13.5px; }
+  .card p { margin: 4px 0 0; font-size: 14.5px; color: var(--sub); }
+  .card ul { margin: 6px 0 0; padding-left: 20px; font-size: 14.5px; color: var(--sub); }
+  /* 構成図 */
+  .gw { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 14px; align-items: stretch; }
+  .gw .side { display: grid; gap: 8px; align-content: center; }
+  .gw .side .who { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .gw .side .who b { display: block; color: var(--navy); font-size: 14px; }
+  .gw .side .who i { font-style: normal; font-size: 11.5px; color: var(--violet); font-weight: 700; }
+  .gw .side h4, .gw .core h4 { margin: 0 0 2px; font-size: 13px; color: var(--mute); font-weight: 400; letter-spacing: .06em; text-align: center; }
+  .gw .core { border: 2px solid var(--violet); border-radius: 14px; background: #faf8ff; padding: 14px; display: grid; gap: 8px; align-content: center; position: relative; }
+  .gw .core .proto { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .gw .core .proto span { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #ede9fe; color: var(--violet); }
+  .gw .core .proto span.future { background: #fff; border: 1px dashed var(--violet); }
+  .gw .core .fn { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .gw .core .fn div { background: #fff; border: 1px solid #ddd6fe; border-radius: 8px; text-align: center; font-size: 12.5px; padding: 6px 2px; font-weight: 700; color: #3b0764; }
+  .gw .core .pol { text-align: center; font-size: 12.5px; color: var(--sub); border-top: 1px dashed #c4b5fd; padding-top: 6px; }
+  .arrowrow { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 14px; font-size: 12px; color: var(--mute); text-align: center; margin-top: 6px; }
+  /* 機能表 */
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; color: var(--navy); white-space: nowrap; }
+  td.k { font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .st { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+  .st.done { background: var(--ok-bg); color: var(--ok); }
+  .st.part { background: var(--warn-bg); color: var(--warn); }
+  .st.todo { background: #f3f4f6; color: #374151; }
+  /* 比較表 */
+  table.cmp th:nth-child(2) { background: #eff6ff; color: #1e3a8a; }
+  table.cmp th:nth-child(3) { background: #f5f3ff; color: var(--violet); }
+  table.cmp td:first-child { font-weight: 700; color: var(--navy); width: 150px; background: #fafafa; }
+  /* たとえ */
+  .analogy { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .analogy .card b { color: var(--navy); }
+  .note { border-radius: 10px; padding: 14px 18px; margin-top: 18px; font-size: 14.5px; }
+  .note.warn { background: var(--warn-bg); border: 1px solid #fde68a; color: #78350f; }
+  .note.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+  .note.vio { background: #f5f3ff; border: 1px solid #ddd6fe; color: #3b0764; }
+  .road { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .road .card { padding: 14px 16px; }
+  .road .ph { font-size: 12px; color: var(--mute); }
+  .road h3 { font-size: 16px; }
+  .road ul { font-size: 13.5px; }
+  ol.hyp { padding-left: 22px; margin: 0; }
+  ol.hyp li { margin-bottom: 10px; }
+  ol.hyp li span { display: block; font-size: 13.5px; color: var(--mute); }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn { display: inline-block; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 14.5px; }
+  .btn.primary { background: var(--navy); color: #fff; }
+  .btn.ghost { border: 1px solid var(--navy); color: var(--navy); background: #fff; }
+  footer { padding: 28px 0 40px; font-size: 12.5px; color: var(--mute); }
+  @media (max-width: 760px) {
+    .grid2, .grid3, .analogy { grid-template-columns: 1fr; }
+    .road { grid-template-columns: 1fr 1fr; }
+    .gw, .arrowrow { grid-template-columns: 1fr; }
+    .arrowrow { display: none; }
+    .gw .core .fn { grid-template-columns: repeat(3, 1fr); }
+    header.top nav { display: none; }
+    table.cmp td:first-child { width: auto; }
+  }
+  @media print {
+    header.top { position: static; }
+    header.top nav, .cta { display: none; }
+    .hero { background: #3b1f7a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section { padding: 28px 0; page-break-inside: avoid; }
+    .card, tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <b>構想：Agent ゲートウェイ</b>
+    <nav>
+      <a href="#why">なぜ今</a>
+      <a href="#what">何をするか</a>
+      <a href="#protocol">仕様に縛られない</a>
+      <a href="#compare">現提案との比較</a>
+      <a href="#gap">足りないもの</a>
+      <a href="#next">進め方</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">構想資料（ディスカッション用） ／ 2026年12月版</div>
+    <h1>自社の AI を社外に開くとき、<br>玄関は 1 つにまとめる。</h1>
+    <p>
+      これから企業は、自社の AI エージェントを<b>社外に開く</b>ようになります。社員が使う Claude や ChatGPT から社内データを使わせる、
+      取引先の AI からの問い合わせに答える、SaaS ベンダーの AI に業務を任せる。<br>
+      そのとき、<b>認証・伏せ字・利用上限・記録・承認</b>を 1 か所で受け持つのが「Agent ゲートウェイ」です。
+      Web の時代にファイアウォールや API ゲートウェイが担った役割を、AI エージェントの時代に担います。
+    </p>
+    <div class="switch">
+      この資料は、現在の<a href="/proposal.html">ご提案資料（古い基幹システムに AI をつなぐ）</a>とは別の「打ち出し方」の案です。両者の比較は<a href="#compare">第 5 章</a>にあります。
+    </div>
+  </div>
+</div>
+
+<!-- 1. なぜ今 -->
+<section id="why">
+  <div class="wrap">
+    <h2><small>1. なぜ今か</small>AI の入口が、部署ごと・相手ごとにばらばらに増えていく</h2>
+    <p class="lead">
+      いま多くの企業で、AI と社内データをつなぐ取り組みが部署ごとに始まっています。
+      このまま進むと、<b>入口ごとに権限・記録・上限の決まりが違う</b>状態になり、情報システム部門もセキュリティ部門も全体を把握できなくなります。
+    </p>
+    <div class="grid3">
+      <div class="card">
+        <h3>社員の AI アシスタント</h3>
+        <p>Claude・ChatGPT・Copilot などから、MCP という仕様で社内データを使いたい。部署ごとに別々のつなぎ方が生まれる。</p>
+      </div>
+      <div class="card">
+        <h3>取引先・グループ会社の AI</h3>
+        <p>取引先の AI から「納期は？」「在庫は？」と直接問い合わせが来る。誰に何を答えてよいかを決める場所がない。</p>
+      </div>
+      <div class="card">
+        <h3>SaaS ベンダーの AI</h3>
+        <p>SaaS 各社が自社製の AI エージェントを出し、社内データへのアクセスを求める。権限の与え方が製品ごとに違う。</p>
+      </div>
+    </div>
+    <div class="note vio">
+      <b>Web の時代に起きたことの繰り返しです。</b>
+      社内システムを外に開くとき、各システムが個別に認証や記録を作るのではなく、ファイアウォールと API ゲートウェイを<b>入口に 1 つ</b>置くことで管理できるようになりました。
+      AI エージェントにも同じ「入口の 1 か所」が必要になります。
+    </div>
+  </div>
+</section>
+
+<!-- 2. 何をするか -->
+<section id="what" class="alt">
+  <div class="wrap">
+    <h2><small>2. 何をするか</small>外から来る AI と、社内の AI・データの間に立つ</h2>
+    <p class="lead">
+      外から来る AI がどの仕様で話しかけてきても、社内側の決まりは 1 つ。
+      ゲートウェイを通らない限り、社内のデータにも社内の AI にも届きません。
+    </p>
+
+    <div class="gw">
+      <div class="side">
+        <h4>社外・社員の AI</h4>
+        <div class="who"><b>社員の AI アシスタント</b>Claude / ChatGPT など <i>MCP</i></div>
+        <div class="who"><b>取引先・グループ会社の AI</b>相手が管理する AI <i>A2A</i></div>
+        <div class="who"><b>SaaS ベンダーの AI</b>CRM・会計・人事など <i>MCP / A2A / 各社 API</i></div>
+        <div class="who"><b>まだ無い仕様の AI</b>数年後に出てくるもの <i>?</i></div>
+      </div>
+      <div class="core">
+        <h4>Agent ゲートウェイ</h4>
+        <div class="proto"><span>MCP</span><span>A2A</span><span class="future">次の仕様</span></div>
+        <div class="fn">
+          <div>本人確認</div><div>伏せ字</div><div>利用上限</div><div>記録</div><div>承認</div>
+        </div>
+        <div class="pol">決まり（誰に・何を・どこまで）は<b>仕様に関係なく 1 か所で管理</b></div>
+      </div>
+      <div class="side">
+        <h4>社内</h4>
+        <div class="who"><b>基幹システム</b>ERP・顧客管理・物流（改修なし）</div>
+        <div class="who"><b>社内の AI エージェント</b>各部署が作ったもの</div>
+        <div class="who"><b>社内の文書・ナレッジ</b>規程・手順書など</div>
+      </div>
+    </div>
+    <div class="arrowrow"><div>話しかける →</div><div>決まりに照らして通す・断る・人に回す</div><div>← 許された範囲だけ返す</div></div>
+
+    <h3 style="margin-top:32px">5 つの役割と、いまの実装状況</h3>
+    <p class="muted" style="margin-top:0">「いまの実装」は AI-Sync Bridge の現行版（公開デモ /a2a で動作中）で確認できる範囲です。</p>
+    <table>
+      <thead><tr><th>役割</th><th>何を防ぐか</th><th>いまの実装</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">本人確認</td>
+          <td>誰の、どの AI からの依頼かが分からないまま答えてしまう</td>
+          <td><span class="st done">実装済み</span> 社内認証（OpenID Connect、Keycloak で実機確認）の役職をそのまま権限に使用。相手の AI ごとの許可リスト。</td>
+        </tr>
+        <tr>
+          <td class="k">伏せ字</td>
+          <td>氏名・電話番号・取引条件などが相手の AI や外部の AI サービスに渡る</td>
+          <td><span class="st done">実装済み</span> 個人情報の自動伏せ字。相手・役職ごとに「見てよい項目」を制限。</td>
+        </tr>
+        <tr>
+          <td class="k">利用上限</td>
+          <td>相手の AI の暴走や大量の問い合わせで、社内システムや費用が圧迫される</td>
+          <td><span class="st done">実装済み</span> 部署（テナント）ごと・相手の AI ごとに、1 分あたり・1 日あたりの上限。超えたら断り、断ったことも記録。</td>
+        </tr>
+        <tr>
+          <td class="k">記録</td>
+          <td>何が起きたか後から説明できない</td>
+          <td><span class="st done">実装済み</span> 誰が何を聞き、何を返し、何を断ったかを、改ざんを検知できる形で保存。利用状況のグラフ化（Prometheus）。</td>
+        </tr>
+        <tr>
+          <td class="k">承認</td>
+          <td>AI が勝手に登録・変更・発注などを実行する</td>
+          <td><span class="st done">実装済み</span> 書き込みを伴う依頼は「承認待ち」で止め、データを持つ部署の承認者が承認したときだけ実行。取り消し可。</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="note info">
+      つまり<b>中身（5 つの役割）はすでにある</b>。足りないのは、これを「自社の AI の入口」として<b>任意の AI の前に置ける形</b>にすることです（<a href="#gap">第 6 章</a>）。
+    </div>
+  </div>
+</section>
+
+<!-- 3. 仕様に縛られない -->
+<section id="protocol">
+  <div class="wrap">
+    <h2><small>3. 仕様に縛られない</small>MCP でも A2A でも、次の仕様でも、決まりは 1 つ</h2>
+    <p class="lead">
+      AI 同士をつなぐ仕様は、まだ決着がついていません。MCP は広く使われ始め、A2A は Linux Foundation のもとで標準化が進んでいますが、数年後に別の仕様が主流になる可能性もあります。
+      お客様に<b>仕様を選んでもらう必要をなくす</b>のが、ゲートウェイの価値です。
+    </p>
+    <div class="grid2">
+      <div class="card">
+        <h3>仕様ごとの部分は「差し替え部品」</h3>
+        <ul>
+          <li>MCP・A2A それぞれの受け口は、薄い変換部品として分けて作る。</li>
+          <li>本人確認・伏せ字・上限・記録・承認の判断は、受け口に関係なく同じ部品が行う。</li>
+          <li>新しい仕様が出たら、受け口を 1 つ足すだけ。お客様が決めた権限設定は作り直さない。</li>
+        </ul>
+        <p class="muted" style="margin-top:8px">現行版でも、MCP（/mcp）と A2A（/a2a）の両方が同じ権限設定・同じ上限・同じ記録を使っています。</p>
+      </div>
+      <div class="card">
+        <h3>お客様への言い方</h3>
+        <p>
+          「A2A が普及するかどうかは、まだ誰にも分かりません。<b>どちらになっても入口の決まりは変わらない</b>ようにしておくのが、この製品の役目です。」
+        </p>
+        <p style="margin-top:10px">
+          A2A を「導入していただくもの」として説明する必要がなくなり、<b>「将来どの仕様が来ても受けられる」という保険</b>として説明できます。
+        </p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:32px">ひとことで言うと</h3>
+    <div class="analogy" style="margin-top:10px">
+      <div class="card">
+        <b>会社の受付</b>
+        <p>来客は受付で名前と用件を確認され、入館証をもらい、行ってよいフロアだけに入れる。AI の来客にも同じ受付を置く。</p>
+      </div>
+      <div class="card">
+        <b>AI のファイアウォール</b>
+        <p>ネットワークの出入口で通信を検査するように、AI の出入口で「誰の・どの依頼を・どこまで」通すかを検査する。</p>
+      </div>
+      <div class="card">
+        <b>AI の API ゲートウェイ</b>
+        <p>API を社外に公開するときに認証・上限・記録を任せる製品があるように、AI を社外に開くときに任せる製品。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 何が違うか -->
+<section id="diff" class="alt">
+  <div class="wrap">
+    <h2><small>4. 一般的な AI ゲートウェイとの違い</small>「通信」ではなく「業務データ」の意味で判断する</h2>
+    <p class="lead">
+      クラウド事業者や API ゲートウェイ製品も、AI 向けの機能（AI サービスへの通信の上限・記録・キャッシュなど）を出し始めています。
+      それらの多くは<b>通信の量や宛先</b>で判断します。この構想は<b>業務データの中身</b>で判断する点が異なります。
+    </p>
+    <div class="grid2">
+      <div class="card">
+        <h3>通信を見るゲートウェイ</h3>
+        <ul>
+          <li>どの AI サービスに、何回、いくらで送ったか</li>
+          <li>宛先単位・API キー単位の許可と上限</li>
+          <li>中身は文字列として扱う（禁止語の検出など）</li>
+        </ul>
+      </div>
+      <div class="card" style="border-color:#ddd6fe">
+        <h3>業務データを見るゲートウェイ（本構想）</h3>
+        <ul>
+          <li>この役職は「受注」の「単価」を見てよいか（行・項目の単位）</li>
+          <li>この取引先の AI に「在庫数」は答えてよいが「原価」は断る</li>
+          <li>「クレーム登録」は起案までで、顧客管理部の承認が必要</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:12px">
+      両者は競合というより階層が違います。通信を見るゲートウェイの<b>内側</b>に、業務データを見るゲートウェイを置く構成も取れます。
+    </p>
+  </div>
+</section>
+
+<!-- 5. 比較 -->
+<section id="compare">
+  <div class="wrap">
+    <h2><small>5. 現在のご提案との比較</small>同じ製品の、2 つの打ち出し方</h2>
+    <p class="lead">
+      作るものの中身はほぼ同じです。違うのは<b>どの課題を、誰に、どの順番で売るか</b>です。
+    </p>
+    <table class="cmp">
+      <thead>
+        <tr><th></th><th>現在のご提案<br><span style="font-weight:400;font-size:12.5px">古い基幹システムに AI をつなぐ</span></th><th>本構想<br><span style="font-weight:400;font-size:12.5px">企業の Agent ゲートウェイ</span></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>ひとことで</td><td>古いシステムはそのままに、AI に見せてよい範囲だけを渡す</td><td>自社の AI を社外に開くとき、玄関を 1 つにまとめる</td></tr>
+        <tr><td>解く課題</td><td>データが古いシステムに散らばり、集めるのに時間がかかる</td><td>AI の入口がばらばらに増え、誰が何を見たか管理できない</td></tr>
+        <tr><td>主な買い手</td><td>業務部門・DX 推進部門</td><td>情報システム部門・セキュリティ部門（CISO）</td></tr>
+        <tr><td>効果の測り方</td><td>問い合わせ回答の時間短縮（2 日 → 数十秒）</td><td>AI 利用の統制（入口の数、未記録のアクセス、事故時の説明可能性）</td></tr>
+        <tr><td>A2A の位置づけ</td><td>第 3 段階の選択肢。「必要ですか？」の説明が要る</td><td>受け口の 1 つ。説明しなくても成り立ち、普及すれば価値が上がる</td></tr>
+        <tr><td>顧客の範囲</td><td>古い基幹システムを持つ企業（製造・流通など）</td><td>AI を社内外で使うほぼすべての企業。古いシステムはその中の 1 ケース</td></tr>
+        <tr><td>伸びしろ</td><td>接続先のシステムを増やすと広がるが、1 社あたりの範囲は限られる</td><td>AI の利用が増えるほど通る量が増える。入口として定着すれば置き換えにくい</td></tr>
+        <tr><td>比べられる相手</td><td>個別の受託開発、RPA、各社の AI 連携機能</td><td>API ゲートウェイ製品・クラウド事業者の AI 機能・セキュリティ製品</td></tr>
+        <tr><td>売りやすさ（今）</td><td><b>高い</b>：課題が具体的で、デモ 1 本で伝わる</td><td><b>やや低い</b>：「AI の入口が増えて困る」状態に達した企業はまだ少ない</td></tr>
+        <tr><td>開発の追加</td><td>ほぼ不要（現行版で PoC 可能）</td><td>任意の AI の前に置く仕組み・管理画面などが必要（<a href="#gap">第 6 章</a>）</td></tr>
+        <tr><td>主なリスク</td><td>「古いシステム連携」の案件ごとに個別対応が増え、受託開発に近づく</td><td>大手クラウド・セキュリティ製品が同じ機能を標準で出してくる</td></tr>
+      </tbody>
+    </table>
+    <div class="note vio">
+      <b>二者択一ではありません。</b>
+      現在のご提案は「入口の最初の 1 本（古い基幹システム）」としてそのまま使えます。
+      <b>入口では現提案で具体的な課題を解き、製品の位置づけとして Agent ゲートウェイを語る</b>という組み合わせが現実的です。
+      PoC で入れた権限設定・記録は、そのままゲートウェイの設定になります。
+    </div>
+  </div>
+</section>
+
+<!-- 6. 足りないもの -->
+<section id="gap" class="alt">
+  <div class="wrap">
+    <h2><small>6. 正直に：まだ足りないもの</small>「中身」はある。「どんな AI の前にも置ける形」はまだない</h2>
+    <table>
+      <thead><tr><th>項目</th><th>いまの状態</th><th>必要なこと</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">任意の AI の前に置く</td>
+          <td><span class="st todo">未着手</span> 守れるのは AI-Sync Bridge 自身の AI と、つないだシステムだけ</td>
+          <td>社内の他の AI エージェント（他社製を含む）への依頼を中継し、同じ判断を挟む「中継モード」</td>
+        </tr>
+        <tr>
+          <td class="k">外向きの統制</td>
+          <td><span class="st part">一部</span> 社内の AI が社外の AI に送った依頼は記録している</td>
+          <td>社内の AI が社外に<b>何を持ち出してよいか</b>の検査（外向きの伏せ字・宛先の許可）</td>
+        </tr>
+        <tr>
+          <td class="k">AI をだます入力への対策</td>
+          <td><span class="st todo">未着手</span></td>
+          <td>相手の AI の回答や文書に紛れた「指示の乗っ取り」（プロンプトインジェクション）の検出と隔離</td>
+        </tr>
+        <tr>
+          <td class="k">決まりの一元管理</td>
+          <td><span class="st part">一部</span> 設定ファイル（YAML）で管理、再起動なしで反映</td>
+          <td>セキュリティ担当者が使える管理画面、変更の承認と履歴、設定のテスト</td>
+        </tr>
+        <tr>
+          <td class="k">本番規模の運用</td>
+          <td><span class="st part">一部</span> 1 台構成で動作確認。上限の「1 分あたり」は 1 台ごとの計算</td>
+          <td>複数台での上限の共有、冗長化、性能の測定と保証値</td>
+        </tr>
+        <tr>
+          <td class="k">導入実績</td>
+          <td><span class="st todo">なし</span> デモ環境と自動テストのみ</td>
+          <td>実環境での PoC 1 件目</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="note warn">
+      <b>最大の不確実性は技術ではなく市場のタイミングです。</b>
+      「社外に AI を開いている企業」がまだ少ないうちは、ゲートウェイ単体では予算がつきにくい可能性があります。
+      そのため、次章のとおり現提案を入口にして、需要の育ち方を見ながら段階的に寄せることをおすすめします。
+    </div>
+  </div>
+</section>
+
+<!-- 7. 進め方 -->
+<section id="next">
+  <div class="wrap">
+    <h2><small>7. 進め方の案</small>言い方から変え、需要を確かめてから作る</h2>
+    <div class="road">
+      <div class="card">
+        <div class="ph">段階 0 ／ すぐ</div>
+        <h3>言い方を変える</h3>
+        <ul>
+          <li>現提案に「将来は自社 AI の入口に」と 1 節加える</li>
+          <li>デモの場面 3（拒否）・5（記録）を「入口の統制」として説明</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="ph">段階 1 ／ 1〜2 か月</div>
+        <h3>需要を確かめる</h3>
+        <ul>
+          <li>情シス・セキュリティ部門 5〜10 社に聞く</li>
+          <li>「AI の入口は今いくつあるか」「誰が統制しているか」</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="ph">段階 2 ／ 需要があれば</div>
+        <h3>中継モードを作る</h3>
+        <ul>
+          <li>他の AI の前に置ける MCP 中継</li>
+          <li>外向きの伏せ字と宛先許可</li>
+          <li>入力の乗っ取り対策</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="ph">段階 3</div>
+        <h3>製品化</h3>
+        <ul>
+          <li>管理画面と設定の承認フロー</li>
+          <li>複数台構成</li>
+          <li>入口の数・通過量による価格</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:32px">確かめたい仮説</h3>
+    <ol class="hyp">
+      <li>企業は 1〜2 年以内に「AI の入口が複数ある」状態になり、それを統制したいと考える。
+        <span>確かめ方：情シス・セキュリティ部門へのヒアリング。既に MCP サーバーを部署ごとに立てている企業があるか。</span></li>
+      <li>統制は「通信の量」ではなく「業務データの項目・行」の単位で必要とされる。
+        <span>確かめ方：既存の API ゲートウェイや AI ゲートウェイで足りない点を聞く。</span></li>
+      <li>買い手は業務部門ではなく、情報システム・セキュリティ部門である。
+        <span>確かめ方：現提案の PoC で、最終的に誰が導入を判断したかを記録する。</span></li>
+      <li>「どの仕様が来ても受けられる」は購入理由になる。
+        <span>確かめ方：A2A・MCP の名前を出さずに説明したときと、出したときの反応を比べる。</span></li>
+    </ol>
+
+    <div class="cta">
+      <a class="btn primary" href="/proposal.html">現在のご提案資料を見る</a>
+      <a class="btn ghost" href="/erp/ai-panel" target="_blank" rel="noopener">デモを開く</a>
+      <a class="btn ghost" href="/architecture.html">技術構成</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    AI-Sync Bridge 構想資料（ディスカッション用） ／ 製品化を約束するものではありません。記載のデモ環境・会社名・データはすべて架空のものです。 ／ © 0101.click
+  </div>
+</footer>
+</body>
+</html>
