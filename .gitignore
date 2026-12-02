@@ -16,3 +16,6 @@ demo-legacy-system-koseki/aisb_embed/state.json
 *.db-wal
 *.db-shm
 ai-api-server/data/
+
+# 実秘密(ops/gen-a2a-secrets.sh が生成)。コミット禁止
+ops/secrets
