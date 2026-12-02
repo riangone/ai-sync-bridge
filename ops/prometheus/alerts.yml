@@ -56,3 +56,17 @@ groups:
         labels: {severity: info}
         annotations:
           summary: "承認待ちの巡回草稿が 50 件超 ({{ $labels.instance }})"
+      - alert: AisbQuotaNearlyExhausted
+        # テナント / Peer の 1日クォータが 80% を超えた。上限到達後は 429(既存システム保護)になる
+        expr: aisb_quota_used_today / aisb_quota_limit_per_day > 0.8
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.surface }} の {{ $labels.kind }} {{ $labels.subject }} が 1日クォータの 80% 超 ({{ $labels.instance }})"
+      - alert: AisbLimitRejectSpike
+        # 毎分レート / クォータでの拒否が続く = 暴走した Agent か上限の設定不足
+        expr: sum by (instance, surface, kind, subject) (rate(aisb_limit_decisions_total{result!="allowed"}[10m])) * 600 > 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.surface }} の {{ $labels.kind }} {{ $labels.subject }} が 10 分で 100 件超拒否 ({{ $labels.instance }})"

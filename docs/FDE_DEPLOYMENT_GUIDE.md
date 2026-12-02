@@ -342,3 +342,36 @@ pm2 start aisb-api-erp
 - 每小时做一次增量校验（只校验上次检查点之后新增的记录），每天做一次全量校验（能发现对历史记录的篡改）。如果增量校验不一致，会自动改做全量校验，以区分"合法的 `audit.rebase`（删除敏感字段后重建链）"和真正的篡改。
 - 链断裂时：`aisb_audit_chain_ok=0`，记录一条 `CRITICAL` 日志，并触发 `AisbAuditChainBroken` 告警。手动检查：`python -m app.bridge.maintenance verify --db data/bridge_erp.db`，返回值 1 表示断裂，并给出断裂位置 `broken_at_seq`。
 
+
+### 10.5 `/mcp`・`/a2a` 的限流与配额（按租户 / 按对方 Agent）
+目的：防止 Agent 失控或被滥用，把背后的老系统压垮。实现在 `ai-api-server/app/bridge/quota.py`。
+
+```yaml
+limits:
+  enabled: true
+  day_tz: Asia/Tokyo                 # 日配额的切日时区（默认 Asia/Tokyo；没有 tzdata 时退回 UTC）
+  defaults:                          # 未单独配置的主体使用；不写则用内置默认值，0 = 不限制
+    mcp: {tenant: {per_min: 120, per_day: 10000}}
+    a2a: {tenant: {per_min: 600}, peer: {per_day: 20000}}
+  tenants:
+    acme: {mcp: {per_min: 30, per_day: 1000}}   # 只写的字段覆盖 defaults，其余沿用
+  peers:
+    crm: {a2a: {per_day: 5000}}
+```
+
+| 入口 | 计数主体 | 每分钟（`per_min`） | 每日（`per_day`） |
+|---|---|---|---|
+| `POST /mcp` | 租户（`Principal.tenant`，没有租户时记为 `_none`） | JSON-RPC request 条数（批量按条计，notification 不计） | 只计 `tools/call`（真正访问老系统的调用） |
+| `POST /a2a`、`/a2a/push` | 租户 + 对方 Agent（由 key → `inbound_user_id` 确定） | 每次调用计 1 | 只计 `SendMessage` / `SendStreamingMessage`（0.3 版为 `message/send` / `message/stream`） |
+
+- **全部主体都通过才扣减**：比如对方 Agent 的日配额用完了，这次被拒绝的调用不会扣租户的额度。
+- 每分钟限流按进程计（PM2 每个进程一个 worker）；日配额存在 SQLite `usage_quota` 表，多 worker 共享，重启后不丢。超过 35 天的统计数据在切日时自动清理。
+- 对方 Agent 原有的 `rate_per_min`（Peer 治理策略，可以在页面上改）继续生效，和这里的限制叠加。
+- 超限时返回 HTTP 429，带 `Retry-After`（日配额时为距离切日的秒数）、`X-RateLimit-Scope: <kind>;<per_min|per_day>` 和 `X-RateLimit-Limit`。`/mcp` 的响应体是 JSON-RPC 错误 `-32029`，`error.data` 中包含 `scope/kind/subject/limit/retry_after`。
+- 每次拒绝都记一条审计 `limit.rejected`。同一主体、同一类拒绝每分钟最多记 1 条，避免被刷请求时审计链被撑大。
+- 热重载：`reload_sources` 的配置里带 `limits:` 时立即生效；配置不合法会直接报错，保留原配置。
+
+**观察**
+- 指标：`aisb_limit_decisions_total{surface,kind,subject,result=allowed|rate_limited|quota_exceeded}`、`aisb_quota_used_today`、`aisb_quota_limit_per_day`、`aisb_quota_rejected_today`。`subject` 最多 200 个，超出部分合并为 `_other`。
+- 告警：`AisbQuotaNearlyExhausted`（日配额用量超过 80%）、`AisbLimitRejectSpike`（10 分钟内被拒绝超过 100 次）。
+- 运维 API：`GET /api/ops/limits[?day=YYYY-MM-DD]`（需要本机直连或 `X-AISB-Admin-Key`），返回当前生效的上限，以及各租户、各对方 Agent 的用量和拒绝次数。

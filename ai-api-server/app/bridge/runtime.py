@@ -48,6 +48,7 @@ from app.bridge.acl import Principal, PrincipalResolver
 from app.bridge.answerer import GroundedAnswerer
 from app.bridge.audit import AuditLog
 from app.bridge.maintenance import Maintenance
+from app.bridge.quota import UsageGovernor
 from app.bridge.connectors import Connector, build_connector
 from app.bridge.demo import DemoGateway
 from app.bridge.models import EntitySpec
@@ -168,6 +169,8 @@ class BridgeRuntime:
         self.last_sync: dict | None = None
         self.a2a = A2AAdapter(self, profile.get("a2a"))
         self.patrol = PatrolEngine(self.store, profile.get("patrol"))
+        # /mcp・/a2a の呼び出し上限(テナント・Peer 単位の毎分レートと 1日クォータ)
+        self.limits = UsageGovernor(self.store, profile.get("limits"))
 
     def _rebuild_query_understanding(self) -> None:
         labels = {e.name: (e.label or "").split() for src in self.sources.values() for e in src.entities}
@@ -189,6 +192,8 @@ class BridgeRuntime:
             conn = build_connector(s["name"], s["type"], s.get("config") or {})
             new_sources[s["name"]] = Source(conn, [_entity_from_cfg(e) for e in s.get("entities") or []])
         new_queries = parse_catalog(expanded.get("queries"), new_sources)
+        if "limits" in expanded:
+            self.limits.configure(expanded.get("limits"))  # 不正な設定はここで例外 → 何も切り替えない
         async with self._sync_lock:
             self.sources = new_sources
             self.queries = new_queries

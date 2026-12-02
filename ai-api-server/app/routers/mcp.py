@@ -56,6 +56,9 @@ router = APIRouter(tags=["mcp"])
 SESSION_HEADER = "Mcp-Session-Id"
 
 
+RATE_LIMITED_CODE = -32029  # 実装定義のサーバエラー帯(-32000..-32099)
+
+
 def _rpc_error(status: int, code: int, message: str, mid=None) -> JSONResponse:
     return JSONResponse(
         status_code=status,
@@ -261,6 +264,22 @@ async def _handle_rpc(bridge: BridgeRuntime, p: Principal, msg: dict) -> dict | 
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
 
 
+def enforce_limits(bridge: BridgeRuntime, p: Principal, items: list) -> JSONResponse | None:
+    """テナント単位の毎分レート(request 件数)と 1日クォータ(tools/call 件数)。超過は 429。"""
+    reqs = [m for m in items if isinstance(m, dict) and m.get("id") is not None and m.get("method") is not None]
+    billable = sum(1 for m in reqs if m.get("method") == "tools/call")
+    d = bridge.limits.check("mcp", bridge.limits.subjects(p.tenant), calls=len(reqs), billable=billable)
+    if d.allowed:
+        return None
+    if bridge.limits.should_audit_reject("mcp", d):
+        bridge.audit.append("limit.rejected", p.user_id,
+                            detail={"protocol": "mcp", **d.as_error_data(), "calls": len(reqs), "billable": billable})
+    mid = reqs[0].get("id") if len(items) == 1 and reqs else None
+    body = {"jsonrpc": "2.0", "id": mid,
+            "error": {"code": RATE_LIMITED_CODE, "message": d.message, "data": d.as_error_data()}}
+    return JSONResponse(status_code=429, content=body, headers=d.headers())
+
+
 @router.post("/mcp")
 async def mcp_endpoint(
     request: Request,
@@ -294,6 +313,9 @@ async def mcp_endpoint(
                 return Response(status_code=404)
         elif get_settings().mcp_require_session:
             return _rpc_error(400, -32000, "missing Mcp-Session-Id")
+
+    if (err := enforce_limits(bridge, p, items)) is not None:
+        return err
 
     responses = []
     for item in items:

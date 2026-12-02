@@ -115,6 +115,22 @@ def agent_card(request: Request, bridge: BridgeRuntime = Depends(get_bridge)):
     return Response(content=body, media_type="application/json", headers=headers)
 
 
+# 1日クォータの対象(既存システムに問い合わせが届く送信系)。取得・購読・取消は毎分レートだけ数える
+_BILLABLE_METHODS = frozenset({"SendMessage", "SendStreamingMessage", "message/send", "message/stream"})
+
+
+def _enforce_limits(bridge: BridgeRuntime, principal: Principal, peer, *, billable: int) -> None:
+    """テナント単位 + Peer Agent 単位の呼び出し上限。超過は 429 + Retry-After。"""
+    lim = bridge.limits
+    d = lim.check("a2a", lim.subjects(principal.tenant, peer.name if peer else None), calls=1, billable=billable)
+    if d.allowed:
+        return
+    if lim.should_audit_reject("a2a", d):
+        bridge.audit.append("limit.rejected", principal.user_id,
+                            detail={"protocol": "a2a", **d.as_error_data(), "peer": peer.name if peer else None})
+    raise HTTPException(status_code=429, detail=d.message, headers=d.headers())
+
+
 @router.post(proto.RPC_PATH)
 async def a2a_rpc(
     payload: dict[str, Any],
@@ -125,6 +141,8 @@ async def a2a_rpc(
     if not bridge.a2a.enabled:
         raise HTTPException(status_code=404, detail="A2A adapter is disabled")
     peer = _gate(bridge, principal, "task")
+    method = payload.get("method") if isinstance(payload, dict) else None
+    _enforce_limits(bridge, principal, peer, billable=int(method in _BILLABLE_METHODS))
     # 仕様 3.6: A2A-Version はヘッダ(またはクエリ)。空なら 0.3、未対応なら VersionNotSupportedError
     raw = request.headers.get(proto.VERSION_HEADER) or request.query_params.get(proto.VERSION_HEADER)
     version = proto.negotiate_version(raw)
@@ -189,6 +207,7 @@ async def a2a_receive_push(
     peer = _gate(bridge, principal, "task")
     if peer is None:
         raise HTTPException(status_code=403, detail="push notifications are accepted from registered peers only")
+    _enforce_limits(bridge, principal, peer, billable=0)
     rec = bridge.a2a.receive_push(peer, request.headers.get("x-a2a-notification-token") or "", payload)
     if rec is None:
         raise HTTPException(status_code=404, detail="no matching outbound task")

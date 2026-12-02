@@ -9,6 +9,7 @@ GET /metrics — Prometheus text exposition(observability.py / bridge.maintenanc
 from __future__ import annotations
 
 import hmac
+import re
 import os
 import time
 
@@ -71,6 +72,22 @@ def _bridge_gauges(bridge: BridgeRuntime) -> None:
                 "SELECT status, COUNT(*) FROM a2a_patrol_drafts GROUP BY status").fetchall())
         return [((st,), got.get(st, 0)) for st in sorted({"pending", "approved", "rejected", *got})]
 
+    qcache: dict = {"at": 0.0, "rows": {}}
+
+    def quota(name):
+        def collect():
+            if time.time() - qcache["at"] > 1.0:
+                qcache["rows"], qcache["at"] = get_bridge().limits.metric_rows(), time.time()
+            return qcache["rows"].get(name, [])
+        return collect
+
+    for name, h in {
+        "aisb_quota_used_today": "Billable /mcp and /a2a calls consumed today by subject (all workers)",
+        "aisb_quota_limit_per_day": "Configured daily quota by subject",
+        "aisb_quota_rejected_today": "Calls rejected today because the daily quota was exhausted",
+    }.items():
+        REGISTRY.register(Gauge(name, h, ("surface", "kind", "subject"), collect=quota(name)))
+
     REGISTRY.register(Gauge("aisb_patrol_drafts", "Patrol drafts by status", ("status",), collect=drafts))
     REGISTRY.register(Gauge("aisb_process_start_time_seconds", "Process start time",
                             collect=lambda: [((), _STARTED)]))
@@ -80,3 +97,20 @@ def _bridge_gauges(bridge: BridgeRuntime) -> None:
 def metrics(_: None = Depends(metrics_access), bridge: BridgeRuntime = Depends(get_bridge)):
     _bridge_gauges(bridge)
     return PlainTextResponse(REGISTRY.render(), media_type="text/plain; version=0.0.4; charset=utf-8")
+
+
+@router.get("/api/ops/limits")
+def limits_usage(request: Request, day: str | None = None, bridge: BridgeRuntime = Depends(get_bridge)):
+    """当日(day=YYYY-MM-DD で過去日)のテナント・Peer 別の使用量と上限。運用キー必須。"""
+    require_operator(request)
+    if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(status_code=422, detail="day must be YYYY-MM-DD")
+    lim = bridge.limits
+    return {
+        "enabled": lim.enabled,
+        "day": day or lim.day(),
+        "day_tz": lim.tz_name,
+        "defaults": {f"{s}.{k}": vars(v) for (s, k), v in lim.defaults.items()},
+        "overrides": {f"{s}.{k}.{n}": vars(v) for (s, k, n), v in lim.overrides.items()},
+        "usage": lim.usage(day),
+    }

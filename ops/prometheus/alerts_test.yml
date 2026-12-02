@@ -24,3 +24,27 @@ tests:
       - eval_time: 30m
         alertname: AisbBackupStale
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'aisb_quota_used_today{instance="crm",surface="a2a",kind="peer",subject="erp"}'
+        values: '100 500 850 900 950 990 990 990 990 990'
+      - series: 'aisb_quota_limit_per_day{instance="crm",surface="a2a",kind="peer",subject="erp"}'
+        values: '1000x10'
+      - series: 'aisb_limit_decisions_total{instance="crm",surface="mcp",kind="tenant",subject="acme",result="rate_limited"}'
+        values: '0+20x30'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AisbQuotaNearlyExhausted
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: AisbQuotaNearlyExhausted
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: crm, surface: a2a, kind: peer, subject: erp}
+            exp_annotations:
+              summary: "a2a の peer erp が 1日クォータの 80% 超 (crm)"
+      - eval_time: 20m
+        alertname: AisbLimitRejectSpike
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: crm, surface: mcp, kind: tenant, subject: acme}
+            exp_annotations:
+              summary: "mcp の tenant acme が 10 分で 100 件超拒否 (crm)"
