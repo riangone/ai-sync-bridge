@@ -101,6 +101,15 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
     blocked: { label: "遮断中", bg: "#f3f4f6", fg: "#374151" },
   };
 
+  // A2A の状態名(プロトコル上の英語)を、画面ではお客様に通じる言葉で出す
+  const STATE_JA = {
+    "auth-required": "承認待ち", "input-required": "入力待ち", pending: "承認待ち", submitted: "受付",
+    working: "実行中", completed: "完了", executed: "実行済み", failed: "失敗", rejected: "却下",
+    canceled: "取消", undone: "取消済み", unreachable: "接続できません",
+  };
+  const stateJa = (st) => STATE_JA[st] || st || "";
+  const PB_STEP_LABEL = {};
+
   el.innerHTML = `
     ${STORY_ON ? `
     <div id="aisb-story" style="border:1px solid #c7d2fe;background:#eef2ff;border-radius:6px;padding:7px 8px;margin-bottom:8px;font-size:11.5px">
@@ -880,6 +889,7 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
         box.innerHTML = `<div style="color:#64748b">このシステムには Playbook が定義されていません（ERP 側から実行できます）。</div>`;
         return;
       }
+      pbs.forEach((pb) => (pb.steps || []).forEach((st) => (PB_STEP_LABEL[`${pb.id}:${st.id}`] = st.label || st.id)));
       box.innerHTML = pbs
         .map((pb) => {
           const stepsText = (pb.steps || []).map((s) => `${s.label || s.id}`).join(" → ");
@@ -933,16 +943,22 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
           if (ev.type === "error") throw new Error(`${ev.status} ${ev.detail}`);
           if (ev.type === "result") finalRes = ev.result;
           else if (ev.step) {
-            logs.push(`${ev.step}: ${ev.state || ev.status || "updated"}`);
+            logs.push(`${PB_STEP_LABEL[`${playbookId}:${ev.step}`] || ev.step}: ${stateJa(ev.state || ev.status) || "更新"}`);
             out.innerHTML = `<div style="font-size:10.5px;color:#334155">${esc(logs.join(" / "))}</div>`;
           }
         }
       }
       const stepRowsHtml = ((finalRes && finalRes.steps) || [])
-        .map((s) => `<li><b>${esc(s.id || "")}</b>: ${esc(s.status || "")} ${s.error ? `(${esc(s.error)})` : ""}</li>`)
+        .map((st) => {
+          const label = PB_STEP_LABEL[`${playbookId}:${st.step}`] || st.step || "";
+          const where = st.kind === "action" ? `→ ${peerLabel(st.peer)} の画面で承認すると実行されます` : "";
+          const extra = st.kind === "ask" && st.answer ? `<div style="color:#475569;margin:2px 0 0">${esc(st.answer.slice(0, 160))}</div>` : "";
+          const err = st.error || st.rejection_reason || "";
+          return `<li style="margin-bottom:3px"><b>${esc(label)}</b>: <span class="aisb-badge">${esc(stateJa(st.state))}</span> ${esc(where)}${err ? ` <span style="color:#b91c1c">(${esc(String(err))})</span>` : ""}${extra}</li>`;
+        })
         .join("");
       out.innerHTML = `<div style="padding:6px;border-radius:4px;background:#ecfdf5;border:1px solid #a7f3d0">
-        <b style="color:#0a7d34">✓ Playbook 完了</b>
+        <b style="color:#0a7d34">✓ 起案しました（まだ何も書き込まれていません）</b>
         <ul style="margin:4px 0 0 16px;padding:0;font-size:10.5px">${stepRowsHtml}</ul>
       </div>`;
       await loadApprovals();
@@ -980,12 +996,12 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
               st === "input-required" || st === "pending"
                 ? `<button class="aisb-ctrl-act-dec" data-id="${esc(it.id)}" data-dec="approve" type="button" style="font-size:10px;padding:2px 6px">✅ 承認</button>
                    <button class="aisb-ctrl-act-dec" data-id="${esc(it.id)}" data-dec="reject" type="button" style="font-size:10px;padding:2px 6px">✖ 却下</button>`
-                : st === "completed" && it.undoable
+                : (st === "completed" || st === "executed") && (it.undoable || it.undo_available)
                   ? `<button class="aisb-ctrl-act-undo" data-id="${esc(it.id)}" type="button" style="font-size:10px;padding:2px 6px">↩ 取消(Undo)</button>`
                   : "";
             return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:5px 6px;margin-top:4px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
-                <div><b>${esc(it.action || "")}</b> <span class="aisb-badge">${esc(st)}</span></div>
+                <div><b>${esc(it.action_name || it.action || "")}</b> <span class="aisb-badge">${esc(stateJa(st))}</span></div>
                 <div style="display:flex;gap:4px">${btnsHtml}</div>
               </div>
               <div style="font-size:10px;color:#555;margin-top:2px">依頼元: <code>${esc(it.from_peer || "")}</code> · ID: <code>${esc(String(it.id || "").slice(0, 10))}</code></div>
@@ -1022,9 +1038,9 @@ window.AISB.panels.a2a = function renderA2APanel(el, ctx) {
         );
       }
       const obItems = (ob && ob.items) || [];
-      const obSummary = obItems.map((x) => `${x.peer}:${x.action}(${x.state || x.status})`).join(" / ");
+      const obSummary = obItems.map((x) => `${peerLabel(x.peer)}: ${x.summary || x.action}（${stateJa(x.state || x.status)}）`).join(" / ");
       outBox.innerHTML = obItems.length
-        ? `<div style="border-top:1px dashed #cbd5e1;padding-top:4px;font-size:10.5px;color:#475569"><b>送信済み書込提案:</b> ${esc(obSummary)}</div>`
+        ? `<div style="border-top:1px dashed #cbd5e1;padding-top:4px;font-size:10.5px;color:#475569"><b>送った起案と結果:</b> ${esc(obSummary)}</div>`
         : "";
     } catch (e) {
       box.innerHTML = `<div style="color:#d03b3b">取得エラー: ${esc(e.message)}</div>`;
