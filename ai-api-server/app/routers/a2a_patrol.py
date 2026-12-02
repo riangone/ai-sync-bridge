@@ -8,7 +8,6 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.bridge.a2a_patrol import get_patrol_engine
 from app.bridge.acl import Principal
 from app.bridge.query_catalog import QueryError
 from app.bridge.runtime import BridgeRuntime
@@ -39,9 +38,8 @@ async def run_patrol(
     p: Principal = Depends(admin_dep),
     bridge: BridgeRuntime = Depends(get_bridge),
 ):
-    engine = get_patrol_engine()
     try:
-        return await engine.run_patrol(
+        return await bridge.patrol.run_patrol(
             bridge,
             p,
             query_id=body.query_id,
@@ -60,8 +58,17 @@ async def run_patrol(
 def list_drafts(
     status: str | None = Query(default=None, pattern="^(pending|approved|rejected)$"),
     _: Principal = Depends(admin_dep),
+    bridge: BridgeRuntime = Depends(get_bridge),
 ):
-    return {"drafts": get_patrol_engine().list_drafts(status=status)}
+    return {"drafts": bridge.patrol.list_drafts(status=status)}
+
+
+@router.get("/schedules")
+def list_schedules(
+    _: Principal = Depends(admin_dep),
+    bridge: BridgeRuntime = Depends(get_bridge),
+):
+    return {"schedules": bridge.patrol.schedule_status()}
 
 
 @router.post("/drafts/{draft_id}/decision")
@@ -71,7 +78,7 @@ def decide_draft(
     p: Principal = Depends(admin_dep),
     bridge: BridgeRuntime = Depends(get_bridge),
 ):
-    draft = get_patrol_engine().decide_draft(bridge, p, draft_id, body.decision, body.note)
+    draft = bridge.patrol.decide_draft(bridge, p, draft_id, body.decision, body.note)
     if draft is None:
         raise HTTPException(status_code=404, detail="pending patrol draft not found")
     return {"draft": draft.to_dict()}

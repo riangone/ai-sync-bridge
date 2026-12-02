@@ -5,6 +5,9 @@ python-multipart==0.0.9
 httpx==0.27.0
 PyYAML==6.0.3
 
+# OIDC(auth.mode=oidc)の JWT 検証。RS256/ES256 + JWKS に cryptography が必要。
+PyJWT[crypto]==2.13.0
+
 # 3層ベクトル検索の最速層(任意)。未インストールでもANN/ブルートフォースへ自動フォールバックする。
 sqlite-vec==0.1.6
 

@@ -742,6 +742,13 @@ class A2AAdapter:
 
             relayed_public = [_relay_summary(r) for r in relayed]
             artifact_data["relayed"] = relayed_public
+            pii_policy = getattr(self.runtime, "pii", None)
+            if pii_policy is not None and pii_policy.mask_a2a:
+                # Peer(他社・他部門のエージェント)へ出る直前で不可逆マスク。置換表は保持しない
+                masker = pii_policy.masker()
+                artifact_data = masker.mask_obj(artifact_data)
+                task.message = masker.mask_obj(task.message)
+                artifact_data["pii_masked_count"] = masker.masked_count
             task.history.append(task.message)
             task.artifacts = [
                 {

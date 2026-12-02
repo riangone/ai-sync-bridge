@@ -41,6 +41,8 @@ from dataclasses import dataclass
 
 import yaml
 
+from app.bridge.a2a_patrol import PatrolEngine
+from app.bridge.pii import PiiPolicy
 from app.bridge.a2a import A2AAdapter
 from app.bridge.acl import Principal, PrincipalResolver
 from app.bridge.answerer import GroundedAnswerer
@@ -111,11 +113,14 @@ class BridgeRuntime:
         acfg = profile.get("audit") or {}
         self.store_query_text = bool(acfg.get("store_query_text", True))
         anscfg = profile.get("answer") or {}
+        # PII マスク方針(pii.py)。answer.mask_pii は旧設定名
+        self.pii = PiiPolicy.from_cfg(profile.get("pii"), legacy_mask_llm=bool(anscfg.get("mask_pii", False)))
         self.answer_top_k = int(anscfg.get("top_k", 5))
         self.answerer = GroundedAnswerer(
             complete,
             max_doc_chars=int(anscfg.get("max_doc_chars", 1200)),
             store_answer_text=bool(acfg.get("store_answer_text", True)),
+            mask_pii=self.pii.mask_llm,
         )
         self.sync_interval = float((profile.get("sync") or {}).get("interval_sec", 0) or 0)
         self._embed = embed
@@ -152,6 +157,7 @@ class BridgeRuntime:
         self._sync_lock = asyncio.Lock()
         self.last_sync: dict | None = None
         self.a2a = A2AAdapter(self, profile.get("a2a"))
+        self.patrol = PatrolEngine(self.store, profile.get("patrol"))
 
     def _rebuild_query_understanding(self) -> None:
         labels = {e.name: (e.label or "").split() for src in self.sources.values() for e in src.entities}

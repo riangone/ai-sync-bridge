@@ -184,6 +184,52 @@ cd ai-api-server && .venv/bin/python scripts/check_llm.py
 - MCP（Claude Desktop / IDE）：`python -m app.mcp_server`，环境变量 `AISB_BRIDGE_URL` 与**使用者本人**的 `AISB_BRIDGE_KEY`。
   只提供 4 个只读工具（检索 / 回答 / 定型查询一览 / 执行），权限、审计、频率限制全部在服务端生效。
 
+### 6. 生产加固：SSO / PII / 定时巡检
+
+**接入企业 SSO（OIDC）**：支持 Entra ID / Okta / Keycloak 等 IdP 签发的 RS256 / ES256 / PS256 JWT，按 `kid` 从 JWKS 取公钥，密钥轮换时自动重新拉取（同一未知 `kid` 30 秒内最多重拉一次）。IdP 暂时不可用时继续使用已缓存的公钥。`exp` 为必填项，`iss` 和 `aud` 只要配置了就会严格校验。
+
+```yaml
+auth:
+  mode: oidc
+  oidc:
+    issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+    audience: api://aisb
+    # jwks_uri: ...            # 省略时通过 issuer 的 /.well-known/openid-configuration 自动发现
+    # jwks: {keys: [...]}      # 完全离线：直接内嵌 JWKS，不发起任何网络请求
+    algorithms: [RS256]        # 默认 [RS256, ES256]；none 一律拒绝
+    roles_claim: roles         # Keycloak 填 realm_access.roles（支持点号路径）
+    tenant_claim: tid
+```
+
+> 旧配置 `hs256_secret` 仍然可用（会自动允许 HS256），但仅建议在内部网关签发 token 时使用。
+
+**PII 脱敏**：
+
+```yaml
+pii:
+  mask_llm: true     # 送给 LLM 前做可逆脱敏，拿到回答后还原（旧配置 answer.mask_pii 同样有效）
+  mask_mcp: true     # /mcp 的 tools/call 结果在返回前做不可逆脱敏
+  mask_a2a: true     # 返回给 Peer Agent 的 A2A 消息和成果物在发出前做不可逆脱敏
+  fields: [customer_name, contact_name, address]   # 结构化数据中按列名整列脱敏
+```
+
+可识别：邮箱、日本电话（含全角）、信用卡号（Luhn 校验）、My Number（校验位，或带“個人番号”标签）、邮编（带 `〒` 或标签）、住址（都道府县开头，且含市区町村和门牌号；或带“住所”标签）、姓名（带标签，或后接 様/さん/殿/氏）。`audit_id`、`trace_id`、`messageId` 等 ID 类字段不做脱敏。
+
+**定时巡检**：巡检草稿保存在 Bridge SQLite（`a2a_patrol_drafts`），重启后不丢失。多 worker 部署时通过 DB 租约保证同一时刻只有一个进程执行巡检；如果已有相同条件的待审批草稿，不会新建，只更新件数和证据。
+
+```yaml
+patrol:
+  schedules:
+    - id: overdue_ar_hourly
+      query_id: overdue_ar
+      interval_sec: 3600        # 最小 60
+      threshold_rows: 1
+      proposed_action: create_followup
+      run_as: {user_id: "system:patrol", tenant: acme, roles: [bridge_admin]}
+```
+
+执行状态可通过 `GET /api/a2a/patrol/schedules` 查看，审批走 `POST /api/a2a/patrol/drafts/{id}/decision`。
+
 ### SQL 增量同步与物理删除
 
 `watermark` 模式下，每次增量同步会额外只读主键列做对账，旧库中被物理删除的行会从索引删除（`options.reconcile_deletes`，默认开启）。

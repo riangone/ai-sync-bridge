@@ -83,11 +83,18 @@ async def _dispatch_tool(bridge: BridgeRuntime, p: Principal, name: str, args: d
         )
         return _tool_error(str(e))
 
+    pii_masked = 0
+    policy = getattr(bridge, "pii", None)
+    if policy is not None and policy.mask_mcp:
+        # MCP クライアント(外部 LLM を背負った IDE/エージェント)へ出る直前で不可逆マスク
+        masker = policy.masker()
+        result = masker.mask_obj(result)
+        pii_masked = masker.masked_count
     bridge.audit.append(
         "mcp.tool_call",
         p.user_id,
         ref=trace_id,
-        detail={"protocol": "mcp", "tool": name, "ok": True, "tenant": p.tenant},
+        detail={"protocol": "mcp", "tool": name, "ok": True, "tenant": p.tenant, "pii_masked_count": pii_masked},
     )
     return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}], "isError": False}
 

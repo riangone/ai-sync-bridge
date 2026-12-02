@@ -50,6 +50,9 @@ async def _start_bridge_scheduler():
         app.state.embedder_backfill = asyncio.create_task(bridge.reembed_stale())
     if bridge.sync_interval > 0:
         app.state.bridge_task = asyncio.create_task(bridge.run_periodic())
+    # 定期巡回(profile の patrol.schedules)。多ワーカーでも DB リースで1回だけ実行される
+    if bridge.patrol.schedules:
+        app.state.patrol_task = asyncio.create_task(bridge.patrol.run_forever(bridge))
 
 
 @app.exception_handler(AIProviderError)
