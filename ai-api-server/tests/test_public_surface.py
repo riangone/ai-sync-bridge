@@ -91,6 +91,9 @@ ANONYMOUS_WRITES = {
     # A2A 主动巡检与 HITL 审批草稿: admin_dep (bridge_admin 必須) で保護
     ("POST", "/api/a2a/patrol/run"),
     ("POST", "/api/a2a/patrol/drafts/{draft_id}/decision"),
+    # 外部 Agent 向けゲートウェイ API: テナントキー必須(無し・不一致は 401、未設定なら 503)。判定は決定的で
+    # 外部への接続なし、本文・秘密値は監査に残さない。回数は UsageGovernor(a2a 枠)(tests/test_agent_gateway.py)
+    ("POST", "/api/agent-gateway/v1/inspect"),
 }
 OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions", "/metrics"}
 OPERATOR_WRITES = [
