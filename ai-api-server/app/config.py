@@ -17,9 +17,24 @@ class Settings(BaseModel):
     demo_mode: bool = os.getenv("AISB_DEMO_MODE", "true").lower() == "true"
 
     # マルチAIプロバイダ抽象化 (8.2)
-    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|opencode-cli|antigravity|openai|gemini
+    ai_provider: str = os.getenv("AISB_AI_PROVIDER", "mock")  # mock|opencode|opencode-cli|antigravity|openai|gemini|local-llm|ollama|vllm|openai-compatible
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY")
+
+    # 完全閉域・オンプレミス向け OpenAI 互換ローカル LLM (Ollama / vLLM 等)
+    # 例(Ollama): AISB_AI_PROVIDER=local-llm AISB_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 AISB_LOCAL_LLM_MODEL=qwen2.5:7b
+    # 例(vLLM):   AISB_AI_PROVIDER=vllm      AISB_LOCAL_LLM_BASE_URL=http://127.0.0.1:8000/v1  AISB_LOCAL_LLM_MODEL=Qwen/Qwen2.5-7B-Instruct
+    local_llm_base_url: str = os.getenv("AISB_LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+    local_llm_model: str = os.getenv("AISB_LOCAL_LLM_MODEL", "qwen2.5:7b")
+    local_llm_embed_model: str = os.getenv("AISB_LOCAL_LLM_EMBED_MODEL", "")
+    local_llm_api_key: str | None = os.getenv("AISB_LOCAL_LLM_API_KEY") or None
+    local_llm_timeout: float = float(os.getenv("AISB_LOCAL_LLM_TIMEOUT", "120"))
+
+    # エンタープライズ本番向け: 全API共通ACL & PII脱敏
+    api_acl_enabled: bool = os.getenv("AISB_API_ACL_ENABLED", "false").lower() in ("1", "true", "yes")
+    api_acl_mode: str = os.getenv("AISB_API_ACL_MODE", "trusted_header")
+    pii_redact_outbound: bool = os.getenv("AISB_PII_REDACT_OUTBOUND", "false").lower() in ("1", "true", "yes")
+    pii_redact_output: bool = os.getenv("AISB_PII_REDACT_OUTPUT", "true").lower() in ("1", "true", "yes")
 
     # antigravity CLI。既定モデルは `antigravity models` の中で最も安い low モデル。
     antigravity_binary: str = os.getenv("ANTIGRAVITY_BINARY", os.path.expanduser("~/.local/bin/antigravity"))

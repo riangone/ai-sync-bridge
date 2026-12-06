@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.public_errors import AI_RATE_LIMITED, AI_UNAVAILABLE, log_upstream
 from app.services.ai_client import AIProviderError, AIRateLimitError
+from app.services.api_acl import ApiAclMiddleware
 from app.services.rate_limit import ClientContextMiddleware
 from app.services.request_limits import BodySizeLimitMiddleware
 from app.domains import register_routers
@@ -20,6 +21,7 @@ app = FastAPI(title=settings.app_name, version="1.0.0", **docs_kwargs)
 
 app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(ClientContextMiddleware)
+app.add_middleware(ApiAclMiddleware)
 
 # API は Cookie を使わないので credentials は不要。ブラウザ以外(curl 等)は CORS では止まらない。
 app.add_middleware(

@@ -12,7 +12,10 @@
      かつ「デモ業務以外は答えない・サーバー情報は出さない」システムプロンプトを必ず付ける。
   3. 本モジュール: 応答テキストからサーバー固有情報(パス・IP・秘密鍵らしき文字列)を伏せ字にする。
 """
+import os
 import re
+
+from app.services.pii_redactor import redact_pii
 
 # opencode serve の GET /experimental/tool/ids で確認したツール一覧 (1.19.4)。
 # 未知の新ツールが増えても opencode 側設定(permission: deny)で止まるが、ここでも明示的に塞ぐ。
@@ -75,9 +78,11 @@ _REDACT_PATTERNS = [
 
 
 def redact_output(text: str) -> str:
-    """AI応答からサーバー固有情報らしき文字列を伏せ字にする(最終防波堤)。"""
+    """AI応答からサーバー固有情報および基礎 PII を伏せ字にする(最終防波堤)。"""
     if not text:
         return text
     for pattern in _REDACT_PATTERNS:
         text = pattern.sub(_REDACTED, text)
+    if os.getenv("AISB_PII_REDACT_OUTPUT", "true").lower() in ("1", "true", "yes"):
+        text = redact_pii(text)
     return text

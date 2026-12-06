@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx
 from app.config import Settings
 from app.services.ai_guard import GUARDRAIL_SYSTEM_PROMPT, build_tool_flags, redact_output
+from app.services.pii_redactor import redact_pii, redact_pii_in_messages
 from app.services.rate_limit import SlidingWindowLimiter, current_client
 
 
@@ -100,6 +101,9 @@ class OpenAIProvider(AiProvider):
         # OpenAI chat completions APIはopencodeの{"websearch": true}形式のtools指定と
         # 互換性が無いため、ここではtoolsを無視する(素のchat completionのみ対応)。
         # 安全ガード(ai_guard)の system を必ず先頭に置く。履歴側の system は業務文脈として後ろに続ける。
+        if os.getenv("AISB_PII_REDACT_OUTBOUND", "false").lower() in ("1", "true", "yes"):
+            prompt = redact_pii(prompt)
+            history = redact_pii_in_messages(history)
         messages = [{"role": "system", "content": GUARDRAIL_SYSTEM_PROMPT}] + (history or []) + [{"role": "user", "content": prompt}]
         async with httpx.AsyncClient(timeout=30) as client:
             try:
@@ -143,6 +147,8 @@ class GeminiProvider(AiProvider):
 
     async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
         # Gemini generateContent APIも同様にopencode独自のtools形式とは非互換のため無視する。
+        if os.getenv("AISB_PII_REDACT_OUTBOUND", "false").lower() in ("1", "true", "yes"):
+            prompt = redact_pii(prompt)
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"gemini-1.5-flash:generateContent?key={self.api_key}"
@@ -976,6 +982,100 @@ class AntigravityProvider(AiProvider):
         return await MockProvider().embed(text)
 
 
+class LocalOpenAICompatProvider(AiProvider):
+    """Ollama / vLLM 等の OpenAI 互換ローカル LLM サーバー向けプロバイダ(完全閉域対応)。
+
+    エンドポイント仕様:
+      - POST {base_url}/chat/completions  (OpenAI Chat Completions 互換)
+      - POST {base_url}/embeddings        (embed_model 指定時のみ。未指定時は MockProvider に委譲)
+      - GET  {base_url}/models            (ヘルスチェック / 疎通確認用)
+    """
+    name = "local-llm"
+    supports_vision = False
+    supports_web_search = False
+
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:11434/v1",
+        model: str = "qwen2.5:7b",
+        embed_model: str = "",
+        api_key: str | None = None,
+        timeout: float = 120.0,
+    ):
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.embed_model = (embed_model or "").strip()
+        self.api_key = api_key or None
+        self.timeout = timeout
+        self.embedder_id = f"local-llm:{self.embed_model}" if self.embed_model else "ngram-hash-64"
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    async def complete(self, prompt: str, history: list[dict] | None = None, tools: dict[str, bool] | None = None) -> str:
+        # 閉域運用であっても安全ガードの system プロンプトを先頭に固定する。
+        # AISB_PII_REDACT_OUTBOUND=true なら送信前に PII を脱敏する。
+        if os.getenv("AISB_PII_REDACT_OUTBOUND", "false").lower() in ("1", "true", "yes"):
+            prompt = redact_pii(prompt)
+            history = redact_pii_in_messages(history)
+        messages = (
+            [{"role": "system", "content": GUARDRAIL_SYSTEM_PROMPT}]
+            + (history or [])
+            + [{"role": "user", "content": prompt}]
+        )
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            try:
+                resp = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json={"model": self.model, "messages": messages, "stream": False},
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                content = data["choices"][0]["message"]["content"]
+                if not isinstance(content, str) or not content.strip():
+                    raise AIProviderError(self.name, "ローカルLLMから空の応答が返されました")
+                return redact_output(content)
+            except AIProviderError:
+                raise
+            except Exception as exc:
+                raise AIProviderError(self.name, exc) from exc
+
+    async def embed(self, text: str) -> list[float]:
+        if not self.embed_model:
+            return await MockProvider().embed(text)
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            try:
+                resp = await client.post(
+                    f"{self.base_url}/embeddings",
+                    headers=self._headers(),
+                    json={"model": self.embed_model, "input": text},
+                )
+                resp.raise_for_status()
+                values = resp.json()["data"][0]["embedding"]
+            except Exception as exc:
+                raise AIProviderError(self.name, exc) from exc
+        if not values:
+            raise AIProviderError(self.name, RuntimeError("空の埋め込みが返されました"))
+        norm = sum(v * v for v in values) ** 0.5 or 1.0
+        return [v / norm for v in values]
+
+    async def health_check(self) -> dict:
+        """ローカル LLM サーバーの /models へ疎通確認を行う。"""
+        async with httpx.AsyncClient(timeout=min(self.timeout, 10.0)) as client:
+            try:
+                resp = await client.get(f"{self.base_url}/models", headers=self._headers())
+                resp.raise_for_status()
+                data = resp.json()
+                models = [m.get("id") for m in (data.get("data") or []) if isinstance(m, dict) and m.get("id")]
+                return {"ok": True, "base_url": self.base_url, "model": self.model, "available_models": models}
+            except Exception as exc:
+                return {"ok": False, "base_url": self.base_url, "model": self.model, "error": str(exc) or repr(exc)}
+
+
 class PerClientLimitedProvider(AiProvider):
     """LLM を呼ぶ前に送信元ごとの回数を数えるラッパー。送信元のない呼び出しは数えない。
     埋め込みは数えない(CLI 系はローカル処理で、呼び出し回数が LLM 消費に対応しないため)。"""
@@ -1011,6 +1111,14 @@ class PerClientLimitedProvider(AiProvider):
 
 def build_ai_provider(settings: Settings) -> AiProvider:
     """設定に応じてプロバイダを選択。キー未設定/接続失敗は呼び出し側でMockにフォールバック可。"""
+    if settings.ai_provider in ("local-llm", "ollama", "vllm", "openai-compatible"):
+        return LocalOpenAICompatProvider(
+            base_url=settings.local_llm_base_url,
+            model=settings.local_llm_model,
+            embed_model=settings.local_llm_embed_model,
+            api_key=settings.local_llm_api_key,
+            timeout=settings.local_llm_timeout,
+        )
     if settings.ai_provider == "antigravity":
         return AntigravityProvider(
             settings.antigravity_binary,
