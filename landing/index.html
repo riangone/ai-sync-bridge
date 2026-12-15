@@ -223,15 +223,16 @@
     margin: 0 0 18px;
   }
   .cards {
-    display: block;
-    max-width: 680px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
     margin: 0 auto;
   }
   .card {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 28px 32px;
+    padding: 24px 24px;
     box-shadow: 0 6px 18px rgba(23,73,126,.06);
     display: flex;
     flex-direction: column;
@@ -299,9 +300,101 @@
     color: var(--sub);
     line-height: 1.8;
   }
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: 1fr; }
+  }
   @media (max-width: 720px) {
     .card { padding: 20px; }
     .concept-cols { grid-template-columns: 1fr; }
+  }
+  .feedback-box {
+    margin-top: 24px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 18px rgba(23,73,126,.06);
+  }
+  .feedback-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .feedback-head h3 {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .feedback-head span {
+    font-size: 11.5px;
+    color: var(--sub);
+  }
+  .feedback-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .feedback-chip {
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--ink);
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .feedback-chip:hover {
+    border-color: var(--blue);
+    color: var(--blue-dark);
+  }
+  .feedback-chip.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    font-weight: 600;
+  }
+  .feedback-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .feedback-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 9px 12px;
+    font-size: 13px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    outline: none;
+    font-family: inherit;
+  }
+  .feedback-input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px rgba(42,120,214,.14);
+  }
+  .feedback-submit {
+    border: none;
+    background: var(--blue);
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 9px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .feedback-submit:hover { background: var(--blue-dark); }
+  .feedback-submit:disabled { opacity: .6; cursor: default; }
+  .feedback-msg {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: #15803d;
+    min-height: 16px;
   }
 </style>
     <link rel="canonical" href="https://aisync.0101.click/">
@@ -319,7 +412,7 @@
 
   <div class="wrap">
 
-    <a class="arch-banner" href="/architecture.html">
+    <a class="arch-banner" href="/architecture.html" data-track="arch_banner">
       <span class="arch-banner-icon">🧭</span>
       <span class="arch-banner-text">
         <b>システムアーキテクチャ資料</b>
@@ -382,7 +475,7 @@
       </div>
     </div>
 
-    <p class="section-title">デモ環境</p>
+    <p class="section-title">デモ環境（ERP・CRM・物流 連携デモ）</p>
 
     <div class="cards">
 
@@ -397,12 +490,66 @@
           <li><b>権限:</b> 入る前にロール(営業/経理/管理者など)を選び、画面の表示とAI検索の対象範囲が変わります</li>
         </ul>
         <div class="card-actions">
-          <a class="btn btn-primary" href="/erp/">ERPデモを開く</a>
-          <a class="btn btn-secondary" href="/erp/ai-panel">AI機能一覧</a>
+          <a class="btn btn-primary" href="/erp/" data-track="open_erp_demo">ERPデモを開く</a>
+          <a class="btn btn-secondary" href="/erp/ai-panel" data-track="open_ai_panel">AI機能一覧</a>
+          <a class="btn btn-secondary" href="/erp/simulator-log" data-track="open_simulator_log">📋 連携ログ</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="card-tag">CRM</span>
+        <h2>顧客・サポート管理</h2>
+        <p class="card-sub">ERPの受注・物流の配送状況と連動し、顧客台帳や問い合わせチケットを管理するCRMデモです。</p>
+        <ul>
+          <li><b>業務データ:</b> 顧客プロフィール/サポートチケット/対応履歴・優先度管理</li>
+          <li><b>ERP・物流連携:</b> 新規受注に紐づくチケット起票や、配送遅延時の自動エスカレーション</li>
+          <li><b>AI活用:</b> 顧客ごとの問い合わせ要約・未解決チケットの優先度判断</li>
+        </ul>
+        <div class="card-actions">
+          <a class="btn btn-primary" href="/crm/" data-track="open_crm_demo">CRMデモを開く</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="card-tag">LOGISTICS</span>
+        <h2>物流・倉庫管理</h2>
+        <p class="card-sub">ERPの受注データを受けて出荷指示・在庫引当・配送ステータスを追跡する物流システムデモです。</p>
+        <ul>
+          <li><b>業務データ:</b> 出荷指示/倉庫在庫/配送ステータス（出荷保留→ピッキング中→出荷済→配達完了）</li>
+          <li><b>ERP・CRM連携:</b> 受注からの自動出荷登録、配達完了後の請求連携、滞留時の加急処理</li>
+          <li><b>AI活用:</b> 出荷滞留の検知と優先出荷の判断、自然文での配送状況照会</li>
+        </ul>
+        <div class="card-actions">
+          <a class="btn btn-primary" href="/logistics/" data-track="open_logistics_demo">物流デモを開く</a>
         </div>
       </div>
 
     </div>
+
+    <section class="feedback-box" aria-labelledby="feedback-title">
+      <div class="feedback-head">
+        <h3 id="feedback-title">💬 30秒フィードバック（需要検証・開発の参考にします）</h3>
+        <span>匿名で送信されます・クリック1回だけでもOK</span>
+      </div>
+      <div class="feedback-chips" id="feedback-chips">
+        <button type="button" class="feedback-chip" data-choice="権限の二重管理が気になる">権限の二重管理が気になる</button>
+        <button type="button" class="feedback-chip" data-choice="閉域網・ローカルLLM対応が必要">閉域網・ローカルLLM対応が必要</button>
+        <button type="button" class="feedback-chip" data-choice="既存システム無改造に魅力">既存システム無改造に魅力</button>
+        <button type="button" class="feedback-chip" data-choice="自社での導入・PoCを相談したい">自社での導入・PoCを相談したい</button>
+      </div>
+      <form class="feedback-row" id="feedback-form">
+        <input
+          type="text"
+          id="feedback-input"
+          class="feedback-input"
+          maxlength="300"
+          placeholder="現場の課題・試したい機能・ひとこと（任意・1行）"
+          aria-label="ひとことフィードバック"
+        >
+        <button type="submit" id="feedback-submit" class="feedback-submit">送信する</button>
+      </form>
+      <p class="feedback-msg" id="feedback-msg" role="status" aria-live="polite"></p>
+    </section>
 
     <p class="note">
       データは自動生成されたデモ用サンプルであり、実在の企業・個人とは関係ありません。<br>
@@ -413,5 +560,94 @@
 
 
 <div class="site-legal-0101" style="clear:both;width:100%;box-sizing:border-box;padding:16px 12px 20px;text-align:center;font:12px/1.7 system-ui,sans-serif;color:#64748b;opacity:.9"><a href="https://0101.click/privacy.html" style="color:inherit;text-decoration:underline;opacity:.85">隐私政策 / プライバシー</a> · <a href="https://0101.click/about.html" style="color:inherit;text-decoration:underline;opacity:.85">关于 / 運営者情報</a> · <a href="https://0101.click/contact.html" style="color:inherit;text-decoration:underline;opacity:.85">联系 / お問い合わせ</a> · <a href="https://0101.click/" style="color:inherit;text-decoration:underline;opacity:.85">0101.click</a></div>
+<script>
+(function () {
+  var ENDPOINT = "https://aisync-api.0101.click/api/feedback";
+  var PAGE = window.location.pathname || "/";
+
+  function sendEvent(payload) {
+    var body = JSON.stringify(payload);
+    if (navigator.sendBeacon) {
+      try {
+        var blob = new Blob([body], { type: "application/json" });
+        if (navigator.sendBeacon(ENDPOINT, blob)) return Promise.resolve(true);
+      } catch (_) {}
+    }
+    return fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body,
+      keepalive: true
+    }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+
+  document.querySelectorAll("[data-track]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      sendEvent({
+        event_type: "click",
+        page: PAGE,
+        target: el.getAttribute("data-track") || ""
+      });
+    });
+  });
+
+  var selectedChoice = "";
+  var chips = document.querySelectorAll("#feedback-chips .feedback-chip");
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      var val = chip.getAttribute("data-choice") || "";
+      if (selectedChoice === val) {
+        selectedChoice = "";
+        chip.classList.remove("active");
+      } else {
+        selectedChoice = val;
+        chips.forEach(function (c) { c.classList.remove("active"); });
+        chip.classList.add("active");
+      }
+    });
+  });
+
+  var form = document.getElementById("feedback-form");
+  var input = document.getElementById("feedback-input");
+  var submitBtn = document.getElementById("feedback-submit");
+  var msgEl = document.getElementById("feedback-msg");
+
+  if (form) {
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var comment = (input.value || "").trim();
+      if (!selectedChoice && !comment) {
+        msgEl.style.color = "#b45309";
+        msgEl.textContent = "上の項目を選ぶか、ひとこと入力してください。";
+        return;
+      }
+      submitBtn.disabled = true;
+      fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_type: "feedback",
+          page: PAGE,
+          target: "landing_feedback_form",
+          choice: selectedChoice,
+          comment: comment
+        })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("http " + res.status);
+        msgEl.style.color = "#15803d";
+        msgEl.textContent = "ご回答ありがとうございます！今後の改善に活かします。";
+        input.value = "";
+        selectedChoice = "";
+        chips.forEach(function (c) { c.classList.remove("active"); });
+      }).catch(function () {
+        msgEl.style.color = "#b91c1c";
+        msgEl.textContent = "送信に失敗しました。時間をおいて再度お試しください。";
+      }).finally(function () {
+        submitBtn.disabled = false;
+      });
+    });
+  }
+})();
+</script>
 </body>
 </html>

@@ -23,6 +23,7 @@ from app.routers import (
     conversational_input,
     cross_analysis,
     customers,
+    feedback,
     inventory,
     local_ai,
     nlsql,
@@ -57,6 +58,7 @@ CORE_ROUTERS: list[APIRouter] = [
     web_search.router,
     local_ai.router,
     conversational_input.router,
+    feedback.router,
 ]
 
 DOMAIN_ROUTERS: dict[str, list[APIRouter]] = {

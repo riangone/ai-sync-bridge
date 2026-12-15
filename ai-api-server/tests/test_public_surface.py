@@ -52,6 +52,8 @@ ANONYMOUS_WRITES = {
     ("POST", "/api/bridge/search"), ("POST", "/api/bridge/ask"), ("DELETE", "/api/bridge/ask/{session_id}"),
     ("POST", "/api/bridge/sync"),
     ("POST", "/api/bridge/demo/search"), ("POST", "/api/bridge/demo/ask"), ("POST", "/api/bridge/demo/sync"),
+    # 公開デモの需要検証フック(匿名クリック計測・1行フィードバック)
+    ("POST", "/api/feedback"),
 }
 OPERATOR_READS = {"/api/analysis-history", "/api/push/subscriptions"}
 OPERATOR_WRITES = [

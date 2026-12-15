@@ -27,7 +27,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.bridge.acl import ADMIN_ROLE, ANONYMOUS, Principal, PrincipalResolver
 
 # 常に ACL を免除するパス(ヘルスチェック、および独自 ACL を持つブリッジ)
-EXEMPT_EXACT_PATHS: frozenset[str] = frozenset({"/api/health"})
+EXEMPT_EXACT_PATHS: frozenset[str] = frozenset({"/api/health", "/api/feedback"})
 EXEMPT_PREFIXES: tuple[str, ...] = ("/api/bridge/",)
 
 # すべてのロールを許可する管理者ロール集合
@@ -39,6 +39,7 @@ ANY_AUTHENTICATED = "*"
 # ルートプレフィックスごとの許可ロール定義(最長一致で評価)
 DEFAULT_ROUTE_ROLES: dict[str, frozenset[str]] = {
     "/api/admin": frozenset({"admin", ADMIN_ROLE}),
+    "/api/feedback/summary": frozenset({"admin", ADMIN_ROLE}),
     "/api/profit-report": frozenset({"admin", ADMIN_ROLE, "manager", "finance", "accounting"}),
     "/api/ar-ap": frozenset({"admin", ADMIN_ROLE, "manager", "finance", "accounting"}),
     "/api/purchase-order": frozenset({"admin", ADMIN_ROLE, "manager", "inventory", "purchasing", "sales"}),
