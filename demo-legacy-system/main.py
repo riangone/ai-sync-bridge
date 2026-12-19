@@ -1065,6 +1065,99 @@ def profit_list(request: Request):
                                        {"title": "利益管理", "rows": db.build_profit()})
 
 
+# ---------------------------------------------------------------------------
+# マルチエージェント連携シミュレーターログ閲覧
+# ---------------------------------------------------------------------------
+SIMULATOR_LOG_PATH = Path("/home/ubuntu/.cache/aisync/demo-simulator.log")
+
+
+def _parse_simulator_log(agent: str = "all", max_ticks: int = 25, q: str = ""):
+    import os
+    import re
+    from datetime import datetime
+
+    if not SIMULATOR_LOG_PATH.exists():
+        return {"ticks": [], "latest_tick": None, "file_size_human": "0 B", "updated_at": None}
+
+    stat = SIMULATOR_LOG_PATH.stat()
+    size = stat.st_size
+    file_size_human = f"{size / 1024:.1f} KB" if size >= 1024 else f"{size} B"
+    updated_at = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+
+    raw_lines = SIMULATOR_LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
+    tick_re = re.compile(r"^===\s*Simulator tick\s+(.+?)\s*===$")
+    tag_re = re.compile(r"^\[([^\]]+)\]\s*(.*)$")
+
+    ticks = []
+    current = None
+    for line in raw_lines:
+        line = line.strip()
+        if not line:
+            continue
+        m_tick = tick_re.match(line)
+        if m_tick:
+            current = {"timestamp": m_tick.group(1), "entries": []}
+            ticks.append(current)
+            continue
+        if current is None:
+            current = {"timestamp": "startup", "entries": []}
+            ticks.append(current)
+        m_tag = tag_re.match(line)
+        if m_tag:
+            tag, msg = m_tag.group(1), m_tag.group(2)
+        else:
+            tag, msg = "INFO", line
+        current["entries"].append({"tag": tag, "message": msg})
+
+    latest_tick = ticks[-1]["timestamp"] if ticks else None
+    ticks.reverse()
+
+    agent_l = (agent or "all").lower()
+    q_l = (q or "").lower()
+    filtered = []
+    for t in ticks:
+        entries = []
+        for e in t["entries"]:
+            tag_l = e["tag"].lower()
+            if agent_l != "all":
+                if agent_l == "sales" and not tag_l.startswith("sales"):
+                    continue
+                elif agent_l == "logistics" and not tag_l.startswith("logistics"):
+                    continue
+                elif agent_l == "crm" and "crm" not in tag_l:
+                    continue
+                elif agent_l == "accounting" and not tag_l.startswith("accounting"):
+                    continue
+                elif agent_l == "bridge" and not tag_l.startswith("bridge"):
+                    continue
+                elif agent_l == "ai" and not (tag_l.startswith("ai ") or tag_l.startswith("a2a")):
+                    continue
+            if q_l and q_l not in e["message"].lower() and q_l not in tag_l:
+                continue
+            entries.append(e)
+        if entries:
+            filtered.append({"timestamp": t["timestamp"], "entries": entries})
+        if len(filtered) >= max(1, min(max_ticks, 200)):
+            break
+
+    return {
+        "ticks": filtered,
+        "latest_tick": latest_tick,
+        "file_size_human": file_size_human,
+        "updated_at": updated_at,
+    }
+
+
+@app.get("/simulator-log")
+def simulator_log_page(request: Request):
+    return templates.TemplateResponse(request, "simulator_log.html", {"title": "連携ログ"})
+
+
+@app.get("/api/simulator-log")
+def simulator_log_api(agent: str = "all", max_ticks: int = 25, q: str = ""):
+    return _parse_simulator_log(agent=agent, max_ticks=max_ticks, q=q)
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=5010, reload=True)

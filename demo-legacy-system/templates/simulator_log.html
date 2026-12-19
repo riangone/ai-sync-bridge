@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .sim-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin: 12px 0;
+    padding: 10px 12px;
+    background: #f4f6f9;
+    border: 1px solid #cfd8e3;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .sim-toolbar select,
+  .sim-toolbar input[type="text"] {
+    padding: 4px 8px;
+    border: 1px solid #b8c4d4;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+  .sim-toolbar button {
+    padding: 4px 12px;
+    background: #2b5c8f;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .sim-toolbar button:hover {
+    background: #1f4670;
+  }
+  .sim-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin: 10px 0;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border: 1px solid #d5dde8;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .sim-links-label {
+    font-weight: bold;
+    color: #334155;
+    margin-right: 4px;
+  }
+  .sim-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 12.5px;
+    border: 1px solid transparent;
+    transition: opacity 0.15s;
+  }
+  .sim-link-btn:hover {
+    opacity: 0.85;
+  }
+  .sim-link-erp { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+  .sim-link-crm { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+  .sim-link-logistics { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+  .sim-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 10px 0;
+    font-size: 13px;
+    color: #334155;
+  }
+  .sim-stats span b {
+    color: #0f172a;
+  }
+  .sim-tick {
+    border: 1px solid #d5dde8;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .sim-tick-header {
+    background: #e9eef5;
+    padding: 7px 12px;
+    font-weight: bold;
+    font-size: 13px;
+    color: #1e3a5f;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .sim-tick-header:hover {
+    background: #dde6f2;
+  }
+  .sim-tick-body {
+    padding: 6px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .sim-line {
+    padding: 2px 0;
+    border-bottom: 1px dashed #eef2f6;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .sim-line:last-child {
+    border-bottom: none;
+  }
+  .sim-badge {
+    display: inline-block;
+    min-width: 118px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11.5px;
+    font-weight: bold;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .badge-sales { background: #dbeafe; color: #1d4ed8; }
+  .badge-logistics { background: #fef3c7; color: #b45309; }
+  .badge-crm { background: #ede9fe; color: #6d28d9; }
+  .badge-accounting { background: #dcfce7; color: #15803d; }
+  .badge-bridge { background: #e2e8f0; color: #334155; }
+  .badge-ai { background: #fce7f3; color: #be185d; border: 1px solid #f9a8d4; }
+  .badge-a2a { background: #cffafe; color: #0e7490; border: 1px solid #67e8f9; }
+  .badge-other { background: #f1f5f9; color: #475569; }
+  .sim-empty {
+    padding: 24px;
+    text-align: center;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+  }
+</style>
+
+<h2>マルチエージェント連携ログ（ERP / CRM / 物流）</h2>
+<p style="font-size:13px;color:#475569;margin-top:4px;">
+  定時シミュレーター（毎日 09:17〜19:17 JST・2時間おき／AI深層判断・A2A問答は 11:17・17:17 JST の1日2回）による 3 システム連携・Bridge 同期の実行履歴をリアルタイムで確認できます。
+</p>
+
+<div class="sim-links">
+  <span class="sim-links-label">🔗 連携システム:</span>
+  <a class="sim-link-btn sim-link-erp" href="/a2a-erp/" target="_blank" rel="noopener">🏢 ERP（A2A版） ↗</a>
+  <a class="sim-link-btn sim-link-crm" href="/crm/" target="_blank" rel="noopener">💼 CRM（顧客・サポート管理） ↗</a>
+  <a class="sim-link-btn sim-link-logistics" href="/logistics/" target="_blank" rel="noopener">🚚 物流・倉庫管理（Logistics） ↗</a>
+</div>
+
+<div class="sim-stats" id="sim-stats">
+  <span>最新実行: <b id="stat-latest">-</b></span>
+  <span>表示 Tick 数: <b id="stat-ticks">0</b></span>
+  <span>ログサイズ: <b id="stat-size">-</b></span>
+  <span>最終更新: <b id="stat-mtime">-</b></span>
+</div>
+
+<div class="sim-toolbar">
+  <label>ロール:
+    <select id="filter-agent">
+      <option value="all">すべて</option>
+      <option value="sales">Sales (営業)</option>
+      <option value="logistics">Logistics (物流)</option>
+      <option value="crm">CRM Support</option>
+      <option value="accounting">Accounting (経理)</option>
+      <option value="bridge">Bridge (同期)</option>
+      <option value="ai">🤖 AI判断 / A2A問答</option>
+    </select>
+  </label>
+  <label>件数上限(Tick):
+    <select id="filter-ticks">
+      <option value="10">最新 10 回</option>
+      <option value="25" selected>最新 25 回</option>
+      <option value="50">最新 50 回</option>
+      <option value="100">最新 100 回</option>
+    </select>
+  </label>
+  <label>検索:
+    <input type="text" id="filter-q" placeholder="ORD1067 / TCK / 顧客名..." />
+  </label>
+  <button type="button" id="btn-refresh">今すぐ更新</button>
+  <label style="margin-left:auto;cursor:pointer;">
+    <input type="checkbox" id="auto-refresh" checked /> 30秒ごとに自動更新
+  </label>
+</div>
+
+<div id="sim-container"><div class="sim-empty">読み込み中...</div></div>
+
+<script>
+(function() {
+  const bp = {{ bp | tojson }};
+  const agentSel = document.getElementById("filter-agent");
+  const ticksSel = document.getElementById("filter-ticks");
+  const qInput = document.getElementById("filter-q");
+  const refreshBtn = document.getElementById("btn-refresh");
+  const autoChk = document.getElementById("auto-refresh");
+  const container = document.getElementById("sim-container");
+
+  let timer = null;
+
+  function badgeClass(tag) {
+    const t = (tag || "").toLowerCase();
+    if (t.startsWith("sales")) return "badge-sales";
+    if (t.startsWith("logistics")) return "badge-logistics";
+    if (t.startsWith("crm")) return "badge-crm";
+    if (t.startsWith("accounting")) return "badge-accounting";
+    if (t.startsWith("bridge")) return "badge-bridge";
+    if (t.startsWith("ai ")) return "badge-ai";
+    if (t.startsWith("a2a")) return "badge-a2a";
+    return "badge-other";
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function loadLog() {
+    const params = new URLSearchParams({
+      agent: agentSel.value,
+      max_ticks: ticksSel.value,
+      q: qInput.value.trim()
+    });
+    try {
+      const res = await fetch(`${bp}/api/simulator-log?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      document.getElementById("stat-latest").textContent = data.latest_tick || "-";
+      document.getElementById("stat-ticks").textContent = data.ticks.length;
+      document.getElementById("stat-size").textContent = data.file_size_human || "-";
+      document.getElementById("stat-mtime").textContent = data.updated_at || "-";
+
+      if (!data.ticks.length) {
+        container.innerHTML = `<div class="sim-empty">条件に一致するログがありません。</div>`;
+        return;
+      }
+
+      container.innerHTML = data.ticks.map((tick, idx) => {
+        const rows = tick.entries.map(e => `
+          <div class="sim-line">
+            <span class="sim-badge ${badgeClass(e.tag)}">${escapeHtml(e.tag || "INFO")}</span>
+            <span>${escapeHtml(e.message)}</span>
+          </div>
+        `).join("");
+        return `
+          <div class="sim-tick">
+            <div class="sim-tick-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">
+              <span>🕒 ${escapeHtml(tick.timestamp)}</span>
+              <span style="font-weight:normal;font-size:12px;color:#475569;">${tick.entries.length} 件</span>
+            </div>
+            <div class="sim-tick-body" style="display:${idx < 8 ? 'block' : 'none'}">${rows}</div>
+          </div>
+        `;
+      }).join("");
+    } catch (err) {
+      container.innerHTML = `<div class="sim-empty">ログの取得に失敗しました: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function resetTimer() {
+    if (timer) clearInterval(timer);
+    if (autoChk.checked) {
+      timer = setInterval(loadLog, 30000);
+    }
+  }
+
+  agentSel.addEventListener("change", loadLog);
+  ticksSel.addEventListener("change", loadLog);
+  qInput.addEventListener("input", loadLog);
+  refreshBtn.addEventListener("click", loadLog);
+  autoChk.addEventListener("change", resetTimer);
+
+  loadLog();
+  resetTimer();
+})();
+</script>
+{% endblock %}

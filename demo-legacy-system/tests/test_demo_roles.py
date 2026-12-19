@@ -194,7 +194,8 @@ def test_next_outside_the_role_falls_back_to_home():
 
 def test_every_route_is_classified():
     """業務画面を追加したのに権限を定義し忘れる、を防ぐ。"""
-    role_only = {"/", "/ai-panel", "/role", "/api/entities", "/api/{entity}/list", "/api/{entity}/detail/{rid}",
+    role_only = {"/", "/ai-panel", "/simulator-log", "/api/simulator-log", "/role", "/api/entities",
+                 "/api/{entity}/list", "/api/{entity}/detail/{rid}",
                  "/aisb-embed/status", "/aisb-embed/toggle", "/aisb-embed/admin",
                  "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
     policy = main.roles.policy
