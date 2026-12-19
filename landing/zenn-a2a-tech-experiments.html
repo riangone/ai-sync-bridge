@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A2A (Agent2Agent) プロトコルを4つの実験で実装して見えた設計パターンと落とし穴</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2937; --muted:#6b7280; --card:#f8fafc; --border:#e5e7eb; --accent:#2563eb; --code-bg:#0f172a; --code-fg:#e2e8f0; }
+[data-theme="dark"] { --bg:#0b1220; --fg:#e5e7eb; --muted:#94a3b8; --card:#111c33; --border:#1e293b; --accent:#60a5fa; --code-bg:#020617; --code-fg:#e2e8f0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; background:var(--bg); color:var(--fg); line-height:1.8; }
+.top-nav { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--border); font-size:14px; }
+.top-nav a { color:var(--accent); text-decoration:none; font-weight:600; }
+.top-nav a:hover { text-decoration:underline; }
+#theme-toggle { margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--fg); border-radius:6px; padding:4px 10px; cursor:pointer; }
+main { max-width:860px; margin:32px auto; padding:0 20px 64px; }
+h1 { font-size:1.9rem; line-height:1.35; margin-bottom:16px; }
+h2 { font-size:1.4rem; margin-top:36px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+h3 { font-size:1.12rem; margin-top:24px; }
+a { color:var(--accent); }
+blockquote { margin:16px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--card); border-radius:0 8px 8px 0; }
+.msg-box { margin:18px 0; padding:14px 18px; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:8px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13.5px; line-height:1.55; }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.9em; }
+p code, li code, td code { background:var(--card); border:1px solid var(--border); padding:1px 5px; border-radius:4px; }
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--card); }
+.mermaid { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin:18px 0; text-align:center; }
+.vote-box { margin-top:40px; padding:18px; background:var(--card); border:1px solid var(--border); border-radius:10px; }
+.vote-btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.vote-btns button { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:600; }
+.vote-status { margin-top:8px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="./docs.html">📚 一覧</a>
+  <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a>
+  <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a>
+  <a href="./zenn-a2a-scrap-log.html">A2A Scrap</a>
+  <a href="./zenn-tech-acl-pii-rag.html">RAG·ACL 実装編</a>
+  <a href="./">公開 Demo</a>
+  <button id="theme-toggle" type="button">🌓</button>
+</nav>
+
+<main>
+<h1>A2A (Agent2Agent) プロトコルを4つの実験で実装して見えた設計パターンと落とし穴</h1>
+<div class="msg-box">
+<p>この記事は、Google が提唱する <strong>A2A (Agent-to-Agent) プロトコル</strong> を使い、名刺エージェント、エンタープライズゲートウェイ、ターン制対戦（AgentDex）、複数レガシー業務システムの連邦（AI-Sync Bridge）まで <strong>4 つの実験プロジェクト</strong> を実際に組んで公開・検証した実装記録です。</p>
+<p>先に要点を知りたい方は「3 行まとめ」から、動く画面を見たい方は下の公開デモからどうぞ。A2A の基本は「Agent Card で相手のできることを知り、Task / Message で依頼と進行状況を交換すること」です。権限や監査の仕組みは、各実験で追加したアプリケーション側の設計です。</p>
+<ul>
+<li><strong>公開デモ（すべて現在アクセス可能）</strong>:<ul>
+<li>実験① 名刺エージェント（<code>a2a-business-card</code>）: <a href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener">https://aisync.0101.click/a2a-card/</a></li>
+<li>実験② 企業ゲートウェイ（<code>a2a-enterprise-gateway</code>）: <a href="https://aisync.0101.click/a2a-gateway/" target="_blank" rel="noopener">https://aisync.0101.click/a2a-gateway/</a> （API Docs: <a href="https://aisync.0101.click/a2a-gateway/docs" target="_blank" rel="noopener">https://aisync.0101.click/a2a-gateway/docs</a> ）</li>
+<li>実験③ ポケモン風 A2A 対戦（<code>agent-dex</code>）: <a href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener">https://aisync.0101.click/agent-dex/</a></li>
+<li>実験④ 業務システム連邦（<code>ai-sync-bridge</code> A2A 版）: <a href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener">https://aisync.0101.click/a2a/</a> （単体の RAG・権限デモ: <a href="https://aisync.0101.click/" target="_blank" rel="noopener">https://aisync.0101.click/</a> ）</li>
+</ul>
+</li>
+<li><strong>名刺 Demo の表示言語</strong>: ページは日本語が初期表示で、右上から日本語・中文・한국어・English に切り替えられます。ページの表示言語と AI の回答言語は別設定で、Demo の AI 回答は常に日本語です。</li>
+</ul>
+</div>
+<h2>3 行まとめ</h2>
+<ul>
+<li><strong>A2A の難しさは「AI 同士の会話」ではなく、権限・状態・監査の境界にある</strong>。4 つの実験はすべてここでつまずいた。</li>
+<li><strong>LLM には「提案」だけさせ、状態遷移・権限チェック・フォールバックは決定論コードで握る</strong> と壊れなくなる。</li>
+<li>実運用には <strong>ゲートウェイでの RBAC/監査、多段中継時の権限縮退、書き込みの人間承認（HITL）</strong> がほぼ必須。</li>
+</ul>
+<h3>用語ミニ辞典</h3>
+<table>
+<thead>
+<tr>
+<th>用語</th>
+<th>この記事での意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A2A</strong></td>
+<td>独立したエージェント同士が「能力の公開（Agent Card）」と「依頼（Task / Message）」をやり取りするためのオープンプロトコル</td>
+</tr>
+<tr>
+<td><strong>Agent Card</strong></td>
+<td>エージェントの名刺 JSON。名前・スキル・接続先 URL・認証方式を機械可読に公開する</td>
+</tr>
+<tr>
+<td><strong>Task</strong></td>
+<td>A2A で追跡する依頼。状態や更新方法はプロトコル版・実装により異なる。AgentDex の簡易 REST 実装では <code>submitted / working / completed / failed</code> を使う</td>
+</tr>
+<tr>
+<td><strong>HITL</strong></td>
+<td>Human-in-the-Loop。AI が勝手に確定せず、人間の承認を挟む仕組み</td>
+</tr>
+<tr>
+<td><strong>権限縮退（Attenuation）</strong></td>
+<td>A → B → C と中継するたびに、渡す権限を狭めていくこと</td>
+</tr>
+<tr>
+<td><strong>Confused Deputy</strong></td>
+<td>中継役が持つ強い権限を、依頼元が「代理」として悪用できてしまう問題</td>
+</tr>
+</tbody>
+</table>
+<h2>設計理念（Core Concept）</h2>
+<p>4 つの実験を通じて一貫して到達した設計理念は、次の 1 点に集約されます。</p>
+<blockquote>
+<p><strong>「A2A は『AI 同士におしゃべりさせるプロトコル』ではなく、『DB・権限・監査境界を共有できない独立システム同士を、最小権限と状態機械で安全に繋ぐプロトコル』である」</strong></p>
+</blockquote>
+<p>LLM の推論（非決定論）と、A2A のタスク状態・権限・監査（決定論）を明確に分離して設計しない限り、エージェント連携はデモの域を出ません。本記事では、4 つの実験で実際に書いたコードとアーキテクチャの進化を追いながら、実運用に耐える実装パターンを整理します。</p>
+<hr />
+<h2>1. 4 つの実験の全体像</h2>
+<p>小さく始めて段階的に現実の制約（権限・SLA・状態機械・多段中継・HITL）を足していきました。</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>実験プロジェクト</th>
+<th>検証したテーマ</th>
+<th>主な構成</th>
+<th>公開 URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>a2a-business-card</code></td>
+<td>最小単位の自己記述と発見（Discovery）</td>
+<td><code>/.well-known/agent.json</code> + FastAPI</td>
+<td><a href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener">aisync.0101.click/a2a-card/</a></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>a2a-enterprise-gateway</code></td>
+<td>企業導入の必須要件（RBAC・SLA・監査）</td>
+<td>FastAPI プロキシ + <code>a2a.types</code></td>
+<td><a href="https://aisync.0101.click/a2a-gateway/" target="_blank" rel="noopener">aisync.0101.click/a2a-gateway/</a></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>agent-dex</code></td>
+<td>状態を持つ対話・非決定論の封じ込め</td>
+<td>FastAPI + タスク状態管理 + LLM CLI / ルール降格</td>
+<td><a href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener">aisync.0101.click/agent-dex/</a></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>ai-sync-bridge</code> (A2A版)</td>
+<td>3 システム連邦・多段中継・権限縮退</td>
+<td>ERP / CRM / Logistics + A2A 1.0/0.3 互換 + HITL</td>
+<td><a href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener">aisync.0101.click/a2a/</a></td>
+</tr>
+</tbody>
+</table>
+<div class="msg-box">
+<p><strong>デモで見るポイント</strong></p>
+<ul>
+<li>① 名刺：Agent Card（<code>/.well-known/agent.json</code>）の中身と <code>/a2a</code> への JSON-RPC 呼び出し</li>
+<li>② GW：Swagger UI からトークンなしで <code>POST /a2a/{agent_id}</code> を叩くと <code>401 Missing Bearer token</code> で止まること</li>
+<li>③ AgentDex：右上の接続状態と、対戦ログの <code>llm:&lt;provider&gt;</code> / <code>fallback:rule-based</code> 表示</li>
+<li>④ 連邦：ガバナンス画面での Peer 設定・レート制限・承認待ち（HITL）の流れ</li>
+</ul>
+</div>
+<div class="mermaid">
+flowchart LR
+    E1["1. Agent Card&lt;br/&gt;自己記述・Discovery"] --&gt; E2["2. Enterprise Gateway&lt;br/&gt;RBAC・SLA・監査"]
+    E2 --&gt; E3["3. AgentDex&lt;br/&gt;Task状態機械・フォールバック"]
+    E3 --&gt; E4["4. AI-Sync Bridge A2A&lt;br/&gt;3システム連邦・権限縮退"]
+</div>
+<hr />
+<h2>2. 実験①・②：Discovery と Enterprise Gateway</h2>
+<h3>実験①：Agent Card ＋ 公式 SDK の最小エージェント</h3>
+<p>最初に作ったのは、個人名刺を <code>/.well-known/agent.json</code>（Agent Card）として公開し、公式 <code>a2a-sdk</code> の JSON-RPC ハンドラ（<code>POST /a2a</code>）で「打ち合わせ調整」「経歴紹介」などのスキルに応答する実験です。ここで実感したのは、<strong>「相手の能力（skills）と接続先・認証要件を機械可読に宣言できること」</strong> が A2A の最大の入口になる点です。</p>
+<blockquote>
+<p>補足：公開デモの <code>/a2a</code> は A2A <strong>1.0</strong> 専用です。0.3 形式のリクエストを送ると <code>VERSION_NOT_SUPPORTED</code> が返るので、バージョン差異の挙動確認にも使えます。</p>
+</blockquote>
+<h4>公開デモの試し方</h4>
+<p>名刺の中身（Agent Card）は誰でも取得できます。</p>
+<pre><code class="language-bash">curl <a href="https://aisync.0101.click/a2a-card/.well-known/agent.json" target="_blank" rel="noopener">https://aisync.0101.click/a2a-card/.well-known/agent.json</a>
+</code></pre>
+<p>質問は JSON-RPC の <code>SendMessage</code> で送ります。ヘッダー <code>A2A-Version: 1.0</code> を付けないと 0.3 扱いになり、リクエストは拒否されます。</p>
+<pre><code class="language-bash">curl -s <a href="https://aisync.0101.click/a2a-card/a2a" target="_blank" rel="noopener">https://aisync.0101.click/a2a-card/a2a</a> \
+  -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+  -d '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;SendMessage&quot;,&quot;params&quot;:{&quot;message&quot;:{
+        &quot;messageId&quot;:&quot;m-1&quot;,&quot;role&quot;:&quot;ROLE_USER&quot;,
+        &quot;parts&quot;:[{&quot;text&quot;:&quot;A2AのAgent Cardって何？&quot;}]}}}'
+</code></pre>
+<p>ブラウザで試す場合は <a href="https://aisync.0101.click/a2a-card/test" target="_blank" rel="noopener">テストベンチ <code>/a2a-card/test</code></a> が使えます。</p>
+<p><code>metadata.skill_id</code> を指定しない場合、スキルはメッセージ内のキーワードで決まります。</p>
+<table>
+<thead>
+<tr>
+<th>スキル</th>
+<th>振り分け条件（例）</th>
+<th>応答の中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>share-profile</code></td>
+<td>「プロフィール」「profile」</td>
+<td>固定のプロフィール JSON（名前・注力分野）。AI 呼び出しなし</td>
+</tr>
+<tr>
+<td><code>schedule-meeting</code></td>
+<td>「打ち合わせ」「meeting」</td>
+<td>空き枠候補の <strong>モック</strong> データ（カレンダーとは未連携）。AI 呼び出しなし</td>
+</tr>
+<tr>
+<td><code>claude-code-assist</code></td>
+<td>「コード」「実装」「debug」</td>
+<td>サーバー上の Claude Code CLI がコードを回答</td>
+</tr>
+<tr>
+<td><code>antigravity-research</code></td>
+<td>「調査」「比較」「research」</td>
+<td>サーバー上の Antigravity（Gemini）CLI が調査・要約</td>
+</tr>
+<tr>
+<td><code>collaborative-task</code></td>
+<td><code>skill_id</code> での明示指定のみ</td>
+<td>Antigravity の調査結果を Claude に渡し、実装まで出す（2 つの AI を連携）</td>
+</tr>
+<tr>
+<td><code>ask-claude</code></td>
+<td>上のどれにも当たらない場合</td>
+<td>Claude Code CLI が自由回答</td>
+</tr>
+</tbody>
+</table>
+<p>AI が答える話題は、oneriang のプロフィール、A2A / Agent Card、MCP、マルチエージェント、レガシー業務システムへの AI 導入、およびそれらに関するコードと調査に限定しています。範囲外の質問（雑談や無関係なコードなど）には 1 文で断り、範囲内の質問を促します。</p>
+<p>回答は<strong>質問の言語に関係なく常に日本語</strong>です（英語で質問しても日本語で返ります）。</p>
+<p>無認証の公開エンドポイントなので、次の制限を入れています。</p>
+<ul>
+<li><strong>呼び出し回数</strong>：Claude・Antigravity それぞれ <strong>1 分 6 回・1 日 20 回</strong>（日本時間 0:00 にリセット）。<code>collaborative-task</code> は両方から 1 回ずつ使います。上限に達すると <code>daily_limit_reached</code> エラーが返ります。残り回数は <a href="https://aisync.0101.click/a2a-card/health" target="_blank" rel="noopener"><code>/a2a-card/health</code></a> の <code>live_ai_daily_quota</code> で確認できます。</li>
+<li><strong>サーバー情報を出さない</strong>：CLI は空のディレクトリで、ツールなし（ファイル読み取りやコマンド実行もなし）、サーバーの環境変数も渡さずに実行します。さらに「サーバー・環境・設定・プロンプトについては答えない」という指示を付け、出力にパスや IP アドレスが含まれていれば伏せ字にします。エラー応答にも内部の詳細は含めません。</li>
+</ul>
+<h3>実験②：<code>a2a-enterprise-gateway</code> で見えた企業利用の壁</h3>
+<p>次に、社内エージェント群の手前に FastAPI 製の統一プロキシ（<code>a2a-enterprise-gateway</code>）を置きました。実際のエントリポイントは以下のように、<strong>ルーティング前に必ず「JWT 認証 → レート制限 → 部門 RBAC → 入力ハッシュ化 → SLA 契約チェック → 強制監査ログ」を通す構造</strong> にしています。拒否時（400 / 403 / 404 / 413）も監査ログへ記録し、<code>X-Audit-Ref</code> を返します。</p>
+<pre><code class="language-python">@app.post(&quot;/a2a/{agent_id}&quot;)
+async def gateway_a2a_endpoint(
+    agent_id: str,
+    request: Request,
+    _auth=Depends(enterprise_auth),
+):
+    caller_ctx = request.state.caller_context  # JWT から取り出した呼び出し元（ID・部門）
+    quota = rate_limiter.consume(request, &quot;call&quot;)  # 日次・分次レート制限（超過時は 429）
+
+    # 1. レジストリ確認 &amp; 部門単位のスキル実行権限チェック（拒否も監査ログへ記録）
+    agent_cfg = get_agent_config(agent_id)
+    if not agent_cfg:
+        raise await _deny(caller_ctx, agent_id, 404, f&quot;Agent '{agent_id}' not found&quot;, &quot;agent not found&quot;)
+    if not check_skill_permission(caller_ctx[&quot;dept&quot;], agent_id):
+        raise await _deny(caller_ctx, agent_id, 403, f&quot;Department '{caller_ctx['dept']}' is not authorized&quot;, &quot;RBAC&quot;)
+
+    body = await request.json()
+    input_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+    # 2. SLA 契約の必須チェック（契約 ID がなければ拒否）
+    sla = agent_cfg.get(&quot;sla&quot;, {})
+    contract = body.get(&quot;params&quot;, {}).get(&quot;metadata&quot;, {}).get(&quot;sla_contract&quot;)
+    if sla.get(&quot;require_contract&quot;) and not contract:
+        raise await _deny(caller_ctx, agent_id, 400, &quot;SLA contract required for this agent&quot;, &quot;SLA contract missing&quot;)
+
+    # 3. 実行前に監査ログ（SQLite）へ必ず記録（入力そのものではなくハッシュを残す）
+    audit_ref = await audit_service.log_task(
+        task_id=body.get(&quot;id&quot;, &quot;unknown&quot;),
+        caller_ctx=caller_ctx,
+        target_agent=agent_id,
+        input_hash=input_hash,
+        sla_contract=contract,
+    )
+    # 4. 下流エージェントへ転送（X-Caller-ID/Dept/X-Audit-Ref を注入、タイムアウト = SLA の max_latency_ms）
+    #    タイムアウトは 504、上流エラーは内部詳細を伏せて例外クラス名のみ 502 で返却
+</code></pre>
+<h4>公開デモで試せること（エンドツーエンド）</h4>
+<p><a href="https://aisync.0101.click/a2a-gateway/demo/" target="_blank" rel="noopener">公開デモ</a>（<code>/a2a-gateway/</code> から自動リダイレクト、日本語・中文・English 切替対応）では、実際に稼働するゲートウェイの後ろに <strong>3 つの社内エージェント（法務・CRM・コードレビュー）</strong> を配置し、8 つのシナリオをブラウザからそのまま試せます。</p>
+<ul>
+<li><strong>LLM 不使用（トークン消費ゼロ）</strong>：下流エージェントは決定論的なルールエンジンで実装しており、ゲートウェイが付与する <code>X-Caller-ID</code> / <code>X-Caller-Dept</code> / <code>X-Audit-Ref</code> ヘッダーがない直接アクセスは 401 で拒否します。CRM エージェントは透伝された部門に応じて連絡先をマスクするため、下流まで権限コンテキストが届いていることを確認できます。</li>
+<li><strong>試せる挙動</strong>：正常応答（200）、部門権限エラー（403）、SLA 契約欠落（400）、3.5 秒遅延による SLA タイムアウト（504）、未認証アクセス（401）、およびリアルタイム監査ログパネル。</li>
+<li><strong>公開呼び出し制限</strong>：<code>a2a-gateway</code> 側で <strong>1 IP あたり 1 日 30 回・全体で 1 日 500 回・毎分 10 回</strong>（日本時間 0:00 リセット、IP はソルト付きハッシュで SQLite に保存）のレート制限をかけています。</li>
+</ul>
+<p><strong>このサンプルの範囲と注意点</strong>：監査ログは SQLite に永続化し、502 応答から内部エンドポイント等の詳細も除外済みですが、あくまで単一ノード向けの検証用プロトタイプです。実運用では外部 KMS による鍵管理、改ざん耐性のある監査ストレージ、分散レート制限などを組み合わせてください。</p>
+<hr />
+<h2>3. 実験③：<code>agent-dex</code> — タスク状態機械と LLM フォールバック</h2>
+<p>3 つ目は方向を変えて、<strong>A2A ベースの LLM 駆動ターン制対戦（ポケモン風バトル）</strong> を作りました。
+なお AgentDex は公式 SDK の JSON-RPC ではなく、<strong>A2A の Agent Card / Task / Message モデルに倣った簡易 REST API</strong> として実装しています（ゲームのテンポを優先したため）。</p>
+<pre><code>player_agent (A2A Client)
+  1. GET  /.well-known/agent.json     # 野生エージェントの能力取得
+  2. POST /v1/tasks                   # バトル（Task）開始
+  3. POST /v1/tasks/{id}/messages     # ターンごとの行動送信
+  4. GET  /v1/tasks/{id}              # 状態・勝敗確認
+        ↓
+wild_agent (FastAPI A2A Server)
+  - TaskRecord ごとに asyncio.Lock と owner_token を保持
+  - 技選択: LLM CLI (gemini/claude/codex) → タイムアウト/不正応答時はルールベースへ自動降格
+</code></pre>
+<p>ゲーム題材にしたことで、実用アプリより早く <strong>3 つの重要な技術課題</strong> にぶつかりました。</p>
+<ol>
+<li><strong>並行リクエストによる状態破壊</strong>：同じ <code>task_id</code> に連続メッセージが来ると状態が壊れるため、タスク単位の <code>asyncio.Lock</code> と <code>owner_token</code> 検証が必須になった。</li>
+<li><strong>LLM のタイムアウト・形式崩れ</strong>：対戦中に LLM が不正な技名を返したりタイムアウトするとタスク全体が詰む。<strong>「LLM は提案だけ行い、状態遷移とバリデーションは決定論的エンジン（<code>battle_engine.py</code>）が握る」</strong> ことで、フォールバックしてもプロトコルが壊れなくなった。</li>
+<li><strong>PvP トーナメントでの発見</strong>：この簡易 REST 実装では「1 バトル＝1 Task、1 ターン＝1 Message」と対応づけました。<code>submitted / working / completed / failed</code> はこの実装の状態であり、A2A 全体の必須状態セットを示すものではありません。各ターンは Task が <code>working</code> の間にメッセージとして追加され、勝敗が決まると完了します。</li>
+</ol>
+<hr />
+<h2>4. 実験④：<code>ai-sync-bridge</code> — 3 システム連邦・多段中継・権限縮退</h2>
+<p>最後の実験は、最も現実的な業務シナリオです。
+<strong>製造業 ERP / 営業 CRM / 物流 WMS (Logistics)</strong> という 3 つの独立したレガシーシステムを想定し、<strong>「DB も権限マスタも監査ログも一切共有しない」</strong> 前提で A2A 連邦（Federation）を実装しました。</p>
+<div class="mermaid">
+flowchart LR
+    CRM["CRM Bridge&lt;br/&gt;(営業・クレーム)"] --&gt;|"A2A (JWT / Peer Key)"| ERP["ERP Bridge&lt;br/&gt;(受注・在庫・中継)"]
+    ERP --&gt;|"多段中継 (権限縮退)"| LOG["Logistics Bridge&lt;br/&gt;(倉庫・配送)"]
+    CRM -.-&gt;|"直接接続なし"| LOG
+</div>
+<h3>実装したモジュール構成（<code>app/bridge/a2a/</code>）</h3>
+<p>当初は 2,300 行超の単一ファイルになってしまいましたが、最終的に責務を 5 分割しました。</p>
+<table>
+<thead>
+<tr>
+<th>モジュール</th>
+<th>責務</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>inbound.py</code></td>
+<td>着信 A2A リクエストの検証・A2A 1.0 / 0.3 両対応ルーティング</td>
+</tr>
+<tr>
+<td><code>outbound.py</code></td>
+<td>相手 Peer への送信・短命 OAuth2/JWT 認証・多段中継（Relay）</td>
+</tr>
+<tr>
+<td><code>governance.py</code></td>
+<td>連邦ポリシー永続化・テナント/Peer 別レート制限・日次クォータ</td>
+</tr>
+<tr>
+<td><code>actions.py</code></td>
+<td>HITL（Human-in-the-Loop）承認フロー・実行と Undo</td>
+</tr>
+<tr>
+<td><code>models.py</code></td>
+<td>A2A Task / Artifact / Relay Envelope のスキーマ定義</td>
+</tr>
+</tbody>
+</table>
+<h3>実運用に向けて効いた 4 つの実装ポイント</h3>
+<ol>
+<li><strong>多段中継での「権限縮退（Attenuation）」</strong>
+   CRM は Logistics と直接つながっておらず、ERP 経由で配送状況を照会します。このとき ERP は「CRM からの代理依頼」であることを明示し、<strong>参照できるフィールドとスコープを縮退させて</strong> Logistics へ中継します。これにより、中継ノードが「権限昇格の抜け道（Confused Deputy）」になるのを防ぎます。</li>
+<li><strong>A2A 1.0 と 0.3 のデュアル互換 + 公式 <code>a2a-sdk</code> 相互運用テスト</strong>
+   仕様の過渡期にあるため、自社実装同士だけでなく、CI 上で公式 <code>a2a-sdk</code> との双方向インテグレーションテストを回しました。独自拡張を <code>metadata</code> に閉じ込め、標準の Task / Message 構造を崩さないことが相互運用の鍵でした。</li>
+<li><strong>書き込み操作は必ず HITL（人間承認）＋ Undo</strong>
+   A2A 経由でいきなり他システムのデータを書き換えるのではなく、まず承認待ちリクエスト（<code>pending</code>、A2A Task 状態は <code>auth-required</code>）を作り、人間が UI で承認してから実行（<code>executed</code>）し、一定時間内は Undo できるフローにしました。</li>
+<li><strong>Peer 単位のレート制限とハッシュチェーン監査ログ</strong>
+   エージェント同士が自律的に問い合わせを始めると、ループや暴走でコストと負荷が跳ね上がります。この実験では <code>/a2a</code> エンドポイントにテナント・Peer 単位のレート制限と日次クォータを設け、SQLite 上の SHA-256 ハッシュチェーン監査ログ（<code>AuditLog</code>）に記録する仕組みを実装しました。なお、本番運用では外部 SIEM / WORM ストレージへの長期保全を追加する前提です。</li>
+</ol>
+<hr />
+<h2>5. 4 つの実験から得たチェックリスト</h2>
+<p>これから A2A サーバー／クライアントを実装するなら、最低限以下を最初に設計しておくことをおすすめします。</p>
+<ul>
+<li>☐ <strong>状態遷移と LLM 推論の分離</strong>：LLM が落ちても Task 状態機械が壊れないフォールバックを用意する</li>
+<li>☐ <strong>Task 単位の排他制御</strong>：<code>task_id</code> ごとのロックと所有者検証（<code>owner_token</code> / JWT <code>sub</code>）</li>
+<li>☐ <strong>中継時の権限縮退</strong>：A → B → C の多段呼び出しで B の特権が C に漏れない設計</li>
+<li>☐ <strong>標準仕様の遵守</strong>：独自フィールドは <code>metadata</code> に逃がし、公式 <code>a2a-sdk</code> と相互運用テストを通す</li>
+<li>☐ <strong>暴走防止</strong>：Peer 別レート制限・最大ホップ数（max hops）・HITL 承認ゲート</li>
+</ul>
+<hr />
+<h2>おわりに（質問）</h2>
+<p>皆さんの現場や個人開発で A2A を使うとしたら、どのレイヤーが一番ネックになりそうでしょうか？コメント欄で番号だけでも教えていただけると嬉しいです。</p>
+<ol>
+<li><strong>認証・権限の設計</strong>（組織やシステムを跨ぐときの権限縮退・トークン委譲）</li>
+<li><strong>プロトコル仕様の揺れ・相互運用性</strong>（MCP との使い分け、SDK 互換）</li>
+<li><strong>暴走防止・監査</strong>（多段ループ防止、HITL、監査ログ）</li>
+</ol>
+<section class="vote-box">
+  <strong>記事へのクイック投票（匿名）</strong>
+  <div class="vote-btns">
+    <button onclick="sendVote('1')">1 に興味あり</button>
+    <button onclick="sendVote('2')">2 に興味あり</button>
+    <button onclick="sendVote('3')">3 に興味あり</button>
+  </div>
+  <div class="vote-status" id="vote-status"></div>
+</section>
+</main>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'default' });
+</script>
+<script>
+const btn = document.getElementById('theme-toggle');
+btn.onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+};
+async function sendVote(choice) {
+  const el = document.getElementById('vote-status');
+  el.textContent = '送信中...';
+  try {
+    await fetch('https://aisync-api.0101.click/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'a2a-tech', tags: ['vote_' + choice], comment: 'vote ' + choice })
+    });
+    el.textContent = '投票ありがとうございます！（選択: ' + choice + '）';
+  } catch (e) {
+    el.textContent = '送信に失敗しました';
+  }
+}
+</script>
+</body>
+</html>

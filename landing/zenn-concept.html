@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>既存システムを壊さず、AIを「隣」に添えるという発想</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --accent: #3ea8ff;
+      --accent-dark: #0284c7;
+      --accent-soft: #f0f9ff;
+      --accent-border: #bae6fd;
+      --warm-soft: #fffbeb;
+      --warm-border: #fde68a;
+      --warm-text: #92400e;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --radius: 12px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-soft: #0f172a;
+      --border: #334155;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #7dd3fc;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --accent-border: rgba(56, 189, 248, 0.35);
+      --warm-soft: rgba(245, 158, 11, 0.12);
+      --warm-border: rgba(245, 158, 11, 0.35);
+      --warm-text: #fcd34d;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.9;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* Article Container */
+    .container {
+      max-width: 820px;
+      margin: 32px auto 64px;
+      padding: 0 18px;
+    }
+
+    .article-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 44px 48px;
+    }
+
+    /* Header */
+    .article-header {
+      text-align: center;
+      padding-bottom: 32px;
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .article-emoji {
+      font-size: 52px;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+
+    .article-title {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.45;
+      margin: 0 0 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .article-subtitle {
+      font-size: 15px;
+      color: var(--text-muted);
+      margin: 0 0 20px;
+    }
+
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .topic {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    /* TOC */
+    .toc {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 36px;
+    }
+
+    .toc-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      margin: 0 0 10px;
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .toc li {
+      margin: 6px 0;
+      font-size: 14.5px;
+    }
+
+    .toc a {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .toc a:hover {
+      color: var(--accent-dark);
+      text-decoration: underline;
+    }
+
+    /* Typography */
+    h2 {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 48px 0 18px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border);
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+
+    h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 30px 0 12px;
+      line-height: 1.5;
+    }
+
+    p {
+      margin: 0 0 18px;
+    }
+
+    ul {
+      margin: 0 0 20px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin: 8px 0;
+    }
+
+    strong {
+      font-weight: 700;
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 16px 20px;
+      margin: 24px 0;
+    }
+
+    .callout-warm {
+      background: var(--warm-soft);
+      border-left: 4px solid #f59e0b;
+      border-radius: 0 10px 10px 0;
+      padding: 16px 20px;
+      margin: 24px 0;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 6px;
+      color: var(--accent-dark);
+    }
+
+    .callout-warm .callout-title {
+      color: var(--warm-text);
+    }
+
+    .callout p:last-child,
+    .callout-warm p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Concept Cards */
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin: 24px 0 28px;
+    }
+
+    .pillar-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .pillar-num {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .pillar-card h3 {
+      margin: 0 0 8px;
+      font-size: 16.5px;
+    }
+
+    .pillar-card p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--text-muted);
+      line-height: 1.75;
+    }
+
+    /* Simple Conceptual Diagram */
+    .diagram-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px 20px;
+      margin: 26px 0;
+      text-align: center;
+    }
+
+    .diagram-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .diagram-node {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      min-width: 170px;
+      flex: 1 1 170px;
+      max-width: 210px;
+      box-shadow: var(--shadow);
+    }
+
+    .diagram-node.highlight {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .diagram-node-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 4px;
+    }
+
+    .diagram-node-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .diagram-arrow {
+      font-size: 20px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .diagram-caption {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 8px 0 0;
+    }
+
+    /* Comparison Table */
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 24px 0;
+      font-size: 14.5px;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .compare-table th {
+      background: var(--surface-soft);
+      font-weight: 700;
+    }
+
+    /* Footer */
+    .article-footer {
+      margin-top: 44px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .article-footer a {
+      color: var(--accent-dark);
+      text-decoration: none;
+    }
+
+    .article-footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 720px) {
+      .article-card {
+        padding: 28px 20px;
+      }
+      .article-title {
+        font-size: 22px;
+      }
+      .pillar-grid {
+        grid-template-columns: 1fr;
+      }
+      .diagram-arrow {
+        transform: rotate(90deg);
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="badge">Zenn 記事ドラフト（確認用プレビュー）</span>
+      <button class="theme-btn" id="themeToggle" type="button">ダークモード切替</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="article-card">
+      <header class="article-header">
+        <div class="article-emoji">🌉</div>
+        <h1 class="article-title">既存システムを壊さず、AIを「隣」に添えるという発想</h1>
+        <p class="article-subtitle">レガシーシステムの保守担当者が AI-Sync Bridge を作った理由 ——「全面刷新」でも「手作業のコピペ」でもない第3の道</p>
+        <div class="topics">
+          <span class="topic">AI</span>
+          <span class="topic">レガシーシステム</span>
+          <span class="topic">DX</span>
+          <span class="topic">業務改善</span>
+          <span class="topic">個人開発</span>
+        </div>
+      </header>
+
+      <nav class="toc" aria-label="目次">
+        <div class="toc-title">目次</div>
+        <ol>
+          <li><a href="#why">はじめに：なぜこのプロジェクトを始めたのか</a></li>
+          <li><a href="#dilemma">現場が抱える「AI導入のジレンマ」</a></li>
+          <li><a href="#approach">発想の転換：「書き換える」のではなく「隣に添える」</a></li>
+          <li><a href="#principles">設計で大切にした4つの考え方</a></li>
+          <li><a href="#lessons">作ってみて見えたこと・残っている課題</a></li>
+          <li><a href="#closing">おわりに</a></li>
+        </ol>
+      </nav>
+
+      <section id="why">
+        <h2>1. はじめに：なぜこのプロジェクトを始めたのか</h2>
+        <p>
+          私は普段、いわゆる「レガシーシステム」の保守を担当しています。
+          長年使われてきた業務システムで、仕様を知る人は少なく、それでも毎日の業務はこのシステムの上で回っています。
+        </p>
+        <p>
+          世の中では生成AIの話題があふれていますが、私が関わる現場の実情はこうでした。
+        </p>
+        <ul>
+          <li><strong>コードは変えられない。</strong>安定稼働が最優先で、AIのための改修は許可されません。</li>
+          <li><strong>AIを接続することも認められない。</strong>基幹システムとAIをつなぐ話は、検討の入り口で止まります。</li>
+          <li><strong>AIの使い方は「コピペ」止まり。</strong>使うとしても、エラーメッセージやコードの一部、文章の断片などを手で切り取り、チャットAIに貼り付けて聞く程度です。</li>
+        </ul>
+        <p>
+          このやり方には、2つの限界があります。
+          1つは、AIがシステムの文脈を知らないことです。渡されるのは切り取った断片だけなので、返ってくる答えも一般論にとどまりがちです。
+          もう1つは、何を貼ってよいかが個人の判断に任されていることです。ルールで縛るほど「使わない」か「黙って使う」かのどちらかになり、組織としては見えないままです。
+        </p>
+        <p>
+          <strong>AI-Sync Bridge</strong> は、「既存システムの中身に手を入れずに、AIを<em>業務の文脈ごと</em>、しかも<em>管理できる形で</em>使えないか」という問いから始まりました。
+        </p>
+        <p>
+          とはいえ、承認をすり抜けるための道具ではありません。Bridge 自体もAIに接続します。目指しているのは、
+          <strong>どのデータを・誰の権限で・どこへ渡すのかを説明でき、承認を検討してもらえる状態</strong>をつくることです。
+          「つなげない」理由の多くは、説明できないことにあると感じていたからです。
+        </p>
+      </section>
+
+      <section id="dilemma">
+        <h2>2. 現場が抱える「AI導入のジレンマ」</h2>
+        <p>
+          既存システムにAIを取り入れようとすると、選択肢はたいてい次の2つに分かれます。
+        </p>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>よくあるアプローチ</th>
+              <th>現場で起きる課題</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>① 全面刷新する</strong></td>
+              <td>コストと時間が莫大。業務を止めるリスクが高く、そもそも仕様書が残っていないことも多い。</td>
+            </tr>
+            <tr>
+              <td><strong>② 汎用AIに手作業で聞く</strong></td>
+              <td>システムの文脈がないため答えが浅い。何を渡してよいかの線引きも人任せになる。</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          ①は正攻法ですが、保守の現場から見ると現実的ではありません。②はすぐ始められますが、業務で頼れるほどの答えは返ってこず、管理もできません。
+          欲しかったのは、その間にある選択肢でした。
+        </p>
+        <p>
+          既存システムの横にAIを置く発想自体は、新しいものではありません。
+          私が試したかったのは、改修できないことを前提に<strong>「中身に手を入れない」「権限で先に絞る」「記録を残す」</strong>を1つにまとめた形が、現場で通用するかどうかです。
+        </p>
+      </section>
+
+      <section id="approach">
+        <h2>3. 発想の転換：「書き換える」のではなく「隣に添える」</h2>
+
+        <div class="diagram-box">
+          <div class="diagram-flow">
+            <div class="diagram-node">
+              <div class="diagram-node-title">① 既存システムの読み取り口</div>
+              <div class="diagram-node-desc">一覧API・読み取り専用DB・夜間バッチのファイル</div>
+            </div>
+            <div class="diagram-arrow">→</div>
+            <div class="diagram-node highlight">
+              <div class="diagram-node-title">② Bridge サーバーで権限照合</div>
+              <div class="diagram-node-desc">見てよいデータだけを残す。判断できないものは見せない</div>
+            </div>
+            <div class="diagram-arrow">→</div>
+            <div class="diagram-node">
+              <div class="diagram-node-title">③ AI（LLM）が回答</div>
+              <div class="diagram-node-desc">残ったデータだけを根拠に答え、記録する</div>
+            </div>
+            <div class="diagram-arrow">→</div>
+            <div class="diagram-node">
+              <div class="diagram-node-title">④ 業務画面の「横」</div>
+              <div class="diagram-node-desc">サイドパネルに回答と根拠を表示</div>
+            </div>
+          </div>
+          <p class="diagram-caption">権限による絞り込みは、サーバー側で、AIに渡す「前」に行う</p>
+        </div>
+
+        
+        <p>
+          使う人から見ると、いつもの業務画面の横にAIのパネルが開くだけです。
+          画面の内容を切り取って別のチャットに貼る必要はなく、Bridge が既存システムの読み取り口から、その人が見てよい範囲のデータを集めてAIに渡します。
+        </p>
+        <p>
+          ポイントは<strong>「どこで絞るか」</strong>です。AIの回答をあとから検閲するのではなく、<strong>AIが見る材料そのものを先に絞ります</strong>。
+          AIは渡されたものしか知らないので、見せていないデータについては答えようがありません。
+        </p>
+        <p>
+          つまり Bridge は、既存システムとAIの間に引く<strong>「境界線」</strong>のようなものです。
+          AIを賢くしたいわけではありません。<strong>どのシステムから・誰の権限で・何を取り出し・どこまでAIに渡すか</strong>。それをAIに任せず、こちらで決めておきたかったのです。
+        </p>
+        <p>
+          画面への組み込みは、ブラウザ拡張か、既存アプリの起動処理に数行加えるだけで、業務の処理やデータには触れません。
+          ただし拡張機能も、組織の承認を得て配布する前提です。
+          書類読み取り（OCR）などの入力支援も、AIが作るのは確認用の下書きまでで、登録は人がいつもの画面から行います。
+        </p>
+
+      </section>
+
+      <section id="principles">
+        <h2>4. 設計で大切にした4つの考え方</h2>
+        <div class="pillar-grid">
+          <div class="pillar-card">
+            <span class="pillar-num">考え方 01</span>
+            <h3>既存システムを傷つけない</h3>
+            <p>読み取り専用に徹し、業務ロジックやデータベースは書き換えない。</p>
+          </div>
+          <div class="pillar-card">
+            <span class="pillar-num">考え方 02</span>
+            <h3>権限の範囲内だけで答える</h3>
+            <p>先に権限でデータを絞り、その範囲だけでAIに考えさせる。判断がつかないものは「見せない」を既定にする。</p>
+          </div>
+          <div class="pillar-card">
+            <span class="pillar-num">考え方 03</span>
+            <h3>根拠と履歴を残す</h3>
+            <p>回答には何を根拠にしたかを添え、「誰が・いつ・何を聞いたか」を後から追えるようにする。説明できることが、承認への近道だと考えています。</p>
+          </div>
+          <div class="pillar-card">
+            <span class="pillar-num">考え方 04</span>
+            <h3>違いは「設定」で吸収する</h3>
+            <p>画面構成や役職の違いは、コードではなく設定ファイルに切り出す。ただし、権限を二重に管理することになる点は課題です（後述）。</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <p>
+            「AIに何でもさせる」ことより、<strong>「やってはいけないことを確実にできなくする」</strong>こと。業務で信頼される土台はそこにあると考えています。
+          </p>
+        </div>
+      </section>
+
+      <section id="lessons">
+        <h2>5. 作ってみて見えたこと・残っている課題</h2>
+
+        <h3>1つの業務に絞った</h3>
+        <p>
+          当初は複数業種のデモを並べていましたが、広く浅く作るほど権限制御という肝心な部分が曖昧になりました。
+          そこで公開デモを<strong>製造業ERPの1本に絞り</strong>、役職ごとの違いを体験できる形に作り直しました。
+        </p>
+
+        <h3>残っている課題</h3>
+        <ul>
+          <li><strong>ログインとのつなぎ込み：</strong>デモでは、入口で役職を選んでもらっています。言えるのは「役職さえ分かれば絞れる」ところまでで、社内のログインとどうつなぐかは、次に試したいことです。</li>
+          <li><strong>権限を二か所で持つこと：</strong>正直、いちばん気になっているのがここです。既存システムの権限を Bridge の設定に書き写すので、両者がずれれば、そのまま見せてはいけないものが見えてしまいます。本当は既存システムの権限をそのまま使いたく、無理なら同期してずれを検知したいのですが、どちらもまだ手を付けられていません。</li>
+          <li><strong>読むだけでも安心はできない：</strong>読んだデータをAIに処理させること自体が、攻撃の入り口になりえます。データの中に紛れた指示にAIが従ってしまう（プロンプトインジェクション）ことや、いくつかの情報を組み合わせて推測されることもあります。対策は、まだ入り口に手を付けた程度です。</li>
+          <li><strong>記録の扱い：</strong>履歴を残すほど、今度はその記録が機密の置き場になってしまいます。何を、どれくらいの期間残すのかも、考えなければいけません。</li>
+          <li><strong>つなぐ先のAI：</strong>デモでは、サーバー側でAIのCLIツールを呼び出して動かしています。差し替えはできる作りですが、社内に閉じた環境で動くかは、まだ試せていません。</li>
+        </ul>
+
+        <h3>小さく検証している</h3>
+        <p>
+          役職付きの20問で「権限外のデータが1件でも混ざったら失敗」とするテストでは、混入は 0 件でした。
+          とはいえ、基本の動きを確かめた程度です。20問くらいでは、たまたま失敗しなかっただけかもしれません。言い換えや推測を狙った質問、データに仕込んだ指示なども混ぜて、もっと数を増やすつもりです。
+        </p>
+        <p>
+          一方で、言い換えた質問にはまだうまく答えられないことが多く、「安全に絞れる」ことと「ちゃんと答えられる」ことは別の話だと痛感しました。
+          業務で本当に聞きたい質問にどこまで答えられるのか、手間がどれだけ減るのかも、まだ測れていません。
+        </p>
+
+        <h3>そもそも、この考え方が間違っている可能性</h3>
+        <p>
+          ここまで書いてきたことは、実際の業務システムでは検証できていません。課題を一つずつ潰せばよい、という話ではなく、前提そのものが外れている可能性もあると考えています。
+        </p>
+        <ul>
+          <li><strong>「説明できれば承認される」とは限らない：</strong>どれだけ経路を説明しても、組織として「基幹データをAIに渡さない」と決めていれば、それで終わりです。</li>
+          <li><strong>「読み取り口」がないかもしれない：</strong>APIも参照用DBもなく、触れられるのは画面だけというシステムでは、「手を入れない」という前提自体が成り立ちません。</li>
+          <li><strong>権限を外に持つこと自体が筋悪かもしれない：</strong>二重管理の負担が大きければ、既存システム側で権限を判定させるほうが正しく、「隣に添える」形は向かないことになります。</li>
+          <li><strong>現場が本当に欲しいものは別かもしれない：</strong>業務データについてAIに聞くより、仕様書や手順書を探せることのほうが役に立つ、という可能性もあります。</li>
+        </ul>
+        <p>
+          もしどれかが当てはまるなら、それも1つの結論です。「その前提はうちの現場では成り立たない」といった声こそ、いちばん聞きたいものです。
+        </p>
+
+        <div class="callout-warm">
+          <div class="callout-title">現在の位置づけ</div>
+          <p>
+            AI-Sync Bridge は<strong>デモ・PoC</strong>の段階で、「安全なAI連携を実現した」とはまだ言えません。
+            いま確かめているのは、<strong>既存システムを変えずに、権限・データ・AIの接続を管理できるかどうか</strong>です。できること・できないことは隠さず公開していきます。
+          </p>
+        </div>
+      </section>
+
+      <section id="closing">
+        <h2>6. おわりに</h2>
+        <p>
+          すべての現場が、すぐに全面刷新へ踏み切れるわけではありません。
+          かといって、AIを手作業のコピペで使い続けるだけでは、業務の力にもならず、管理もできないままです。
+        </p>
+        <p>
+          <strong>今あるシステムを使い続けながら、その隣に管理できる形でAIを添える</strong>——AI-Sync Bridge は、そんな一歩目を形にする実験です。
+          この「既存システムには手を入れず、AIに渡すデータの境界を外側で決める」という進め方は、顧客の現場に入り込んでAIを業務に組み込む FDE（Forward Deployed Engineer）の仕事でも、最初の一手として役立つかもしれません。
+          まだ課題は多く、方向そのものが違っている可能性もあります。それでも、同じように「変えられないシステム」を抱えている方にとって、考えるきっかけになれば嬉しいです。
+        </p>
+      </section>
+
+      <footer class="article-footer">
+        <p>
+          公開デモ（製造業ERP・ロール切替体験）：<a href="https://aisync.0101.click/" target="_blank" rel="noopener noreferrer">https://aisync.0101.click/</a>
+        </p>
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("themeToggle");
+      const saved = localStorage.getItem("zenn-concept-theme");
+      if (saved === "dark" || saved === "light") {
+        root.setAttribute("data-theme", saved);
+      }
+      function syncLabel() {
+        const isDark = root.getAttribute("data-theme") === "dark";
+        btn.textContent = isDark ? "ライトモード切替" : "ダークモード切替";
+      }
+      syncLabel();
+      btn.addEventListener("click", function () {
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("zenn-concept-theme", next);
+        syncLabel();
+      });
+    })();
+  </script>
+</body>
+</html>

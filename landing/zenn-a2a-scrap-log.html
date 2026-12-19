@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A2A (Agent2Agent) 4実験 開発ログ（Zenn スクラップ用ドラフト）</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2937; --muted:#6b7280; --card:#f8fafc; --border:#e5e7eb; --accent:#2563eb; --code-bg:#0f172a; --code-fg:#e2e8f0; }
+[data-theme="dark"] { --bg:#0b1220; --fg:#e5e7eb; --muted:#94a3b8; --card:#111c33; --border:#1e293b; --accent:#60a5fa; --code-bg:#020617; --code-fg:#e2e8f0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; background:var(--bg); color:var(--fg); line-height:1.8; }
+.top-nav { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--border); font-size:14px; }
+.top-nav a { color:var(--accent); text-decoration:none; font-weight:600; }
+.top-nav a:hover { text-decoration:underline; }
+#theme-toggle { margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--fg); border-radius:6px; padding:4px 10px; cursor:pointer; }
+main { max-width:860px; margin:32px auto; padding:0 20px 64px; }
+h1 { font-size:1.9rem; line-height:1.35; margin-bottom:16px; }
+h2 { font-size:1.4rem; margin-top:36px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+h3 { font-size:1.12rem; margin-top:24px; }
+a { color:var(--accent); }
+blockquote { margin:16px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--card); border-radius:0 8px 8px 0; }
+.msg-box { margin:18px 0; padding:14px 18px; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:8px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13.5px; line-height:1.55; }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.9em; }
+p code, li code, td code { background:var(--card); border:1px solid var(--border); padding:1px 5px; border-radius:4px; }
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--card); }
+.mermaid { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin:18px 0; text-align:center; }
+.vote-box { margin-top:40px; padding:18px; background:var(--card); border:1px solid var(--border); border-radius:10px; }
+.vote-btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.vote-btns button { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:600; }
+.vote-status { margin-top:8px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="./docs.html">📚 一覧</a>
+  <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a>
+  <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a>
+  <a href="./zenn-a2a-scrap-log.html">A2A Scrap</a>
+  <a href="./zenn-tech-acl-pii-rag.html">RAG·ACL 実装編</a>
+  <a href="./">公開 Demo</a>
+  <button id="theme-toggle" type="button">🌓</button>
+</nav>
+
+<main>
+<h1>A2A (Agent2Agent) 4実験 開発ログ（Zenn スクラップ用ドラフト）</h1>
+<blockquote>
+<p><strong>読みどころ</strong>: これは完成した仕様解説ではなく、4 つの試作で起きた変更や気づきを時系列で投稿するための下書きです。A2A の標準仕様上の機能と、このプロジェクト独自の実装を区別して読めるよう、確定した構成は <a href="https://aisync.0101.click/zenn-a2a-tech-experiments.html" target="_blank" rel="noopener">Tech 編</a> にまとめています。</p>
+<p><strong>使い方</strong>: Zenn で新しい Scrap を作成し、タイトルを設定したあと、以下の「投稿 #1 〜 #5」を順番にコメントとして投稿（または開発ログとして追記）してください。</p>
+</blockquote>
+<ul>
+<li><strong>Scrap タイトル案</strong>:
+  <code>A2A (Agent2Agent) プロトコルを4つの実験で試した開発ログ（名刺・GW・対戦・業務連邦）</code></li>
+<li><strong>おすすめ Topics</strong>: <code>a2a</code>, <code>aiagent</code>, <code>fastapi</code>, <code>llm</code>, <code>個人開発</code></li>
+</ul>
+<hr />
+<h2>投稿 #1（導入・全体マップ）</h2>
+<p>A2A (Agent-to-Agent) プロトコルを「仕様を読むだけ」で終わらせず、実際に 4 つの実験プロジェクトを作って検証した記録をこのスクラップにまとめていきます。</p>
+<p>試した 4 つの実験プロジェクト（すべて公開中）：</p>
+<ol>
+<li><code>a2a-business-card</code>（<code>/.well-known/agent.json</code> の最小実験 — <a href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener">公開中</a>）</li>
+<li><code>a2a-enterprise-gateway</code>（部門 RBAC・SLA 契約・強制監査プロキシ — <a href="https://aisync.0101.click/a2a-gateway/" target="_blank" rel="noopener">公開中</a>）</li>
+<li><code>agent-dex</code>（A2A ベースの LLM 駆動ポケモン風ターン制対戦 — <a href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener">公開中</a>）</li>
+<li><code>ai-sync-bridge</code> A2A 版（ERP / CRM / 物流の 3 システム連邦 — <a href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener">公開中</a>）</li>
+</ol>
+<p>まずは各実験で何がうまくいき、どこでハマったかを順にメモしていきます。</p>
+<hr />
+<h2>投稿 #2（実験①・②：Agent Card と Enterprise Gateway）</h2>
+<h3>実験① <code>a2a-business-card</code></h3>
+<p>個人名刺を <code>/.well-known/agent.json</code> で配信し、公式 <code>a2a-sdk</code> の JSON-RPC（<code>POST /a2a</code>）で応答する最小構成からスタート。</p>
+<blockquote>
+<p>追記（2026-12-08）：公開デモで AI（Claude Code CLI / Antigravity CLI）を無認証で呼べる状態だったため、1 日の上限（各 20 回、日本時間 0:00 リセット）を追加。あわせて CLI をツールなし・空ディレクトリで実行し、回答の話題を名刺と A2A/MCP 周辺に限定した。使い方は <a href="https://aisync.0101.click/zenn-a2a-tech-experiments.html" target="_blank" rel="noopener">Tech 編</a> に記載。
+Agent Card で <code>skills</code> とエンドポイントを自己記述できるのはシンプルで良い。</p>
+</blockquote>
+<h3>実験② <code>a2a-enterprise-gateway</code></h3>
+<p>「じゃあ社内エージェントを A2A で繋ごう」とした瞬間に足りなくなるものを全部 FastAPI プロキシに詰めてみた。</p>
+<ul>
+<li>部門ベースの RBAC（<code>check_skill_permission</code>）</li>
+<li>入力ペイロードの SHA-256 ハッシュ化と実行前監査ログ</li>
+<li>SLA 契約チェック（<code>require_contract</code> / <code>max_latency_ms</code>）</li>
+</ul>
+<blockquote>
+<p>追記（2026-12-09）：ゲートウェイ単体だと動作が見えにくかったため、ルールエンジン製の下流エージェント 3 体（法務・CRM・コードレビュー、LLM 不使用）を後ろに繋ぎ、<a href="https://aisync.0101.click/a2a-gateway/demo/" target="_blank" rel="noopener">エンドツーエンドの公開デモ</a> を追加。あわせて監査ログの SQLite 永続化、拒否応答への <code>X-Audit-Ref</code> 付与、502 エラー詳細の秘匿、および公開呼び出し制限（1 IP 30 回/日・全体 500 回/日・毎分 10 回、日本時間 0:00 リセット）を実装した。</p>
+</blockquote>
+<p><strong>気づき</strong>: A2A 本体は通信プロトコルなので、企業利用のガードレールはゲートウェイ層で強制しないと運用に乗らない。</p>
+<hr />
+<h2>投稿 #3（実験③：<code>agent-dex</code> — A2A でターン制対戦を作ってみた）</h2>
+<p>息抜き兼テストベッドとして、野生ポケモンを discoverable な A2A サーバー（FastAPI）にしたターン制対戦 <code>agent-dex</code> を実装。</p>
+<ul>
+<li><code>GET /.well-known/agent.json</code> → <code>POST /v1/tasks</code> → <code>POST /v1/tasks/{id}/messages</code> の流れでバトルが進行</li>
+<li>公式 SDK ではなく、A2A の Task / Message モデルに倣った簡易 REST で実装（テンポ優先）</li>
+<li>技選択に LLM CLI（gemini / claude / codex）をサブプロセス呼び出し</li>
+<li>タイムアウトや不正応答が起きたら <code>battle_engine.py</code> のルールベース（期待ダメージ最大）へ自動フォールバック</li>
+</ul>
+<p><strong>ハマった点</strong>:</p>
+<ul>
+<li>同一 <code>task_id</code> への並行メッセージで状態が壊れる → タスクごとの <code>asyncio.Lock</code> + <code>owner_token</code> を導入</li>
+<li>LLM にゲーム状態まで任せるとすぐ破綻する → <strong>「状態機械は決定論、LLM は行動選択のみ」</strong> に分離して安定化</li>
+</ul>
+<hr />
+<h2>投稿 #4（実験④：<code>ai-sync-bridge</code> — ERP / CRM / 物流の 3 システム A2A 連邦）</h2>
+<p>一番重かった実験。DB も権限も監査も一切共有しない 3 つの模擬レガシーシステム（ERP / CRM / 物流）を A2A で連邦接続。</p>
+<p>やったこと：</p>
+<ul>
+<li>A2A 1.0 + 0.3 デュアル互換と、CI での公式 <code>a2a-sdk</code> 双方向相互運用テスト</li>
+<li><strong>多段中継（CRM → ERP → 物流）時の権限縮退</strong>：直接つながっていない CRM の依頼を ERP が中継する際、権限を絞って転送</li>
+<li>書き込み系アクションは HITL（人間承認）＋ Undo 前提</li>
+<li>テナント / Peer 別のレート制限・日次クォータ・ハッシュチェーン監査ログ</li>
+<li>当初 2,366 行に膨らんだ <code>a2a.py</code> を <code>inbound / outbound / governance / actions / models</code> の 5 モジュールに分割</li>
+</ul>
+<hr />
+<h2>投稿 #5（まとめ＆関連リンク）</h2>
+<p>4 つの実験を一通りやり切ってすべて公開し、「A2A の本質は AI 同士の雑談ではなく、<strong>信頼境界を跨ぐための標準プロトコル</strong>」だという腹落ちが得られました。</p>
+<p>詳細を記事にまとめています：</p>
+<ul>
+<li><strong>実装編（Tech）</strong>: <a href="https://aisync.0101.click/zenn-a2a-tech-experiments.html" target="_blank" rel="noopener">https://aisync.0101.click/zenn-a2a-tech-experiments.html</a></li>
+<li><strong>設計思想編（Idea）</strong>: <a href="https://aisync.0101.click/zenn-a2a-idea-retrospective.html" target="_blank" rel="noopener">https://aisync.0101.click/zenn-a2a-idea-retrospective.html</a></li>
+</ul>
+<p>もし「A2A でここが知りたい」「この実験のコードをもっと見たい」があれば、このスクラップにコメントください！</p>
+<section class="vote-box">
+  <strong>記事へのクイック投票（匿名）</strong>
+  <div class="vote-btns">
+    <button onclick="sendVote('1')">1 に興味あり</button>
+    <button onclick="sendVote('2')">2 に興味あり</button>
+    <button onclick="sendVote('3')">3 に興味あり</button>
+  </div>
+  <div class="vote-status" id="vote-status"></div>
+</section>
+</main>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'default' });
+</script>
+<script>
+const btn = document.getElementById('theme-toggle');
+btn.onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+};
+async function sendVote(choice) {
+  const el = document.getElementById('vote-status');
+  el.textContent = '送信中...';
+  try {
+    await fetch('https://aisync-api.0101.click/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'a2a-scrap', tags: ['vote_' + choice], comment: 'vote ' + choice })
+    });
+    el.textContent = '投票ありがとうございます！（選択: ' + choice + '）';
+  } catch (e) {
+    el.textContent = '送信に失敗しました';
+  }
+}
+</script>
+</body>
+</html>

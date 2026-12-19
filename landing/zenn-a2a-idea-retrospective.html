@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A2A実験を4つやって気づいた「AI同士の会話」より本当に重要な価値</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2937; --muted:#6b7280; --card:#f8fafc; --border:#e5e7eb; --accent:#2563eb; --code-bg:#0f172a; --code-fg:#e2e8f0; }
+[data-theme="dark"] { --bg:#0b1220; --fg:#e5e7eb; --muted:#94a3b8; --card:#111c33; --border:#1e293b; --accent:#60a5fa; --code-bg:#020617; --code-fg:#e2e8f0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; background:var(--bg); color:var(--fg); line-height:1.8; }
+.top-nav { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--border); font-size:14px; }
+.top-nav a { color:var(--accent); text-decoration:none; font-weight:600; }
+.top-nav a:hover { text-decoration:underline; }
+#theme-toggle { margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--fg); border-radius:6px; padding:4px 10px; cursor:pointer; }
+main { max-width:860px; margin:32px auto; padding:0 20px 64px; }
+h1 { font-size:1.9rem; line-height:1.35; margin-bottom:16px; }
+h2 { font-size:1.4rem; margin-top:36px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+h3 { font-size:1.12rem; margin-top:24px; }
+a { color:var(--accent); }
+blockquote { margin:16px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--card); border-radius:0 8px 8px 0; }
+.msg-box { margin:18px 0; padding:14px 18px; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:8px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13.5px; line-height:1.55; }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.9em; }
+p code, li code, td code { background:var(--card); border:1px solid var(--border); padding:1px 5px; border-radius:4px; }
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--card); }
+.mermaid { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin:18px 0; text-align:center; }
+.vote-box { margin-top:40px; padding:18px; background:var(--card); border:1px solid var(--border); border-radius:10px; }
+.vote-btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.vote-btns button { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:600; }
+.vote-status { margin-top:8px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="./docs.html">📚 一覧</a>
+  <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a>
+  <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a>
+  <a href="./zenn-a2a-scrap-log.html">A2A Scrap</a>
+  <a href="./zenn-tech-acl-pii-rag.html">RAG·ACL 実装編</a>
+  <a href="./">公開 Demo</a>
+  <button id="theme-toggle" type="button">🌓</button>
+</nav>
+
+<main>
+<h1>A2A実験を4つやって気づいた「AI同士の会話」より本当に重要な価値</h1>
+<div class="msg-box">
+<p>まず結論だけ知りたい方は「設計理念」から、コードを見たい方は Tech 編、公開画面を試したい方は各 Demo をご覧ください。ここでいう権限縮退や HITL は A2A が自動で提供する機能ではなく、各アプリケーションで設計・実装する制御です。</p>
+<p><strong>このシリーズの読み方</strong>（どれから読んでも独立して読めます）</p>
+<ol>
+<li><strong>考え方を知りたい</strong> → <a href="https://aisync.0101.click/zenn-a2a-idea-retrospective.html" target="_blank" rel="noopener">設計思想編（Idea）</a>：なぜ A2A は「境界のプロトコル」なのか</li>
+<li><strong>コードと構成を見たい</strong> → <a href="https://aisync.0101.click/zenn-a2a-tech-experiments.html" target="_blank" rel="noopener">実装編（Tech）</a>：名刺・企業 GW・AgentDex・業務連邦の 4 実験</li>
+<li><strong>試行錯誤の過程を追いたい</strong> → <a href="https://aisync.0101.click/zenn-a2a-scrap-log.html" target="_blank" rel="noopener">開発ログ（Scrap）</a></li>
+</ol>
+</div>
+<h2>設計理念（Core Concept）</h2>
+<p>A2A（Agent-to-Agent）プロトコルと聞くと、多くの人が「複数の AI エージェントが自律的に会話・協力して仕事をこなす未来」を想像します。私自身も最初はそう考え、名刺エージェント（<a href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener">a2a-business-card</a>）、エンタープライズゲートウェイ（<a href="https://aisync.0101.click/a2a-gateway/" target="_blank" rel="noopener">a2a-enterprise-gateway</a>）、ポケモン風 AI 対戦（<a href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener">AgentDex</a>）、複数レガシー業務システムの連邦（<a href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener">AI-Sync Bridge A2A 版</a>）まで、4 つの実験プロジェクトを作ってすべて公開してみました。</p>
+<p>しかし、手を動かして辿り着いた結論は少し違いました。</p>
+<blockquote>
+<p><strong>A2A の本当の価値は「AI の賢さ」ではなく、「DB も権限も監査も共有できないシステム同士に、安全な『境界線（プロトコル）』を引けること」にある。</strong></p>
+</blockquote>
+<p>この記事では、実装の詳細ではなく、4 つの実験を通じて変わった <strong>A2A に対するアーキテクチャ観</strong> を共有します。</p>
+<table>
+<thead>
+<tr>
+<th>実験</th>
+<th>ひとことで</th>
+<th>一番の気づき</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>名刺エージェント</td>
+<td>Agent Card で「自分にできること」を公開</td>
+<td>機械可読な自己紹介が連携の入口</td>
+</tr>
+<tr>
+<td>企業ゲートウェイ</td>
+<td>部門 RBAC・SLA・監査を強制するプロキシ</td>
+<td>ガードレールはプロトコルの外側に要る</td>
+</tr>
+<tr>
+<td>AgentDex</td>
+<td>A2A で動くポケモン風ターン制対戦</td>
+<td>LLM に状態管理を任せると壊れる</td>
+</tr>
+<tr>
+<td>AI-Sync Bridge</td>
+<td>ERP / CRM / 物流の 3 システム連邦</td>
+<td>中継のたびに権限を狭める必要がある</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1. なぜ「1 つの巨大な万能エージェント」ではダメなのか</h2>
+<p>技術的には、すべての社内 DB を 1 つの RAG / MCP サーバーに繋ぎ、1 つの賢いエージェントに全部読ませる方がずっと簡単です。</p>
+<p>ところが、現実の企業システム（あるいは異なる会社・部門間）では、それが<strong>構造的に不可能</strong>なケースが大半です。</p>
+<ul>
+<li><strong>営業の CRM と、工場の ERP と、外部の物流 WMS は DB を共有していない</strong></li>
+<li><strong>権限モデルも違う</strong>（CRM の「営業担当」が ERP の原価や物流の内部コストを見てはいけない）</li>
+<li><strong>監査責任の境界が違う</strong>（何か起きたとき、各システムが自分の責任範囲のログを持たなければならない）</li>
+</ul>
+<p>ここで「データを 1 箇所に集約する（Data Lake / 中央集権 RAG）」アプローチを採ると、権限の二重管理とセキュリティ審査でプロジェクトが止まります。</p>
+<p>逆に、<strong>「各システムは自分のデータの番人（ローカルエージェント）を持ち、必要なときだけ A2A で『質問』と『最小限の回答』を交換する」</strong> 連邦（Federation）型にすると、既存システムの独立性を壊さずに横断連携ができるようになります。</p>
+<hr />
+<h2>2. MCP と A2A は競合ではなく「縦」と「横」</h2>
+<p>よく「MCP と A2A はどう使い分けるのか？」という議論になりますが、4 つの実験を経て私の中では明確に整理されました。</p>
+<table>
+<thead>
+<tr>
+<th>軸</th>
+<th>プロトコル</th>
+<th>役割</th>
+<th>信頼境界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>縦（システム内部）</strong></td>
+<td><strong>MCP</strong></td>
+<td>エージェントが「自分の手足（DB・API・ツール）」を叩く</td>
+<td>同一信頼境界内</td>
+</tr>
+<tr>
+<td><strong>横（システム間）</strong></td>
+<td><strong>A2A</strong></td>
+<td>独立したエージェント同士が「別の組織・システム」に依頼する</td>
+<td><strong>信頼境界を跨ぐ</strong></td>
+</tr>
+</tbody>
+</table>
+<p>この実験群では、<strong>「自分のシステム内のツール接続には MCP、独立したシステムや Agent への依頼には A2A」</strong> と整理しました。これは選定の目安であり、両者の境界が常にこの分類に固定されるという意味ではありません。
+この視点に立つと、A2A に必要なのは「自由な自然言語チャット」ではなく、以下のような<strong>境界防衛の仕組み</strong>だと分かります。</p>
+<hr />
+<h2>3. 実験で見えた 3 つのアーキテクチャ原則</h2>
+<h3>原則①：多段中継では必ず「権限縮退（Attenuation）」する</h3>
+<p>CRM → ERP → 物流、のようにエージェントがバケツリレー（多段中継）を始めると、途中の ERP が持つ強い権限が、そのまま CRM からの依頼に悪用されるリスク（Confused Deputy 問題）が起きます。
+A2A の中継では、<strong>ホップが増えるたびに権限は必ず狭くなる（縮退する）</strong> 設計をデフォルトにすべきです。</p>
+<h3>原則②：LLM は「判断の提案」、状態遷移は「決定論」</h3>
+<p>ポケモン風対戦エージェント（<code>agent-dex</code>）を作って痛感したのは、<strong>LLM にプロトコルの状態管理まで任せると必ず壊れる</strong> ということです。
+タイムアウト、JSON 崩れ、ルール違反の応答は日常茶飯事です。
+「状態遷移・権限チェック・フォールバック」は 100% 決定論的なコードで固め、LLM には「選択肢の中から選ぶ／要約する」役割だけを任せるのが現実解でした。</p>
+<h3>原則③：自律書き込みより「草稿＋人間承認（HITL）」</h3>
+<p>エージェント同士が勝手に発注やステータス更新まで完結させるデモは派手ですが、現場の情シスや監査はまず承認しません。
+A2A 連携の着地点として、<strong>「エージェントが複数システムを横断して下書き（Draft）を作り、人間が承認してから確定する」</strong> 半自動モデルが有力だと感じています。Undo は承認フローと別に、操作の可逆性に応じて設計が必要です。</p>
+<hr />
+<h2>4. まとめ：A2A は「マイクロサービスの AI 版」</h2>
+<p>4 つの実験を振り返ると、A2A の設計課題は、かつてマイクロサービスやゼロトラストネットワークが通ってきた道（サービスディスカバリ、短命トークン、レート制限、監査トレース、権限縮退）と驚くほど重なっています。</p>
+<p>派手な「AI 同士の雑談」よりも、<strong>「既存システムを改造せず、信頼境界を守りながら AI 連携を広げるための標準インターフェース」</strong> として A2A を捉えると、一気に実務での使いどころが見えてきます。</p>
+<hr />
+<h3>ディスカッション</h3>
+<p>皆さんは <strong>MCP と A2A の境界</strong> をどう捉えていますか？
+「社内システム連携なら全部 MCP で十分」派でしょうか、それとも「部門・システム境界ごとに A2A で切るべき」派でしょうか？ぜひコメントで意見を聞かせてください。</p>
+<section class="vote-box">
+  <strong>記事へのクイック投票（匿名）</strong>
+  <div class="vote-btns">
+    <button onclick="sendVote('1')">1 に興味あり</button>
+    <button onclick="sendVote('2')">2 に興味あり</button>
+    <button onclick="sendVote('3')">3 に興味あり</button>
+  </div>
+  <div class="vote-status" id="vote-status"></div>
+</section>
+</main>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'default' });
+</script>
+<script>
+const btn = document.getElementById('theme-toggle');
+btn.onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+};
+async function sendVote(choice) {
+  const el = document.getElementById('vote-status');
+  el.textContent = '送信中...';
+  try {
+    await fetch('https://aisync-api.0101.click/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'a2a-idea', tags: ['vote_' + choice], comment: 'vote ' + choice })
+    });
+    el.textContent = '投票ありがとうございます！（選択: ' + choice + '）';
+  } catch (e) {
+    el.textContent = '送信に失敗しました';
+  }
+}
+</script>
+</body>
+</html>

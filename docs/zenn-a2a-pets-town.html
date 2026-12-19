@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>独立プロセスで動くAI住人たちの町「AIタウン（v1→v2→v3）」で検証したA2Aの署名・障害注入・災害対応メッシュ</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2937; --muted:#6b7280; --card:#f8fafc; --border:#e5e7eb; --accent:#2563eb; --code-bg:#0f172a; --code-fg:#e2e8f0; }
+[data-theme="dark"] { --bg:#0b1220; --fg:#e5e7eb; --muted:#94a3b8; --card:#111c33; --border:#1e293b; --accent:#60a5fa; --code-bg:#020617; --code-fg:#e2e8f0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; background:var(--bg); color:var(--fg); line-height:1.8; }
+.top-nav { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--border); font-size:14px; }
+.top-nav a { color:var(--accent); text-decoration:none; font-weight:600; }
+.top-nav a:hover { text-decoration:underline; }
+#theme-toggle { margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--fg); border-radius:6px; padding:4px 10px; cursor:pointer; }
+main { max-width:860px; margin:32px auto; padding:0 20px 64px; }
+h1 { font-size:1.9rem; line-height:1.35; margin-bottom:16px; }
+h2 { font-size:1.4rem; margin-top:36px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+h3 { font-size:1.12rem; margin-top:24px; }
+a { color:var(--accent); }
+blockquote { margin:16px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--card); border-radius:0 8px 8px 0; }
+.msg-box { margin:18px 0; padding:14px 18px; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:8px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13.5px; line-height:1.55; }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.9em; }
+p code, li code, td code { background:var(--card); border:1px solid var(--border); padding:1px 5px; border-radius:4px; }
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--card); }
+.mermaid { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin:18px 0; text-align:center; }
+.vote-box { margin-top:40px; padding:18px; background:var(--card); border:1px solid var(--border); border-radius:10px; }
+.vote-btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.vote-btns button { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:600; }
+.vote-status { margin-top:8px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="./docs.html">📚 一覧</a>
+  <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a>
+  <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a>
+  <a href="./zenn-a2a-scrap-log.html">A2A Scrap</a>
+  <a href="./zenn-a2a-pets-town.html">AIタウン (pets)</a>
+  <a href="./zenn-tech-acl-pii-rag.html">RAG·ACL 実装編</a>
+  <a href="./">公開 Demo</a>
+  <button id="theme-toggle" type="button">🌓</button>
+</nav>
+
+<main>
+<h1>独立プロセスで動くAI住人たちの町「AIタウン（v1→v2→v3）」で検証したA2Aの署名・障害注入・災害対応メッシュ</h1>
+<div class="msg-box">
+<p>この記事は、「<strong>ひとりずつ別々の主人を持ち、別々のプロセス（サーバー）で動く AI エージェントの町</strong>」を題材に、A2A（Agent-to-Agent）プロトコルを <strong>v1 → v2 → v3</strong> の 3 段階で進化させた公開実験プロジェクト <strong>AIタウン（<code>ai-pet-v2</code>）</strong> の実装記録です。</p>
+<ul>
+<li><strong>公開デモ（すべてブラウザから観察可能）</strong>:<ul>
+<li><strong>v1（商店街まつり・1対N価格交渉）</strong>: <a href="https://game.0101.click/pets/" target="_blank" rel="noopener">https://game.0101.click/pets/</a></li>
+<li><strong>v2（障害・なりすまし・信用台帳・GW連携）</strong>: <a href="https://game.0101.click/pets/v2/" target="_blank" rel="noopener">https://game.0101.click/pets/v2/</a> （詳細解説: <a href="https://game.0101.click/pets/v2/doc.html" target="_blank" rel="noopener">https://game.0101.click/pets/v2/doc.html</a> ）</li>
+<li><strong>v3（台風・停電の災害対応メッシュ A2A）</strong>: <a href="https://game.0101.click/pets/v3/" target="_blank" rel="noopener">https://game.0101.click/pets/v3/</a></li>
+<li>※ v1/v2/v3 の各シナリオ起動は <strong>それぞれ 1 日 1 回まで（JST 0:00 リセット）・管理者のみ</strong> に制限しています。閲覧者は直近の実行結果・会話ログ・審判結果を観察できます。町の自動生活（v2）は別機能で、住人ごとの訪問間隔は既定 1,440 分（±30%）です。</li>
+</ul>
+</li>
+<li><strong>関連シリーズ（企業・プロトコル実験編）</strong>: 名刺エージェント・企業 GW・AgentDex・業務システム連邦の 4 実験は <a href="https://aisync.0101.click/zenn-a2a-tech-experiments.html" target="_blank" rel="noopener">A2A 実装編（Tech）</a> にまとめています。</li>
+</ul>
+</div>
+<h2>3 行まとめ</h2>
+<ul>
+<li><strong>v1</strong>：秘密（原価・予算）を見せずに交渉できる最小の信頼セット（署名付き名刺・鍵固定・リプレイ防止・高額は人間承認）を作った。</li>
+<li><strong>v2</strong>：「相手は落ちる・値上げする・なりすます」前提で 6 種の障害を注入し、信用スコアとゲートウェイ検査で被害を局所化した。</li>
+<li><strong>v3</strong>：1 対 N の売買から住人同士のメッシュ協調へ。判断は LLM に任せ、越権だけを決定論コードで差し戻す分業が最も安定した。</li>
+</ul>
+<h3>用語ミニ辞典</h3>
+<table>
+<thead>
+<tr>
+<th>用語</th>
+<th>この記事での意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>住人（エージェント）</strong></td>
+<td>1 匹ずつ別々の主人・別々のサーバープロセスで動く AI。町（Hub）に登録して他の住人と A2A で話す</td>
+</tr>
+<tr>
+<td><strong>Agent Card</strong></td>
+<td>住人の名刺 JSON（<code>/.well-known/agent-card.json</code>）。名前・できること（skills）・公開鍵を載せる</td>
+</tr>
+<tr>
+<td><strong>TOFU</strong></td>
+<td>Trust On First Use。初めて会った相手の鍵を覚えておき、次から鍵が変わっていたら疑う方式（SSH と同じ考え方）</td>
+</tr>
+<tr>
+<td><strong>Nonce</strong></td>
+<td>1 回限りの乱数。同じリクエストの使い回し（リプレイ攻撃）を見破るために付ける</td>
+</tr>
+<tr>
+<td><strong>HITL / <code>input-required</code></strong></td>
+<td>AI が確定せず人間の承認を待つこと。本プロジェクトでは一部の Task を <code>input-required</code> として表現する。利用できる状態名は採用する A2A 仕様版に合わせる</td>
+</tr>
+</tbody>
+</table>
+<h2>設計理念（Core Concept）</h2>
+<p>マルチエージェントのデモは、1 つの Python プロセス内で複数のプロンプトをループさせるだけでも作れます。しかしそれでは「<strong>相手が信頼できない・落ちる・なりすます・勝手に値上げする</strong>」という A2A 本来の課題が一切見えません。</p>
+<p>そこで AIタウンでは、最初から以下のルールを課しました。</p>
+<blockquote>
+<p><strong>「1 住人 ＝ 1 独立プロセス。互いの原価・予算・内部状態は一切共有せず、HTTP 上の A2A 通信と暗号署名だけで信頼と協調を成り立たせる」</strong></p>
+</blockquote>
+<hr />
+<h2>1. v1 → v2 → v3 の進化の全体像</h2>
+<table>
+<thead>
+<tr>
+<th>バージョン</th>
+<th>公開 URL</th>
+<th>トポロジ</th>
+<th>主な検証テーマ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>v1（商店街まつり）</strong></td>
+<td>https://game.0101.click/pets/</td>
+<td>1 対 N（主催者 ↔ 各店舗）</td>
+<td>独立プロセス群、Ed25519 JWS 署名 Agent Card、TOFU 鍵固定、Nonce 再送防止、秘密情報非公開の価格交渉、高額契約 HITL</td>
+</tr>
+<tr>
+<td><strong>v2（障害・信用・GW連携）</strong></td>
+<td>https://game.0101.click/pets/v2/</td>
+<td>1 対 N ＋ ゲートウェイ検査</td>
+<td>6 種の障害・攻撃シナリオ注入（<code>calm / outage / surge / breach / impostor / chaos</code>）、信用台帳（スコア連動の承認・取引停止）、<code>ai-sync-bridge</code> GW 検査</td>
+</tr>
+<tr>
+<td><strong>v3（災害対応メッシュ）</strong></td>
+<td>https://game.0101.click/pets/v3/</td>
+<td><strong>メッシュ（住人同士＋外部機関）</strong></td>
+<td>台風・停電シナリオ、外部機関（気象・電力・広域救援）照会、住人同士の情報共有・物資要請・紹介（<code>refer</code>）・派遣、A2A Task <code>input-required</code> HITL</td>
+</tr>
+</tbody>
+</table>
+<div class="mermaid">
+flowchart LR
+    V1["v1 商店街まつり&lt;br/&gt;1対N価格交渉&lt;br/&gt;Ed25519・TOFU・Nonce"] --&gt; V2["v2 障害・信用・GW連携&lt;br/&gt;6種カオス注入・信用台帳&lt;br/&gt;GW 検査＋監査"]
+    V2 --&gt; V3["v3 災害対応メッシュ&lt;br/&gt;住人メッシュ協調・外部機関&lt;br/&gt;LLM全判断＋決定論ガード＋HITL"]
+</div>
+<hr />
+<h2>2. v1（商店街まつり）：秘密を守りながら交渉する最小信頼セット</h2>
+<p>v1（<a href="https://game.0101.click/pets/" target="_blank" rel="noopener">https://game.0101.click/pets/</a> ）では、商店街まつりの主催者エージェントと複数の店舗エージェントが、<strong>予算上限や仕入れ原価を互いに明かさず</strong> に A2A で見積もり・交渉・発注を行います。</p>
+<h3>最初から入れた「暗号・信頼の最小セット」</h3>
+<ul>
+<li><strong>Ed25519 署名つき Agent Card（JWS detached）</strong>：各住人は自分の <code>/.well-known/agent-card.json</code> に Ed25519 署名を付与。</li>
+<li><strong>TOFU（Trust On First Use）鍵固定</strong>：初回通信時に「URL ↔ 公開鍵」をピン留めし、次回以降に鍵が変わった相手を即座に検知。</li>
+<li><strong>リプレイ攻撃防止</strong>：全 A2A リクエストに <code>X-Pet-From / X-Pet-Timestamp / X-Pet-Nonce</code> と署名ヘッダを付与し、タイムスタンプ窓外の通信や重複 Nonce を拒否。</li>
+<li><strong>高額契約の HITL 承認</strong>：一定金額を超える契約はエージェントが独断で確定せず、主人の承認を要求。</li>
+</ul>
+<hr />
+<h2>3. v2（障害・信用・GW連携）：「相手は裏切る」前提のカオス検証</h2>
+<p>v1 で正常系が動いたあと、v2（<a href="https://game.0101.click/pets/v2/" target="_blank" rel="noopener">https://game.0101.click/pets/v2/</a> ・<a href="https://game.0101.click/pets/v2/doc.html" target="_blank" rel="noopener">解説ページ</a>）では <strong>「相手エージェントが常に誠実で正常に動く」前提を意図的に壊す</strong> 実験を行いました。</p>
+<h3>注入した 6 種類の障害・攻撃シナリオ</h3>
+<ol>
+<li><code>calm</code>（正常系）</li>
+<li><code>outage</code>（応答断・タイムアウト → 代替の供給者へ切替）</li>
+<li><code>surge</code>（契約後の後出し値上げ → 合意額の +10% かつ予算内まで受入、超えたら拒否）</li>
+<li><code>breach</code>（当日の納品不履行 → 信用スコアを大幅減点）</li>
+<li><code>impostor</code>（住人と同じ名前・ID を名乗る偽 Agent が紛れ込む → 名前/ID の重複、TOFU 鍵不一致、署名不正のいずれかで機械的に遮断）</li>
+<li><code>chaos</code>（上記を複合発生）</li>
+</ol>
+<h3>信用台帳とゲートウェイ検査</h3>
+<ul>
+<li><strong>信用台帳（Trust Ledger）</strong>：取引結果に応じて相手ごとの信用スコアを更新。<strong>50 未満で人間承認必須、30 未満で自動取引停止</strong> に降格させることで、不誠実なエージェントからの被害を局所化しました。</li>
+<li><strong>ゲートウェイ連携（<code>ai-sync-bridge</code>）</strong>：住人の A2A 送受信を 1 通ずつ <code>ai-sync-bridge</code> 側の <code>POST /api/agent-gateway/v1/inspect</code> に通し、秘密情報（原価・予算）の漏えいや探り・プロンプト注入を検査し、結果をハッシュチェーン監査ログに残します。<ul>
+<li>ゲートウェイに届かないときは、<strong>住人内部の同じルール（ローカルゲートウェイ）で検査を続行</strong>し、<code>engine=local</code> として区別して記録します（検査なしで素通りはさせない）。</li>
+<li>より厳格にしたい場合は <code>PET_GATEWAY_FAIL_CLOSED=1</code> で <strong>Fail-Closed（送信停止）</strong> に切り替えられます。公開デモは可用性を優先してローカル判定モードで動かしています。</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2>4. v3（災害対応メッシュ）：1 対 N からメッシュ A2A 協調へ</h2>
+<p>v3（<a href="https://game.0101.click/pets/v3/" target="_blank" rel="noopener">https://game.0101.click/pets/v3/</a> ）では、商店街の売買（1 対 N）から題材を一新し、<strong>台風・停電が発生した町で住人エージェント同士が助け合う「災害対応メッシュ」</strong> を構築しました。</p>
+<div class="mermaid">
+flowchart TB
+    EXT["外部機関 Agent&lt;br/&gt;気象庁 / 電力 / 広域救援"] --&gt;|情報照会| A["住人 A（病院・避難所）"]
+    A &lt;--&gt;|物資要請 / refer紹介 / 派遣| B["住人 B（発電機・水）"]
+    B &lt;--&gt;|情報共有 / 支援| C["住人 C（商店・物流）"]
+    A &lt;--&gt;|A2A Mesh| C
+    A -.-&gt;|高リスク派遣 / 未署名外部要請| HITL["人間承認 (A2A input-required)"]
+</div>
+<h3>v3 で採用した「LLM 全判断 ＋ 決定論ガード」の分業</h3>
+<p>v3 の一番の学びは、<strong>LLM に任せる範囲と決定論コードで止める範囲の線引き</strong> です。</p>
+<ul>
+<li><strong>LLM（<code>mind.py</code>）が担当</strong>：状況認識、誰に何を頼むか、他者への紹介（<code>refer</code>）、支援の優先順位づけ。</li>
+<li><strong>決定論コードが差し戻す 3 つの越権</strong>：<ol>
+<li>保有在庫を超える物資提供</li>
+<li>自身の安全在庫（セーフティストック）を割る持ち出し</li>
+<li>署名のない外部機関からの要請を、承認なしで受け入れること</li>
+</ol>
+</li>
+<li><strong>高リスク派遣・未署名外部救援の HITL</strong>：安全在庫を割る派遣や、署名のない外部救援隊からの申し出は、本プロジェクトでは A2A Task の <code>input-required</code> 状態で一時停止し、人間の承認が下りてから実行します。</li>
+</ul>
+<hr />
+<h2>5. AIタウン（v1→v2→v3）から得た A2A 実装の教訓</h2>
+<ol>
+<li><strong>「別プロセス＋暗号署名」にして初めて本当の問題が出る</strong>：単一プロセス内の疑似マルチエージェントでは、TOFU 鍵固定・Nonce 再送防止・タイムアウト切替の重要性が体感できません。</li>
+<li><strong>カオス注入（障害・攻撃シナリオ）を UI から切り替えられるようにすると検証が劇的に進む</strong>：v2 の 6 シナリオ切替は、A2A の耐障害性を第三者に説明するデモとしても最も効果的でした。</li>
+<li><strong>LLM の柔軟さと決定論ガードの硬さを組み合わせる</strong>：全部ルールベースにすると災害対応のような複雑な状況に適応できず、全部 LLM に任せると在庫割れやなりすましを防げません。</li>
+<li><strong>公開デモでは「LLM の呼び出し回数」も設計対象</strong>：シナリオ起動は v1/v2/v3 それぞれ 1 日 1 回に制限しました。これとは別に、v2 の住人自動生活は既定で約 24 時間間隔（±30%）です。後者は住人プロセス側の動作間隔であり、シナリオの日次上限とは別の制御です。</li>
+</ol>
+<hr />
+<h3>みなさんのご意見も聞かせてください</h3>
+<p>マルチエージェント／A2A の実験として、次に一番見てみたいテーマはどれですか？（数字 1 つだけでもコメント歓迎です）</p>
+<ol>
+<li><strong>エージェント間の経済圏・決済・エスクロー</strong>（納品確認と支払いの自動化）</li>
+<li><strong>複数組織を跨ぐメッシュ協調と権限委譲</strong>（v3 の企業版応用）</li>
+<li><strong>プロンプト注入・なりすましに対する防御ベンチマーク</strong>（v2 の攻撃シナリオ拡張）</li>
+</ol>
+<section class="vote-box">
+  <strong>記事へのクイック投票（匿名）</strong>
+  <div class="vote-btns">
+    <button onclick="sendVote('1')">1 に興味あり</button>
+    <button onclick="sendVote('2')">2 に興味あり</button>
+    <button onclick="sendVote('3')">3 に興味あり</button>
+  </div>
+  <div class="vote-status" id="vote-status"></div>
+</section>
+</main>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'default' });
+</script>
+<script>
+const btn = document.getElementById('theme-toggle');
+btn.onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+};
+async function sendVote(choice) {
+  const el = document.getElementById('vote-status');
+  el.textContent = '送信中...';
+  try {
+    await fetch('https://aisync-api.0101.click/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'a2a-pets', tags: ['vote_' + choice], comment: 'vote ' + choice })
+    });
+    el.textContent = '投票ありがとうございます！（選択: ' + choice + '）';
+  } catch (e) {
+    el.textContent = '送信に失敗しました';
+  }
+}
+</script>
+</body>
+</html>

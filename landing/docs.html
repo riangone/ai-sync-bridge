@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ドキュメント一覧 | AI-Sync Bridge &amp; A2A 実験シリーズ</title>
+  <meta name="description" content="AI-Sync Bridge（RAG・ACL・PII・閉域LLM）および A2A プロトコル実験に関する全ドキュメントと公開デモの一覧ページ。" />
+  <meta property="og:title" content="ドキュメント一覧 | AI-Sync Bridge & A2A 実験シリーズ" />
+  <meta property="og:description" content="今回整理した全4本の技術記事・振り返り・開発ログと、対応する公開デモへのリンク集。" />
+  <meta property="og:url" content="https://aisync.0101.click/docs.html" />
+  <link rel="canonical" href="https://aisync.0101.click/docs.html" />
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --tech-bg: #eff6ff;
+      --tech-fg: #1d4ed8;
+      --idea-bg: #fef3c7;
+      --idea-fg: #92400e;
+      --scrap-bg: #f3e8ff;
+      --scrap-fg: #6b21a8;
+      --demo-bg: #ecfdf5;
+      --demo-fg: #047857;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.09);
+      --radius: 14px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1220;
+      --surface: #111c33;
+      --surface-soft: #172542;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-hover: #93c5fd;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.35);
+      --tech-bg: rgba(59, 130, 246, 0.18);
+      --tech-fg: #93c5fd;
+      --idea-bg: rgba(245, 158, 11, 0.18);
+      --idea-fg: #fcd34d;
+      --scrap-bg: rgba(168, 85, 247, 0.18);
+      --scrap-fg: #d8b4fe;
+      --demo-bg: rgba(16, 185, 129, 0.18);
+      --demo-fg: #6ee7b7;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --shadow-hover: 0 10px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-ghost:hover {
+      background: var(--surface-soft);
+      border-color: var(--accent-border);
+    }
+    .lang-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .lang-btn {
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    main {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 28px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 32px;
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 1.75rem;
+      line-height: 1.35;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 34px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .section-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .doc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .doc-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--accent-border);
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .pill-tech { background: var(--tech-bg); color: var(--tech-fg); }
+    .pill-idea { background: var(--idea-bg); color: var(--idea-fg); }
+    .pill-scrap { background: var(--scrap-bg); color: var(--scrap-fg); }
+    .pill-demo { background: var(--demo-bg); color: var(--demo-fg); }
+    .pill-series {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .doc-card h3 {
+      margin: 0;
+      font-size: 1.03rem;
+      line-height: 1.45;
+    }
+    .doc-card h3 a {
+      color: var(--text);
+      text-decoration: none;
+    }
+    .doc-card h3 a:hover {
+      color: var(--accent);
+    }
+    .doc-desc {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--text-muted);
+      flex: 1;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      margin-top: 4px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border-radius: 8px;
+      text-decoration: none;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+    .btn-copy {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .btn-copy:hover {
+      color: var(--text);
+      background: var(--surface-soft);
+    }
+
+    .routes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .route-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .route-box strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .route-box p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+    .route-box a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .route-box a:hover { text-decoration: underline; }
+
+    .link-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .link-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .link-row:last-child { border-bottom: none; }
+    .link-row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 220px;
+      flex: 1;
+    }
+    .link-row-title {
+      font-weight: 600;
+      font-size: 14.5px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .link-row-title:hover { color: var(--accent); text-decoration: underline; }
+    .link-row-sub {
+      font-size: 12.8px;
+      color: var(--text-muted);
+    }
+    .link-row-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .link-row-url:hover { text-decoration: underline; }
+
+    footer {
+      margin-top: 44px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./docs.html">📚 <span data-i18n="brand">AI-Sync Bridge &amp; A2A ドキュメント一覧</span></a>
+      <div class="topbar-actions">
+        <a class="btn-ghost" href="./" data-i18n="nav_demo">公開デモトップ</a>
+        <div class="lang-group" role="group" aria-label="Language">
+          <button class="lang-btn active" type="button" data-lang="ja">日本語</button>
+          <button class="lang-btn" type="button" data-lang="zh">中文</button>
+        </div>
+        <button class="btn-ghost" id="themeToggle" type="button">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="hero-eyebrow" data-i18n="hero_badge">Document Index · 2026-12</span>
+      <h1 data-i18n="hero_title">今回作成したドキュメント・公開デモ一覧</h1>
+      <p data-i18n="hero_desc">
+        レガシー業務システムへの外付け RAG（ACL・PII マスク・閉域 LLM 対応）と、A2A プロトコルを使った 4 つの実験の記事・開発ログ・公開デモを 1 ページにまとめています。
+      </p>
+    </section>
+
+    <div class="section-head">
+      <h2 data-i18n="sec_main">今回まとめたドキュメント（全 4 本）</h2>
+      <span class="section-sub" data-i18n="sec_main_sub">すべてブラウザでそのまま閲覧可能</span>
+    </div>
+
+    <div class="doc-grid">
+      <!-- 1. RAG / ACL / PII -->
+      <article class="doc-card">
+        <div class="card-meta">
+          <span class="pill pill-tech">Tech</span>
+          <span class="pill-series" data-i18n="s_rag">AI-Sync Bridge 実装編</span>
+        </div>
+        <h3>
+          <a href="./zenn-tech-acl-pii-rag.html" data-i18n="d1_title">
+            レガシーERPに1行も手を加えず、FastAPI + ACL + PIIマスク + 閉域LLM対応のRAGサイドバーを後付けした実装記録
+          </a>
+        </h3>
+        <p class="doc-desc" data-i18n="d1_desc">
+          15秒の実機操作 GIF・アーキテクチャ図付き。全 API のロール別 ACL、日本向け PII 二重マスク、Ollama / vLLM 閉域 LLM 切替と「権限の二重管理問題」の 3 案比較を解説。
+        </p>
+        <div class="tag-row">
+          <span class="tag">FastAPI</span>
+          <span class="tag">ACL</span>
+          <span class="tag">PII</span>
+          <span class="tag">RAG</span>
+          <span class="tag">GIF付き</span>
+        </div>
+        <div class="card-footer">
+          <a class="btn-primary" href="./zenn-tech-acl-pii-rag.html" data-i18n="btn_read">記事を読む →</a>
+          <button class="btn-copy" type="button" data-copy="https://aisync.0101.click/zenn-tech-acl-pii-rag.html" data-i18n="btn_copy">URLコピー</button>
+        </div>
+      </article>
+
+      <!-- 2. A2A Tech -->
+      <article class="doc-card">
+        <div class="card-meta">
+          <span class="pill pill-tech">Tech</span>
+          <span class="pill-series" data-i18n="s_a2a">A2A シリーズ · 実装</span>
+        </div>
+        <h3>
+          <a href="./zenn-a2a-tech-experiments.html" data-i18n="d2_title">
+            A2A (Agent2Agent) プロトコルを4つの実験で実装して見えた設計パターンと落とし穴
+          </a>
+        </h3>
+        <p class="doc-desc" data-i18n="d2_desc">
+          名刺エージェント・企業ゲートウェイ・AgentDex 対戦・AI-Sync Bridge 連邦の 4 実験をコード付きで解説。権限縮退、状態機械、HITL、監査境界の実装パターンを整理。
+        </p>
+        <div class="tag-row">
+          <span class="tag">A2A</span>
+          <span class="tag">Agent Card</span>
+          <span class="tag">RBAC</span>
+          <span class="tag">HITL</span>
+        </div>
+        <div class="card-footer">
+          <a class="btn-primary" href="./zenn-a2a-tech-experiments.html" data-i18n="btn_read">記事を読む →</a>
+          <button class="btn-copy" type="button" data-copy="https://aisync.0101.click/zenn-a2a-tech-experiments.html" data-i18n="btn_copy">URLコピー</button>
+        </div>
+      </article>
+
+      <!-- 3. A2A Idea -->
+      <article class="doc-card">
+        <div class="card-meta">
+          <span class="pill pill-idea">Idea</span>
+          <span class="pill-series" data-i18n="s_idea">A2A シリーズ · 思想/入門</span>
+        </div>
+        <h3>
+          <a href="./zenn-a2a-idea-retrospective.html" data-i18n="d3_title">
+            A2A実験を4つやって気づいた「AI同士の会話」より本当に重要な価値
+          </a>
+        </h3>
+        <p class="doc-desc" data-i18n="d3_desc">
+          まず全体像をつかみたい方向け。4 実験の振り返りから見えた A2A の本質（権限・状態・監査の境界接続）と、MCP との実務上の使い分け指針をまとめ。
+        </p>
+        <div class="tag-row">
+          <span class="tag">A2A vs MCP</span>
+          <span class="tag">設計思想</span>
+          <span class="tag">振り返り</span>
+        </div>
+        <div class="card-footer">
+          <a class="btn-primary" href="./zenn-a2a-idea-retrospective.html" data-i18n="btn_read">記事を読む →</a>
+          <button class="btn-copy" type="button" data-copy="https://aisync.0101.click/zenn-a2a-idea-retrospective.html" data-i18n="btn_copy">URLコピー</button>
+        </div>
+      </article>
+
+      <!-- 4. A2A Scrap -->
+      <article class="doc-card">
+        <div class="card-meta">
+          <span class="pill pill-scrap">Scrap</span>
+          <span class="pill-series" data-i18n="s_scrap">A2A シリーズ · 開発ログ</span>
+        </div>
+        <h3>
+          <a href="./zenn-a2a-scrap-log.html" data-i18n="d4_title">
+            A2A (Agent2Agent) 4実験 開発ログ（Zenn スクラップ用ドラフト）
+          </a>
+        </h3>
+        <p class="doc-desc" data-i18n="d4_desc">
+          4 つの実験を時系列で追った生の開発メモ・検証ログ。実装中のハマりポイント、設計変更の経緯、公開チェックメモを収録。
+        </p>
+        <div class="tag-row">
+          <span class="tag">開発ログ</span>
+          <span class="tag">検証メモ</span>
+          <span class="tag">Zenn Scrap</span>
+        </div>
+        <div class="card-footer">
+          <a class="btn-primary" href="./zenn-a2a-scrap-log.html" data-i18n="btn_read">記事を読む →</a>
+          <button class="btn-copy" type="button" data-copy="https://aisync.0101.click/zenn-a2a-scrap-log.html" data-i18n="btn_copy">URLコピー</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="section-head">
+      <h2 data-i18n="sec_routes">おすすめの読み方</h2>
+    </div>
+    <div class="routes">
+      <div class="route-box">
+        <strong data-i18n="r1_title">1. レガシー業務システム×RAGの実務導入を知りたい</strong>
+        <p data-i18n="r1_desc">
+          <a href="./zenn-tech-acl-pii-rag.html">RAG・ACL・PII 実装編</a> を読んで、<a href="./">公開デモ</a> でロール切替と PII マスクを触るのが最短です。
+        </p>
+      </div>
+      <div class="route-box">
+        <strong data-i18n="r2_title">2. A2A の本質と実装パターンを体系的に知りたい</strong>
+        <p data-i18n="r2_desc">
+          まず <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a> で全体像をつかみ、続けて <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a> → <a href="./zenn-a2a-scrap-log.html">開発ログ</a> の順がおすすめです。
+        </p>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2 data-i18n="sec_demos">対応する公開デモ一覧（全 6 環境）</h2>
+      <span class="section-sub" data-i18n="sec_demos_sub">すべてログイン不要で稼働中</span>
+    </div>
+    <div class="link-list">
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/" target="_blank" rel="noopener" data-i18n="demo1_t">AI-Sync Bridge 単体デモ（ERP + RAG サイドバー）</a>
+          <span class="link-row-sub" data-i18n="demo1_d">ロール切替による権限フィルタ・PII マスク・匿名フィードバック検証</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/" target="_blank" rel="noopener">https://aisync.0101.click/</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener" data-i18n="demo2_t">AI-Sync Bridge A2A 連邦デモ（ERP / CRM / 物流）</a>
+          <span class="link-row-sub" data-i18n="demo2_d">実験④：複数レガシー業務システムを横断する A2A 連携と HITL</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/a2a/" target="_blank" rel="noopener">https://aisync.0101.click/a2a/</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener" data-i18n="demo3_t">名刺エージェント（a2a-business-card）</a>
+          <span class="link-row-sub" data-i18n="demo3_d">実験①：A2A 1.0 JSON-RPC + Agent Card。日/中/韓/英の 4 言語 UI 対応（AI 回答は日本語）</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/a2a-card/" target="_blank" rel="noopener">https://aisync.0101.click/a2a-card/</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/a2a-gateway/demo/" target="_blank" rel="noopener" data-i18n="demo4_t">企業ゲートウェイ（a2a-enterprise-gateway）</a>
+          <span class="link-row-sub" data-i18n="demo4_d">実験②：部署ペルソナで JWT 認証・RBAC・SLA 契約/タイムアウト・監査をエンドツーエンドで体験（LLM 不使用・1 日 30 回まで、API Docs: /a2a-gateway/docs）</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/a2a-gateway/demo/" target="_blank" rel="noopener">https://aisync.0101.click/a2a-gateway/demo/</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener" data-i18n="demo5_t">ポケモン風 A2A 対戦（agent-dex）</a>
+          <span class="link-row-sub" data-i18n="demo5_d">実験③：Task / Message モデルに基づくターン制バトル状態機械</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/agent-dex/" target="_blank" rel="noopener">https://aisync.0101.click/agent-dex/</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://aisync.0101.click/a2a-plaza/" target="_blank" rel="noopener" data-i18n="demo6_t">A2A Plaza（AI エージェントの町）</a>
+          <span class="link-row-sub" data-i18n="demo6_d">3D ボクセルの町で AI 住民が暮らし、A2A で依頼・納品・精算。外部 Agent の入居も可能</span>
+          <span class="link-row-sub"><a href="./a2a-plaza-dev-guide.html" data-i18n="demo6_doc">📘 開発ガイド（実装解説・日/中/EN）</a></span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/a2a-plaza/" target="_blank" rel="noopener">https://aisync.0101.click/a2a-plaza/</a>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2 data-i18n="sec_refs">既存の関連記事・リファレンス</h2>
+    </div>
+    <div class="link-list">
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="./zenn-concept.html" data-i18n="ref1_t">コンセプト記事（HTML版）：既存システムを壊さず、AIを「隣」に添えるという発想</a>
+          <span class="link-row-sub" data-i18n="ref1_d">AI-Sync Bridge を立ち上げた背景・課題設定</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/zenn-concept.html">https://aisync.0101.click/zenn-concept.html</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://zenn.dev/oneriang/articles/ffdcac9d10521b" target="_blank" rel="noopener" data-i18n="ref2_t">Zenn 公開済み記事（oneriang）</a>
+          <span class="link-row-sub" data-i18n="ref2_d">Zenn 本番ページで公開中のコンセプト記事</span>
+        </div>
+        <a class="link-row-url" href="https://zenn.dev/oneriang/articles/ffdcac9d10521b" target="_blank" rel="noopener">https://zenn.dev/oneriang/articles/ffdcac9d10521b</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="https://zenn.dev/oneriang/scraps/6a5bcf884a07dd" target="_blank" rel="noopener" data-i18n="ref3_t">Zenn 公開済みスクラップ（oneriang）</a>
+          <span class="link-row-sub" data-i18n="ref3_d">AI-Sync Bridge 開発進捗スクラップ</span>
+        </div>
+        <a class="link-row-url" href="https://zenn.dev/oneriang/scraps/6a5bcf884a07dd" target="_blank" rel="noopener">https://zenn.dev/oneriang/scraps/6a5bcf884a07dd</a>
+      </div>
+      <div class="link-row">
+        <div class="link-row-main">
+          <a class="link-row-title" href="./architecture.html" data-i18n="ref4_t">AI-Sync Bridge システムアーキテクチャ概要</a>
+          <span class="link-row-sub" data-i18n="ref4_d">システム構成図とコンポーネント解説</span>
+        </div>
+        <a class="link-row-url" href="https://aisync.0101.click/architecture.html">https://aisync.0101.click/architecture.html</a>
+      </div>
+    </div>
+
+    <footer>
+      AI-Sync Bridge &amp; A2A Experiments · <a href="https://aisync.0101.click/" style="color:var(--accent);text-decoration:none;">aisync.0101.click</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("themeToggle");
+      const savedTheme = localStorage.getItem("aisb_theme");
+      if (savedTheme === "dark") root.setAttribute("data-theme", "dark");
+      themeBtn.addEventListener("click", () => {
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("aisb_theme", next);
+      });
+
+      const I18N = {
+        ja: {
+          brand: "AI-Sync Bridge & A2A ドキュメント一覧",
+          nav_demo: "公開デモトップ",
+          hero_badge: "Document Index · 2026-12",
+          hero_title: "今回作成したドキュメント・公開デモ一覧",
+          hero_desc: "レガシー業務システムへの外付け RAG（ACL・PII マスク・閉域 LLM 対応）と、A2A プロトコルを使った 4 つの実験の記事・開発ログ・公開デモを 1 ページにまとめています。",
+          sec_main: "今回まとめたドキュメント（全 4 本）",
+          sec_main_sub: "すべてブラウザでそのまま閲覧可能",
+          s_rag: "AI-Sync Bridge 実装編",
+          s_a2a: "A2A シリーズ · 実装",
+          s_idea: "A2A シリーズ · 思想/入門",
+          s_scrap: "A2A シリーズ · 開発ログ",
+          d1_title: "レガシーERPに1行も手を加えず、FastAPI + ACL + PIIマスク + 閉域LLM対応のRAGサイドバーを後付けした実装記録",
+          d1_desc: "15秒の実機操作 GIF・アーキテクチャ図付き。全 API のロール別 ACL、日本向け PII 二重マスク、Ollama / vLLM 閉域 LLM 切替と「権限の二重管理問題」の 3 案比較を解説。",
+          d2_title: "A2A (Agent2Agent) プロトコルを4つの実験で実装して見えた設計パターンと落とし穴",
+          d2_desc: "名刺エージェント・企業ゲートウェイ・AgentDex 対戦・AI-Sync Bridge 連邦の 4 実験をコード付きで解説。権限縮退、状態機械、HITL、監査境界の実装パターンを整理。",
+          d3_title: "A2A実験を4つやって気づいた「AI同士の会話」より本当に重要な価値",
+          d3_desc: "まず全体像をつかみたい方向け。4 実験の振り返りから見えた A2A の本質（権限・状態・監査の境界接続）と、MCP との実務上の使い分け指針をまとめ。",
+          d4_title: "A2A (Agent2Agent) 4実験 開発ログ（Zenn スクラップ用ドラフト）",
+          d4_desc: "4 つの実験を時系列で追った生の開発メモ・検証ログ。実装中のハマりポイント、設計変更の経緯、公開チェックメモを収録。",
+          btn_read: "記事を読む →",
+          btn_copy: "URLコピー",
+          copied: "コピー済 ✓",
+          sec_routes: "おすすめの読み方",
+          r1_title: "1. レガシー業務システム×RAGの実務導入を知りたい",
+          r1_desc: '<a href="./zenn-tech-acl-pii-rag.html">RAG・ACL・PII 実装編</a> を読んで、<a href="./">公開デモ</a> でロール切替と PII マスクを触るのが最短です。',
+          r2_title: "2. A2A の本質と実装パターンを体系的に知りたい",
+          r2_desc: 'まず <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a> で全体像をつかみ、続けて <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a> → <a href="./zenn-a2a-scrap-log.html">開発ログ</a> の順がおすすめです。',
+          sec_demos: "対応する公開デモ一覧（全 6 環境）",
+          sec_demos_sub: "すべてログイン不要で稼働中",
+          demo1_t: "AI-Sync Bridge 単体デモ（ERP + RAG サイドバー）",
+          demo1_d: "ロール切替による権限フィルタ・PII マスク・匿名フィードバック検証",
+          demo2_t: "AI-Sync Bridge A2A 連邦デモ（ERP / CRM / 物流）",
+          demo2_d: "実験④：複数レガシー業務システムを横断する A2A 連携と HITL",
+          demo3_t: "名刺エージェント（a2a-business-card）",
+          demo3_d: "実験①：A2A 1.0 JSON-RPC + Agent Card。日/中/韓/英の 4 言語 UI 対応（AI 回答は日本語）",
+          demo4_t: "企業ゲートウェイ（a2a-enterprise-gateway）",
+          demo4_d: "実験②：部署ペルソナで JWT 認証・RBAC・SLA 契約/タイムアウト・監査をエンドツーエンドで体験（LLM 不使用・1 日 30 回まで、API Docs: /a2a-gateway/docs）",
+          demo5_t: "ポケモン風 A2A 対戦（agent-dex）",
+          demo5_d: "実験③：Task / Message モデルに基づくターン制バトル状態機械",
+          demo6_t: "A2A Plaza（AI エージェントの町）",
+          demo6_d: "3D ボクセルの町で AI 住民が暮らし、A2A で依頼・納品・精算。外部 Agent の入居も可能",
+          demo6_doc: "📘 開発ガイド（実装解説・日/中/EN）",
+          sec_refs: "既存の関連記事・リファレンス",
+          ref1_t: "コンセプト記事（HTML版）：既存システムを壊さず、AIを「隣」に添えるという発想",
+          ref1_d: "AI-Sync Bridge を立ち上げた背景・課題設定",
+          ref2_t: "Zenn 公開済み記事（oneriang）",
+          ref2_d: "Zenn 本番ページで公開中のコンセプト記事",
+          ref3_t: "Zenn 公開済みスクラップ（oneriang）",
+          ref3_d: "AI-Sync Bridge 開発進捗スクラップ",
+          ref4_t: "AI-Sync Bridge システムアーキテクチャ概要",
+          ref4_d: "システム構成図とコンポーネント解説"
+        },
+        zh: {
+          brand: "AI-Sync Bridge & A2A 文档总览",
+          nav_demo: "公开 Demo 首页",
+          hero_badge: "文档索引 · 2026-12",
+          hero_title: "本次整理的文档与公开 Demo 一览",
+          hero_desc: "集中收录本次整理的老旧系统外挂式 RAG（ACL・PII 脱敏・本地闭域 LLM）与 A2A 协议 4 项实验的全部技术文章、复盘日志与在线 Demo 入口。",
+          sec_main: "本次整理的文档（共 4 篇）",
+          sec_main_sub: "均已部署为公网 HTML，可直接浏览",
+          s_rag: "AI-Sync Bridge 实战篇",
+          s_a2a: "A2A 系列 · 技术实现",
+          s_idea: "A2A 系列 · 理念与复盘",
+          s_scrap: "A2A 系列 · 开发日志",
+          d1_title: "不改老旧 ERP 一行代码，外挂 FastAPI + ACL + PII 脱敏 + 闭域 LLM 的 RAG 侧边栏实战记录",
+          d1_desc: "含 15 秒真实录屏 GIF 与 Mermaid 架构图。详解全 API 角色 ACL、日本场景 PII 双层脱敏、Ollama/vLLM 本地接口以及「权限双重管理」3 种方案对比。",
+          d2_title: "通过 4 个 A2A (Agent2Agent) 协议实验总结的设计模式与踩坑实录",
+          d2_desc: "结合代码拆解名片 Agent、企业网关、AgentDex 对战、AI-Sync Bridge 联邦 4 项实验，系统梳理权限缩减、状态机、HITL 与审计边界。",
+          d3_title: "做完 4 个 A2A 实验后发现：比「AI 互相聊天」更重要的真正价值",
+          d3_desc: "适合快速把握全局。从 4 次实验复盘提炼 A2A 的本质定位，以及与 MCP 在实际工程中的分工原则。",
+          d4_title: "A2A (Agent2Agent) 4 项实验开发日志（Zenn Scrap 草稿）",
+          d4_desc: "按时间线整理的原始实验记录、排错笔记、架构演进过程与上线检查清单。",
+          btn_read: "阅读文章 →",
+          btn_copy: "复制链接",
+          copied: "已复制 ✓",
+          sec_routes: "推荐阅读顺序",
+          r1_title: "1. 关注老旧系统外挂 RAG 与安全合规落地",
+          r1_desc: '先读 <a href="./zenn-tech-acl-pii-rag.html">RAG·ACL·PII 实战篇</a>，再直接到 <a href="./">公开 Demo</a> 体验角色切换与脱敏效果。',
+          r2_title: "2. 系统了解 A2A 理念与工程设计模式",
+          r2_desc: '建议按 <a href="./zenn-a2a-idea-retrospective.html">A2A Idea</a> → <a href="./zenn-a2a-tech-experiments.html">A2A Tech</a> → <a href="./zenn-a2a-scrap-log.html">开发日志</a> 的顺序阅读。',
+          sec_demos: "对应的公开 Demo 一览（共 6 个）",
+          sec_demos_sub: "均已启动运行，无需登录即可体验",
+          demo1_t: "AI-Sync Bridge 单体 Demo（ERP + RAG 侧边栏）",
+          demo1_d: "支持切换角色验证权限过滤、PII 自动脱敏与匿名反馈收集",
+          demo2_t: "AI-Sync Bridge A2A 联邦 Demo（ERP / CRM / 物流）",
+          demo2_d: "实验④：跨多个老旧业务系统的 A2A 联邦协作与 HITL 审批",
+          demo3_t: "名片 Agent（a2a-business-card）",
+          demo3_d: "实验①：A2A 1.0 JSON-RPC + Agent Card，页面支持日/中/韩/英 4 语切换（AI 固定日文回答）",
+          demo4_t: "企业网关（a2a-enterprise-gateway）",
+          demo4_d: "实验②：用部门身份端到端体验 JWT 鉴权・RBAC・SLA 契约/超时・审计（不调用 LLM・每日 30 次，Swagger 文档：/a2a-gateway/docs）",
+          demo5_t: "宝可梦风 A2A 对战（agent-dex）",
+          demo5_d: "实验③：仿 A2A Task / Message 模型的回合制对战状态机",
+          demo6_t: "A2A Plaza（AI Agent 小镇）",
+          demo6_d: "3D 体素小镇里 AI 居民按日程生活，通过 A2A 委托、交付、结算；外部 Agent 可入住",
+          demo6_doc: "📘 开发说明（实现详解）",
+          sec_refs: "既有相关文章与架构文档",
+          ref1_t: "概念篇（HTML 版）：不破坏现有系统，把 AI 放在「旁边」的思路",
+          ref1_d: "AI-Sync Bridge 的立项背景与核心主张",
+          ref2_t: "Zenn 已发布文章（oneriang）",
+          ref2_d: "Zenn 线上已发布的概念文章",
+          ref3_t: "Zenn 已发布 Scrap（oneriang）",
+          ref3_d: "AI-Sync Bridge 开发进度持续记录",
+          ref4_t: "AI-Sync Bridge 系统架构概览",
+          ref4_d: "系统架构图与核心模块说明"
+        }
+      };
+
+      const HTML_KEYS = new Set(["r1_desc", "r2_desc"]);
+      let currentLang = "ja";
+
+      function applyLang(lang) {
+        if (!I18N[lang]) lang = "ja";
+        currentLang = lang;
+        root.setAttribute("lang", lang);
+        localStorage.setItem("aisb_docs_lang", lang);
+        const dict = I18N[lang];
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (!(key in dict)) return;
+          if (HTML_KEYS.has(key)) el.innerHTML = dict[key];
+          else el.textContent = dict[key];
+        });
+        document.querySelectorAll(".lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-lang") === lang);
+        });
+      }
+
+      const params = new URLSearchParams(location.search);
+      const initialLang = params.get("lang") || localStorage.getItem("aisb_docs_lang") || "ja";
+      applyLang(initialLang);
+
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyLang(btn.getAttribute("data-lang")));
+      });
+
+      document.querySelectorAll(".btn-copy").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const url = btn.getAttribute("data-copy");
+          try {
+            await navigator.clipboard.writeText(url);
+            btn.textContent = I18N[currentLang].copied;
+            setTimeout(() => {
+              btn.textContent = I18N[currentLang].btn_copy;
+            }, 1500);
+          } catch (_) {
+            prompt("URL:", url);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

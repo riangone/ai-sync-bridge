@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>レガシーERPに1行も手を加えず、FastAPI + ACL + PIIマスク + 閉域LLM対応のRAGサイドバーを後付けした実装記録 | AI-Sync Bridge</title>
+  <meta name="description" content="既存システムを1行も改変せず、FastAPI全エンドポイントACL、日本向けPII二重マスク、Ollama/vLLM閉域LLM対応のRAGサイドバーを後付けした実装記録と15秒デモ。" />
+  <meta property="og:title" content="レガシーERPに1行も手を加えず、FastAPI + ACL + PIIマスク + 閉域LLM対応のRAGサイドバーを後付けした実装記録" />
+  <meta property="og:description" content="公開デモ・15秒操作GIF・全体アーキテクチャ図・実装コード解説。" />
+  <meta property="og:url" content="https://aisync.0101.click/zenn-tech-acl-pii-rag.html" />
+  <link rel="canonical" href="https://aisync.0101.click/zenn-tech-acl-pii-rag.html" />
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --accent: #3ea8ff;
+      --accent-dark: #0284c7;
+      --accent-soft: #f0f9ff;
+      --accent-border: #bae6fd;
+      --warm-soft: #fffbeb;
+      --warm-border: #fde68a;
+      --warm-text: #92400e;
+      --green-soft: #f0fdf4;
+      --green-border: #bbf7d0;
+      --green-text: #166534;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-soft: #0f172a;
+      --border: #334155;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #7dd3fc;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --accent-border: rgba(56, 189, 248, 0.35);
+      --warm-soft: rgba(245, 158, 11, 0.12);
+      --warm-border: rgba(245, 158, 11, 0.35);
+      --warm-text: #fcd34d;
+      --green-soft: rgba(34, 197, 94, 0.12);
+      --green-border: rgba(34, 197, 94, 0.35);
+      --green-text: #86efac;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --shadow: 0 2px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.85;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .btn-ghost {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent-dark); }
+
+    .container {
+      max-width: 920px;
+      margin: 28px auto 72px;
+      padding: 0 18px;
+    }
+
+    .article {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 36px 40px 44px;
+    }
+    @media (max-width: 680px) {
+      .article { padding: 24px 18px 32px; }
+    }
+
+    .hero-emoji { font-size: 44px; line-height: 1.1; margin-bottom: 10px; }
+    h1 {
+      font-size: 27px;
+      line-height: 1.4;
+      margin: 0 0 14px;
+      letter-spacing: -0.01em;
+    }
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .topic {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 11px;
+    }
+
+    /* Quick Demo CTA Banner (Screen 1) */
+    .cta-box {
+      background: linear-gradient(135deg, var(--accent-soft), var(--surface-soft));
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin: 20px 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .cta-box p { margin: 4px 0 0; font-size: 14px; color: var(--text-muted); }
+    .cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--accent-dark);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+
+    /* Callout message */
+    .message-box {
+      background: var(--warm-soft);
+      border: 1px solid var(--warm-border);
+      color: var(--warm-text);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 18px 0 22px;
+      font-size: 14.5px;
+    }
+
+    /* GIF showcase (Screen 1-2) */
+    .gif-card {
+      margin: 22px 0 28px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #0f172a;
+      box-shadow: var(--shadow);
+    }
+    .gif-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      border-bottom: 1px solid #334155;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .gif-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .gif-caption {
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #1e293b;
+      border-top: 1px solid #334155;
+    }
+
+    /* Mermaid box (Screen 2-3) */
+    .mermaid-wrap {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 14px;
+      margin: 18px 0 26px;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    h2 {
+      font-size: 21px;
+      margin: 38px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 {
+      font-size: 17px;
+      margin: 24px 0 10px;
+    }
+    p { margin: 12px 0; }
+    ul, ol { padding-left: 22px; margin: 12px 0; }
+    li { margin: 6px 0; }
+    a { color: var(--accent-dark); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 13.5px;
+      line-height: 1.65;
+      margin: 16px 0;
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+      display: block;
+      overflow-x: auto;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-soft);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* Interactive 1/2/3 poll at bottom */
+    .poll-box {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-top: 24px;
+    }
+    .poll-options {
+      display: grid;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .poll-btn {
+      text-align: left;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14.5px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .poll-btn:hover { border-color: var(--accent-dark); transform: translateY(-1px); }
+    .poll-btn.selected {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green-text);
+      font-weight: 700;
+    }
+    .poll-status {
+      font-size: 13.5px;
+      color: var(--green-text);
+      font-weight: 600;
+      min-height: 20px;
+    }
+
+    footer {
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="badge" href="https://aisync.0101.click/">🛡️ AI-Sync Bridge Tech Article</a>
+        <a class="btn-ghost" href="./docs.html">📚 ドキュメント一覧</a>
+        <a class="btn-ghost" href="https://aisync.0101.click/">公開デモへ</a>
+        <a class="btn-ghost" href="https://aisync.0101.click/zenn-concept.html">コンセプト記事</a>
+      </div>
+      <button class="btn-ghost" id="themeToggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="article">
+      <div class="hero-emoji">🛡️</div>
+      <h1>レガシーERPに1行も手を加えず、FastAPI + ACL + PIIマスク + 閉域LLM対応のRAGサイドバーを後付けした実装記録</h1>
+
+      <div class="topics">
+        <span class="topic">#llm</span>
+        <span class="topic">#rag</span>
+        <span class="topic">#fastapi</span>
+        <span class="topic">#生成ai</span>
+        <span class="topic">#個人開発</span>
+      </div>
+
+      <!-- Screen 1: 30-second Summary + Live Demo CTA -->
+      <section id="intro">
+        <h2>はじめに（30秒でわかる概要）</h2>
+        <p>
+          製造業や基幹業務の現場には、10年〜20年動き続けているレガシーシステム（ERP・販売管理・在庫管理）が数多く残っています。
+          「AIで検索・要約したいが、既存システムは改修できない。そもそも権限や個人情報（PII）の漏洩が怖くてクラウドLLMに渡せない」——この現場の制約を前提に、<strong>既存システムを1行も改変せず、読み取り専用で後付けする AI 連携基盤 <code>AI-Sync Bridge</code></strong> を個人開発しています。
+        </p>
+
+        <div class="cta-box">
+          <div>
+            <strong>🚀 公開デモ（製造業ERP・ロール切替対応）</strong>
+            <p>既存画面の横にサイドバーを重ね、ロール別ACLとPIIマスクをブラウザでそのまま体験できます。</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn-primary" href="https://aisync.0101.click/" target="_blank" rel="noopener noreferrer" data-track="zenn_tech_open_demo">公開デモを開く ↗</a>
+            <a class="btn-ghost" href="https://zenn.dev/oneriang/articles/ffdcac9d10521b" target="_blank" rel="noopener noreferrer">Zennコンセプト記事</a>
+          </div>
+        </div>
+
+        <div class="message-box">
+          💡 デモ画面では最初に「ロール（営業 / 経理 / 管理者など）」を選んで入れます。<strong>ロールによって AI が参照できるデータ範囲がどう変わるか</strong>をそのまま確認できます。
+        </div>
+
+        <!-- Screen 1-2: 15s Operation GIF -->
+        <div class="gif-card">
+          <div class="gif-card-header">
+            <span>🎬 15秒操作デモ（ロール切替 → 403越権ブロック → PII自動マスク）</span>
+            <a href="/assets/demo-acl-pii-15s.gif" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:none;">GIFを単体で開く ↗</a>
+          </div>
+          <img src="/assets/demo-acl-pii-15s.gif" alt="AI-Sync Bridge 15秒操作デモ：営業ロールの403越権ブロックと管理者ロールでのPII自動マスク" loading="eager" />
+          <div class="gif-caption">
+            ① 営業ロールで利益率＋連絡先を質問 → ② <code>ApiAclMiddleware</code> が <code>403 Forbidden</code> で遮断 → ③ 管理者ロールへ切替後、<code>[EMAIL]</code>・<code>[PHONE]</code>・<code>[MYNUMBER]</code> を送信前に自動マスク
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 2-3: Mermaid Architecture Diagram -->
+      <section id="architecture">
+        <h2>全体アーキテクチャ</h2>
+        <p>
+          既存システム（DB / API / CSV出力）には一切書き込みを行わず、読み取り専用の Connector 経由で差分同期します。検索・回答の直前に <strong>API レベルの ACL</strong> と <strong>ドキュメントレベルの ACL</strong> を通し、LLM への送信前・応答返却前に <strong>PII（個人情報）マスク</strong> を挟む構成です。
+        </p>
+
+        <div class="mermaid-wrap">
+          <pre class="mermaid">
+flowchart LR
+    Legacy["既存レガシーシステム<br/>(DB / API / CSV)"] -->|読み取り専用| Conn["Connector + SyncEngine<br/>(行ハッシュ差分同期)"]
+    Conn --> Store["BridgeStore<br/>(文書・ベクトル)"]
+
+    User["利用者<br/>(既存画面 + サイドバー / Chrome拡張)"] -->|ロール / API Key| ACL["ApiAclMiddleware<br/>(全APIエンドポイント権限検証)"]
+    ACL --> Ret["Retriever + Document ACL<br/>(権限フィルタ後にBM25+Vector)"]
+    Ret --> Store
+    Ret --> PII_Out["PII Redactor (送信前)<br/>メール/電話/マイナンバー/クレカ"]
+    PII_Out --> LLM["LLM Provider<br/>OpenAI / Gemini /<br/>Local Ollama・vLLM (閉域)"]
+    LLM --> PII_In["PII Redactor (応答)<br/>出力ガード"]
+    PII_In --> Audit["AuditLog<br/>(ハッシュチェーン監査ログ)"]
+    Audit --> User
+          </pre>
+        </div>
+
+        <p>この記事では、PoC から「企業の本番環境・情シス審査に耐える最小構成」へ近づけるために実装した、以下の <strong>3つのセキュリティ・閉域対応</strong> の中身をコードベースで共有します。</p>
+        <ol>
+          <li><strong>FastAPI ミドルウェアによる全エンドポイント ACL 強制</strong></li>
+          <li><strong>日本向け PII 自動マスク（LLM 送信前 + 応答返却前の二重防御）</strong></li>
+          <li><strong>完全閉域網向けのローカル LLM（Ollama / vLLM）互換プロバイダ</strong></li>
+        </ol>
+      </section>
+
+      <!-- Section 1 -->
+      <section id="acl">
+        <h2>1. 全 API エンドポイントへの ACL 強制（FastAPI Middleware）</h2>
+        <p>
+          当初のデモ版では、フロントエンド（サイドバー）側でロールに応じてパネルを出し分けていましたが、本番環境では「UI で隠すだけ」では監査を通りません。
+          そこで <code>ai-api-server/app/services/api_acl.py</code> に <code>ApiAclMiddleware</code> を実装し、<code>/api/*</code> 配下の全リクエストを API ゲートウェイ層で一律検証するようにしました。
+        </p>
+
+        <h3>認証方式（2モード切替）</h3>
+        <ul>
+          <li><code>trusted_header</code>: 社内の認証プロキシ（Nginx / Envoy / Entra ID 連携等）が付与した <code>X-AISB-User</code> / <code>X-AISB-Roles</code> ヘッダを信頼するモード</li>
+          <li><code>api_key</code>: <code>X-AISB-Key</code> または <code>Authorization: Bearer</code> で API キーをロールへマッピングするモード</li>
+        </ul>
+
+        <h3>ルート単位のロール制限例</h3>
+        <pre><code># ai-api-server/app/services/api_acl.py (抜粋)
+DEFAULT_ROUTE_ROLES: dict[str, frozenset[str]] = {
+    "/api/profit-report": frozenset({"admin", ADMIN_ROLE, "manager", "finance", "accounting"}),
+    "/api/ar-ap":         frozenset({"admin", ADMIN_ROLE, "manager", "finance", "accounting"}),
+    "/api/orders":        frozenset({"admin", ADMIN_ROLE, "manager", "sales", "support"}),
+    "/api/customers":     frozenset({"admin", ADMIN_ROLE, "manager", "sales", "support"}),
+}</code></pre>
+        <ul>
+          <li>匿名アクセスは <code>401 Unauthorized</code>、ロール不足は <code>403 Forbidden</code> を返します。</li>
+          <li>ヘルスチェック <code>/api/health</code>、匿名フィードバック投稿用 <code>/api/feedback</code>（集計 <code>/api/feedback/summary</code> は <code>admin</code> 必須）、および独自にドキュメント単位の細粒度 ACL を持つ <code>/api/bridge/*</code> のみバイパスし、それ以外の業務 API はすべてミドルウェアでガードします。</li>
+        </ul>
+
+        <h3>環境変数での有効化（後方互換）</h3>
+        <p>公開デモを壊さないようデフォルトは <code>false</code> にし、本番・検証環境では環境変数で切り替えます。</p>
+        <pre><code>AISB_API_ACL_ENABLED=true
+AISB_API_ACL_MODE=api_key
+AISB_API_ACL_KEYS="key_sales:tanaka:sales;key_admin:sato:admin"</code></pre>
+      </section>
+
+      <!-- Section 2 -->
+      <section id="pii">
+        <h2>2. 日本の業務データ向け PII マスク（送信前＋応答前の二層）</h2>
+        <p>
+          「クラウド LLM を使う場合、顧客の電話番号やマイナンバーがプロンプトに混ざって外部送信されるのが一番怖い」という声は現場で非常に強いです。
+          <code>ai-api-server/app/services/pii_redactor.py</code> では、正規表現と検証ロジックを組み合わせて以下の PII を自動マスクします。
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>対象</th>
+              <th>マスク後</th>
+              <th>誤検知防止の工夫</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>メールアドレス</td>
+              <td><code>[EMAIL]</code></td>
+              <td>標準的なメール形式に限定</td>
+            </tr>
+            <tr>
+              <td>日本の電話番号</td>
+              <td><code>[PHONE]</code></td>
+              <td>携帯(<code>070/080/090</code>)・固定電話・フリーダイヤル(<code>0120/0800</code>)を対象とし、金額や伝票番号を除外</td>
+            </tr>
+            <tr>
+              <td>マイナンバー (12桁)</td>
+              <td><code>[MYNUMBER]</code></td>
+              <td>単なる12桁の数字（JANコードや口座番号等）を誤爆しないよう、周辺文脈キーワードがある場合のみマスク</td>
+            </tr>
+            <tr>
+              <td>クレジットカード番号</td>
+              <td><code>[CREDIT_CARD]</code></td>
+              <td>桁数だけでなく <strong>Luhn アルゴリズム</strong> で妥当性チェックを通過したもののみマスク</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>二重の差し込みポイント</h3>
+        <ol>
+          <li><strong>LLM 送信前（Outbound）</strong>: <code>AISB_PII_REDACT_OUTBOUND=true</code>（既定 <code>false</code>）を有効にすると、<code>ai_client.py</code> 内の <code>OpenAIProvider</code> / <code>GeminiProvider</code> / <code>LocalOpenAICompatProvider</code> が LLM へリクエストを投げる直前に <code>redact_pii()</code> を実行。</li>
+          <li><strong>応答返却前（Output Guard）</strong>: <code>ai_guard.py</code> の <code>redact_output()</code> で最終回答にもマスクを通過させる（<code>AISB_PII_REDACT_OUTPUT=true</code>、既定で有効）。</li>
+        </ol>
+        <p>これにより、「万が一 RAG の参照文書に個人情報が混入していても、LLM に送られる前に <code>[PHONE]</code> や <code>[MYNUMBER]</code> に置換される」状態を強制できます。</p>
+      </section>
+
+      <!-- Section 3 -->
+      <section id="local-llm">
+        <h2>3. 完全閉域網向け：ローカル LLM（Ollama / vLLM）互換インターフェース</h2>
+        <p>
+          日本のエンタープライズや官公庁・製造業の現場では、「そもそもインターネットへ一切出せない（閉域網・オンプレミス）」という要件が珍しくありません。
+          そこで <code>ai_client.py</code> に OpenAI 互換 API を叩く <code>LocalOpenAICompatProvider</code> を追加しました。Ollama や vLLM、LM Studio などを社内 GPU サーバーで立てれば、環境変数を変えるだけで完全閉域構成へ移行できます。
+        </p>
+
+        <pre><code># local-llm のほか ollama / vllm / openai-compatible も指定可能
+AISB_AI_PROVIDER=local-llm
+AISB_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434/v1
+AISB_LOCAL_LLM_MODEL=qwen2.5:14b
+# 閉域内でも安全のため送信前PIIマスクを有効化可能
+AISB_PII_REDACT_OUTBOUND=true</code></pre>
+        <p style="font-size:14px;color:var(--text-muted);">
+          ※現在公開中のデモサーバーは安価な VPS 上のため、本番デモでは外部 API / Mock を使用していますが、プロバイダ層は閉域 LLM へそのまま差し替え可能な設計にしています。
+        </p>
+      </section>
+
+      <!-- Section 4 -->
+      <section id="dual-acl">
+        <h2>今いちばん悩んでいる設計課題：「権限の二重管理問題」</h2>
+        <p>
+          実装を進めていて、最大の現実的ボトルネックだと感じているのが <strong>「既存システム側と AI-Sync Bridge 側の権限同期ズレ」</strong> です。
+          例えば、既存 ERP 側で人事異動によりロールが変更された直後に、Bridge 側の ACL 設定が古いまま残っていると、一時的に閲覧権限がズレてしまいます。
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>案</th>
+              <th>仕組み</th>
+              <th>メリット</th>
+              <th>デメリット</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>A. DB View / 権限テーブル委任</strong></td>
+              <td>既存 DB の権限テーブルを定期同期し、Bridge 側の ACL へ自動反映</td>
+              <td>既存システムの改修ゼロ。同期ズレは数分〜数時間以内に収まる</td>
+              <td>リアルタイムではない。既存 DB の権限構造が複雑だと解析コストが高い</td>
+            </tr>
+            <tr>
+              <td><strong>B. 認証プロキシ統合 (Trusted Header)</strong></td>
+              <td>社内 SSO / リバースプロキシが付与する最新ロールをそのまま信頼</td>
+              <td>二重管理が発生しない。即時反映</td>
+              <td>既存システム自体が古い独自認証の場合、プロキシを挟めないことがある</td>
+            </tr>
+            <tr>
+              <td><strong>C. 問い合わせ時ライブ照会</strong></td>
+              <td>RAG 検索のたびに既存システムの権限 API へ問い合わせる</td>
+              <td>常に最新かつ正確</td>
+              <td>レガシー側に負荷がかかる。API がないシステムには使えない</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Section 5: Interactive Poll -->
+      <section id="question">
+        <h2>現場のエンジニア・情シスの方に質問です</h2>
+        <p>
+          もし皆さんの現場のレガシーシステムに、こうした「読み取り専用の AI サイドバー」を後付けするとしたら、<strong>情シスやセキュリティ監査の承認が最も通りやすいのはどれでしょうか？</strong>
+        </p>
+
+        <div class="poll-box">
+          <strong>👇 ワンクリックで投票（匿名・登録不要）</strong>
+          <div class="poll-options">
+            <button class="poll-btn" type="button" data-choice="1_db_view_sync">1. <strong>A案（既存 DB の権限テーブル同期）</strong> で十分（リアルタイム性は不要）</button>
+            <button class="poll-btn" type="button" data-choice="2_sso_trusted_header">2. <strong>B案（SSO / 認証プロキシ経由のロール連携）</strong> でないと通らない</button>
+            <button class="poll-btn" type="button" data-choice="3_local_llm_coarse_acl">3. <strong>そもそも閉域 LLM + PII マスクがあれば、部署単位の粗い ACL でも PoC は通る</strong></button>
+          </div>
+          <div class="poll-status" id="pollStatus"></div>
+        </div>
+      </section>
+
+      <footer>
+        <div>
+          公開デモ: <a href="https://aisync.0101.click/" target="_blank" rel="noopener">https://aisync.0101.click/</a>
+        </div>
+        <div>
+          開発ログ: <a href="https://zenn.dev/oneriang/scraps/6a5bcf884a07dd" target="_blank" rel="noopener">Zenn Scrap</a>
+        </div>
+      </footer>
+    </article>
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose" });
+  </script>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const toggle = document.getElementById("themeToggle");
+      const saved = localStorage.getItem("aisb_theme");
+      if (saved === "dark") {
+        root.setAttribute("data-theme", "dark");
+        toggle.textContent = "☀️ ライトモード";
+      }
+      toggle.addEventListener("click", () => {
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("aisb_theme", next);
+        toggle.textContent = next === "dark" ? "☀️ ライトモード" : "🌙 ダークモード";
+      });
+
+      const API_ENDPOINT = "https://aisync-api.0101.click/api/feedback";
+      function sendEvent(payload) {
+        try {
+          const body = JSON.stringify(payload);
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(API_ENDPOINT, new Blob([body], { type: "application/json" }));
+          } else {
+            fetch(API_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true });
+          }
+        } catch (_) {}
+      }
+
+      document.querySelectorAll("[data-track]").forEach((el) => {
+        el.addEventListener("click", () => {
+          sendEvent({ event_type: "click", target: el.getAttribute("data-track"), page: location.pathname });
+        });
+      });
+
+      const statusEl = document.getElementById("pollStatus");
+      document.querySelectorAll(".poll-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".poll-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          const choice = btn.getAttribute("data-choice");
+          sendEvent({
+            event_type: "feedback",
+            target: "zenn_tech_acl_poll",
+            choice: choice,
+            page: location.pathname,
+          });
+          statusEl.textContent = "✅ ご回答ありがとうございます！次の実装方針の参考にします。";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

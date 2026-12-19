@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Sync Bridge 设计思路与架构文档</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --code-bg: #f1f5f9;
+      --code-text: #be185d;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --sidebar-w: 270px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.35);
+      --code-bg: #1e293b;
+      --code-text: #f472b6;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      font-size: 15.5px;
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Language switching */
+    html[data-lang="zh"] .l-ja,
+    html[data-lang="ja"] .l-zh {
+      display: none !important;
+    }
+
+    html[lang="ja"] body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    }
+
+    .toc-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 10px 8px;
+    }
+
+    .toc {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin: 2px 0;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      transition: all 0.15s;
+    }
+
+    .toc a:hover {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    .toc a.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .toc .toc-sub {
+      padding-left: 22px;
+      font-size: 12.5px;
+    }
+
+    /* Main Content */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 36px 40px 80px;
+      max-width: calc(var(--sidebar-w) + 980px);
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 32px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 20px;
+    }
+
+    h2 {
+      margin: 0 0 16px;
+      font-size: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 16.5px;
+      color: var(--text);
+      scroll-margin-top: 20px;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* Principle Cards */
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .card p, .card ul {
+      font-size: 13.8px;
+      color: var(--text-muted);
+      margin-bottom: 0;
+    }
+
+    .card ul {
+      padding-left: 18px;
+    }
+
+    /* Diagram */
+    .diagram-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      overflow-x: auto;
+      margin: 14px 0 20px;
+    }
+
+    [data-theme="dark"] .diagram-box {
+      background: #0f172a;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Callout */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 14px 16px;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      margin: 14px 0;
+      font-size: 14.5px;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .status-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      background: var(--surface-alt);
+    }
+
+    .status-box.ok {
+      border-top: 3px solid #16a34a;
+    }
+
+    .status-box.todo {
+      border-top: 3px solid #d97706;
+    }
+
+    .status-box h4 {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+    }
+
+    .status-box ul {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      margin-top: 28px;
+    }
+
+    @media (max-width: 920px) {
+      .sidebar {
+        position: static;
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 16px 20px;
+      }
+      .layout {
+        flex-direction: column;
+      }
+      .main {
+        margin-left: 0;
+        padding: 20px 16px 60px;
+      }
+      section, .hero {
+        padding: 20px;
+      }
+    }
+
+    @media print {
+      .sidebar, .theme-btn, .btn-group {
+        display: none !important;
+      }
+      .main {
+        margin-left: 0;
+        padding: 0;
+        max-width: 100%;
+      }
+      section, .hero {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div>
+          <span class="brand-title">AI-Sync Bridge</span>
+          <span class="brand-sub l-zh">设计思路与架构文档</span>
+          <span class="brand-sub l-ja">設計思想とアーキテクチャ</span>
+        </div>
+        <div class="btn-group">
+          <button class="theme-btn" id="langToggle" title="切换语言 / 言語切替">日本語</button>
+          <button class="theme-btn" id="themeToggle" title="Light / Dark">🌙</button>
+        </div>
+      </div>
+      <div class="toc-label l-zh">目录导航</div>
+      <div class="toc-label l-ja">目次</div>
+      <ul class="toc l-zh" id="toc">
+        <li><a href="#sec-1">1. 项目定位与核心设计哲学</a></li>
+        <li><a href="#sec-2">2. 整体系统架构</a></li>
+        <li><a href="#sec-3">3. Legacy-to-AI Bridge 引擎</a></li>
+        <li><a class="toc-sub" href="#sec-3-1">3.1 声明式配置 (bridge.yaml)</a></li>
+        <li><a class="toc-sub" href="#sec-3-2">3.2 只读连接器</a></li>
+        <li><a class="toc-sub" href="#sec-3-3">3.3 增量同步引擎</a></li>
+        <li><a class="toc-sub" href="#sec-3-4">3.4 访问控制模型 (ACL)</a></li>
+        <li><a class="toc-sub" href="#sec-3-5">3.5 混合检索与召回保障</a></li>
+        <li><a class="toc-sub" href="#sec-3-6">3.6 权限内受控生成</a></li>
+        <li><a class="toc-sub" href="#sec-3-7">3.7 防篡改审计链</a></li>
+        <li><a href="#sec-4">4. 前端无侵入集成架构</a></li>
+        <li><a href="#sec-5">5. AI 服务抽象与安全防线</a></li>
+        <li><a href="#sec-6">6. 模块化边界与多实例部署</a></li>
+        <li><a href="#sec-7">7. 当前实现状态与演进边界</a></li>
+      </ul>
+      <ul class="toc l-ja" id="toc-ja">
+        <li><a href="#ja-sec-1">1. プロダクトの位置付けと設計思想</a></li>
+        <li><a href="#ja-sec-2">2. 全体システムアーキテクチャ</a></li>
+        <li><a href="#ja-sec-3">3. Legacy-to-AI Bridge エンジン</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-1">3.1 宣言的設定 (bridge.yaml)</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-2">3.2 読み取り専用コネクタ</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-3">3.3 差分同期エンジン</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-4">3.4 アクセス制御モデル (ACL)</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-5">3.5 ハイブリッド検索と再現率保証</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-6">3.6 権限内に限定した回答生成</a></li>
+        <li><a class="toc-sub" href="#ja-sec-3-7">3.7 改ざん検知監査チェーン</a></li>
+        <li><a href="#ja-sec-4">4. 非侵襲フロントエンド統合</a></li>
+        <li><a href="#ja-sec-5">5. AI サービス抽象化とセキュリティ</a></li>
+        <li><a href="#ja-sec-6">6. モジュール境界とマルチインスタンス</a></li>
+        <li><a href="#ja-sec-7">7. 実装状況と今後の課題</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+     <div class="l-zh" lang="zh-CN">
+      <header class="hero">
+        <div class="badge-row">
+          <span class="badge">Legacy-to-AI Bridge</span>
+          <span class="badge">ACL-First RAG</span>
+          <span class="badge">Zero-Invasive</span>
+          <span class="badge">SHA-256 Audit Chain</span>
+        </div>
+        <h1>AI-Sync Bridge 设计思路与架构文档</h1>
+        <p class="lead">
+          本文档基于最新代码库整理，系统阐述 <strong>AI-Sync Bridge</strong> 的核心设计哲学、整体架构、关键子系统实现思路以及安全与工程边界。
+        </p>
+      </header>
+
+      <!-- Section 1 -->
+      <section id="sec-1">
+        <h2><span class="sec-num">1</span>项目定位与核心设计哲学</h2>
+        <p>
+          <strong>AI-Sync Bridge</strong> 是一个面向存量/遗留业务系统（Legacy Systems）的 AI 接入与检索增强（RAG）中间件平台。其核心目标是在<strong>不改造原业务系统代码与数据库结构</strong>的前提下，将分散在 API、数据库和批处理文件中的业务数据安全地同步至 AI 侧，并严格在用户权限范围内提供混合检索、受控问答与可审计追踪能力。
+        </p>
+        <div class="grid-cards">
+          <div class="card">
+            <div class="card-title">1. 零侵入接入（Non-Invasive）</div>
+            <ul>
+              <li>数据侧：仅通过只读连接（HTTP 列表 API、只读 SQL SELECT、定长/CSV 文件）获取数据。</li>
+              <li>界面侧：通过 Starlette HTML 注入中间件（<code>aisb_embed</code>）或 Chrome 扩展挂载侧边栏，原页面零修改。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">2. 权限优先、默认拒绝（ACL-First）</div>
+            <ul>
+              <li>以调用主体（<code>Principal</code>）为前提，强制执行 <code>tenant</code> / <code>roles</code> / <code>depts</code> 三维校验。</li>
+              <li>权限过滤必须在提交给 LLM 之前完成，绝不依赖 LLM 过滤敏感信息。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">3. 声明式配置与业种解耦</div>
+            <ul>
+              <li>核心引擎不含行业硬编码，数据源、字段映射、ACL 与角色视图全由 <code>bridge.yaml</code> 声明。</li>
+              <li>路由层通过 <code>app/domains.py</code> 明确区分 <code>CORE_ROUTERS</code> 与 <code>DOMAIN_ROUTERS</code>。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">4. Fail-Loud 与纵深安全防御</div>
+            <ul>
+              <li>AI 异常统一抛出 <code>AIProviderError</code> 并返回 HTTP <code>502</code>，杜绝错误文本伪装成正常回答。</li>
+              <li>构建“沙箱禁用工具 + 工具白名单 + 系统护栏提示词 + 输出正则脱敏”多层防线。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">5. 全链路可审计（Tamper-Evident）</div>
+            <ul>
+              <li>数据同步、权限检索、AI 回答均以 SHA-256 哈希链写入追加式审计日志，任何篡改或删除均可被 <code>verify()</code> 检出。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2 -->
+      <section id="sec-2">
+        <h2><span class="sec-num">2</span>整体系统架构</h2>
+        <div class="diagram-box">
+          <div class="mermaid" data-diagram="zh">
+flowchart LR
+    subgraph Legacy["存量业务系统 (零改造)"]
+        API["只读 HTTP API"]
+        DB["遗留 DB (SQLite / ODBC)"]
+        File["批处理导出文件 (CP932/CSV)"]
+        UI["遗留 Web 页面"]
+    end
+
+    subgraph Embed["前端无侵入挂载层"]
+        MW["AisbEmbedMiddleware\n(packages/aisb-core)"]
+        EXT["Chrome Extension\n(chrome-extension)"]
+        UI -.->|动态注入 script| MW
+        UI -.->|Content Script| EXT
+    end
+
+    subgraph Server["AI API Server (FastAPI - ai-api-server)"]
+        direction TB
+        Guard["请求限流 / Body 限制 / 运维鉴权"]
+        subgraph Bridge["Legacy-to-AI Bridge (app/bridge)"]
+            Conn["Connectors\n(http_list / sql / file)"]
+            Sync["SyncEngine\n(行级哈希增量同步)"]
+            Store["BridgeStore\n(SQLite: 文档/向量/游标)"]
+            ACL["PrincipalResolver & ACL"]
+            Ret["Retriever\n(ACL前置 + BM25/向量 RRF)"]
+            Ans["GroundedAnswerer\n(受控RAG + 会话隔离)"]
+            Audit["AuditLog\n(SHA-256 哈希链)"]
+        end
+        AI["AI Client & AI Guard\n(多Provider抽象 + 安全脱敏)"]
+    end
+
+    API & DB & File -->|只读拉取| Conn
+    Conn --> Sync
+    Sync --> Store
+    Sync --> Audit
+    MW & EXT -->|REST API| Guard
+    Guard --> ACL
+    ACL --> Ret
+    Store --> Ret
+    Ret -->|仅权限内文档| Ans
+    Ret --> Audit
+    Ans --> AI
+    Ans --> Audit
+          </div>
+        </div>
+
+        <h3>核心目录职责</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>路径</th>
+                <th>职责说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ai-api-server/app/bridge/</code></td>
+                <td>核心桥接引擎：连接器、增量同步、ACL、混合检索、受控 RAG、防篡改审计链</td>
+              </tr>
+              <tr>
+                <td><code>ai-api-server/app/services/</code></td>
+                <td>AI Provider 抽象、安全护栏（<code>ai_guard</code>）、向量索引抽象、限流及业务服务</td>
+              </tr>
+              <tr>
+                <td><code>ai-api-server/app/routers/</code></td>
+                <td>FastAPI 路由层，由 <code>app/domains.py</code> 按核心/行业域注册</td>
+              </tr>
+              <tr>
+                <td><code>packages/aisb-core/</code></td>
+                <td>嵌入式侧边栏中间件（<code>aisb_embed</code>）及前后端共享静态资源</td>
+              </tr>
+              <tr>
+                <td><code>chrome-extension/</code></td>
+                <td>Chrome 扩展形态的侧边栏（与 <code>aisb-core</code> 共享原生 JS 模块结构）</td>
+              </tr>
+              <tr>
+                <td><code>demo-legacy-system/</code></td>
+                <td>制造业 ERP 模拟遗留系统（含 <code>aisb_profile/bridge.yaml</code> 与 <code>demo_roles.py</code>）</td>
+              </tr>
+              <tr>
+                <td><code>ops/</code></td>
+                <td>运维脚本与 OpenCode 沙箱配置（<code>aisync-opencode.json</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3 -->
+      <section id="sec-3">
+        <h2><span class="sec-num">3</span>核心引擎：Legacy-to-AI Bridge (<code>app/bridge/</code>)</h2>
+
+        <h3 id="sec-3-1">3.1 声明式配置 (<code>bridge.yaml</code>)</h3>
+        <p>每个接入目标通过一份 YAML（参考 <code>demo-legacy-system/aisb_profile/bridge.yaml</code>）定义：</p>
+        <ul>
+          <li><code>auth</code>：认证模式（<code>api_key</code> / <code>trusted_header</code> / <code>none</code>）及密钥与主体映射。</li>
+          <li><code>sources</code>：数据源列表，声明每个实体的主键（<code>pk</code>）、标题（<code>title</code>）、检索文本字段（<code>text</code>）以及行级/表级 <code>acl</code>（支持 <code>$Department</code> 等动态字段绑定）。</li>
+          <li><code>audit</code> / <code>answer</code> / <code>sync</code>：控制是否落盘明文问答、默认 <code>top_k</code> 及定时同步间隔。</li>
+        </ul>
+
+        <h3 id="sec-3-2">3.2 只读连接器 (<code>connectors/</code>)</h3>
+        <p>抽象统一 <code>Connector</code> 接口，提供三种低侵入接入方式：</p>
+        <ul>
+          <li><code>http_list</code>：调用现有只读列表接口。</li>
+          <li><code>sql</code>：通过只读查询（SQLite / ODBC）直接 <code>SELECT</code>。</li>
+          <li><code>file</code>：解析夜间批处理导出的定长文本（支持 <code>cp932</code> 与字节偏移）或结构化文件。</li>
+        </ul>
+
+        <h3 id="sec-3-3">3.3 增量同步引擎 (<code>sync_engine.py</code>)</h3>
+        <p><code>SyncEngine</code> 保证了同步的幂等性、低成本与事务一致性：</p>
+        <ul>
+          <li><strong>行级内容哈希（Content Hash）</strong>：对 <code>title + body + acl</code> 计算内容哈希。若内容哈希与 <code>embedder_id</code> 均未变化，则直接跳过，避免重复调用 Embedding API。</li>
+          <li><strong>Spec 指纹校验（<code>SPEC_CURSOR_KEY</code>）</strong>：当 <code>bridge.yaml</code> 中的 ACL 或字段模板变更时，自动使旧游标失效并触发全量重读，防止残留旧权限数据。</li>
+          <li><strong>事务外计算嵌入</strong>：先在事务外批量完成异步 Embedding 调用，再开启单一数据库事务执行 <code>upsert_doc</code>、<code>delete_doc</code>、写入 <code>AuditLog</code> 并推进游标，避免 AI 网络耗时期间长时间持有 SQLite 写锁。</li>
+          <li><strong>快照删除策略</strong>：仅当连接器返回 <code>snapshot=True</code> 时，才将库中存在但本次未出现的文档标记删除，避免增量拉取误删历史数据。</li>
+          <li><strong>实体级故障隔离</strong>：单个实体同步异常仅记录在 <code>EntitySyncStats.error</code> 中，不中断其他实体的同步。</li>
+        </ul>
+
+        <h3 id="sec-3-4">3.4 访问控制模型 (<code>acl.py</code>)</h3>
+        <ul>
+          <li><strong>主体解析（<code>PrincipalResolver</code>）</strong>：支持 <code>api_key</code>（推荐，使用 <code>hmac.compare_digest</code> 恒定时间比对）、<code>trusted_header</code>（信任前置 SSO/网关注入的 <code>X-AISB-*</code> 头）和 <code>none</code>（匿名，仅可见无 ACL 限制的公开文档）。</li>
+          <li><strong>三维权限判定（<code>can_read</code>）</strong>：
+            <ol>
+              <li><code>tenant</code>：文档指定租户时，必须与主体租户严格相等（即使是 <code>bridge_admin</code> 也不可跨租户）。</li>
+              <li><code>roles</code>：文档指定角色列表时，主体角色必须至少命中一个。</li>
+              <li><code>depts</code>：文档指定部门列表时，主体部门必须至少命中一个（除非主体拥有 <code>dept:*</code> 通配角色）。</li>
+            </ol>
+          </li>
+        </ul>
+
+        <h3 id="sec-3-5">3.5 混合检索与召回保障 (<code>retriever.py</code>)</h3>
+        <ul>
+          <li><strong>ACL 前置过滤与双路径策略</strong>：
+            <ul>
+              <li>当主体可见文档数 <code>&lt;= exact_threshold</code>（默认 5000）时，直接对可见集合执行精确余弦计算（<code>exact-prefilter</code>），零漏检且零越权。</li>
+              <li>当可见文档数较大时，先通过向量后端（<code>sqlite-vec</code> / <code>ann</code> / <code>brute-force</code> 三层降级）过采样（<code>oversample</code>）召回候选，再进行 ACL 过滤；若过滤后不足 <code>top_k</code>，自动回退至精确扫描以保证召回率。</li>
+            </ul>
+          </li>
+          <li><strong>BM25 + 向量 RRF 融合</strong>：词法检索（<code>LexicalIndex</code>）同样仅在 ACL 允许的文档集合上计算统计量，随后通过倒数排名融合（RRF）合并向量与词法得分。</li>
+          <li><strong>相关性截断</strong>：通过 <code>min_matched_terms</code> 和 <code>min_score_ratio</code> 过滤噪声文档；若无有效命中，直接返回空集，避免无意义的 LLM 调用。</li>
+          <li><strong>嵌入模型切换自动追平</strong>：应用启动时（<code>app/main.py</code>）检测库中是否存在其他 <code>embedder_id</code> 的旧向量，若存在则在后台异步触发 <code>bridge.reembed_stale()</code>，防止新旧向量混用导致检索静默失效。</li>
+        </ul>
+
+        <h3 id="sec-3-6">3.6 权限内受控生成 (<code>answerer.py</code>)</h3>
+        <p><code>GroundedAnswerer</code> 强制执行五项不变量：</p>
+        <ol>
+          <li><strong>严格上下文边界</strong>：仅将 <code>Retriever</code> 返回的权限内文档封装在 <code>&lt;documents&gt;</code> 标签中传入，并对文档内的 <code>&lt;</code>、<code>&gt;</code> 进行全角转义（<code>_clean</code>），防止文档内容伪造闭合标签实施提示词注入。</li>
+          <li><strong>零文档短路</strong>：检索命中 0 篇时，直接返回定型提示语，不调用 LLM，杜绝模型凭空捏造。</li>
+          <li><strong>会话历史隔离（<code>_HistoryStore</code>）</strong>：采用内存 LRU 缓存，键为 <code>(tenant, user_id, session_id, client)</code>。匿名访问额外按客户端标识隔离，切换主体时不会发生历史记录串扰。</li>
+          <li><strong>引用编号校验</strong>：通过正则提取回答中的 <code>[n]</code>，自动剔除超出传入文档数量范围的幻觉引用。</li>
+          <li><strong>审计关联</strong>：每次回答均记录 <code>rag.answer</code>，并与对应的 <code>retrieval</code> 审计记录关联。</li>
+        </ol>
+
+        <h3 id="sec-3-7">3.7 防篡改审计链 (<code>audit.py</code>)</h3>
+        <ul>
+          <li>每条记录的 <code>hash = sha256(prev_hash + canonical_json(body))</code>，首条记录以 64 位 <code>"0"</code>（<code>GENESIS</code>）起链。</li>
+          <li><code>verify()</code> 顺序遍历全表重算哈希，可精确定位首个被篡改或删除的 <code>seq</code>。</li>
+          <li><code>rebase_redacting()</code> 支持在合规脱敏场景下清除指定字段并重算整条链，同时在链上追加 <code>audit.rebase</code> 记录保留旧链头哈希与脱敏原因，确保变更对外部审计方透明。</li>
+        </ul>
+      </section>
+
+      <!-- Section 4 -->
+      <section id="sec-4">
+        <h2><span class="sec-num">4</span>前端无侵入集成架构 (<code>packages/aisb-core/</code> &amp; <code>chrome-extension/</code>)</h2>
+        <p>
+          为了同时支持“服务端统一嵌入”和“浏览器端按需挂载”两种交付形态，前端采用<strong>无构建工具（Zero-Build）的纯原生 JS 模块化架构</strong>：
+        </p>
+        <ul>
+          <li><strong>统一加载顺序</strong>：<code>shared/</code>（<code>config-base</code> → <code>dom-base</code> → <code>api-base</code> → <code>ui-base</code> → <code>auto-input-engine</code>）→ <code>modules/panel-*.js</code>（各功能面板向 <code>window.AISB.panels</code> 自注册）→ <code>modules/bootstrap.js</code>。</li>
+          <li><strong>服务端零侵入注入（<code>AisbEmbedMiddleware</code>）</strong>：
+            <ul>
+              <li>拦截 HTML 响应，在 <code>&lt;/body&gt;</code> 前动态插入 <code>&lt;script defer&gt;</code> 标签群，不修改遗留系统的任何路由与模板。</li>
+              <li>支持通过 <code>/aisb-embed/admin</code> 运行时热开关，无需重启服务。</li>
+              <li>支持通过请求头 <code>X-Forwarded-Prefix</code> 动态拼装静态资源与 API 路径，无缝兼容独立子域名与反向代理子路径部署。</li>
+              <li>支持通过 <code>EmbedProfile.extra_modules</code> 按行业/项目动态插入专属面板。</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Section 5 -->
+      <section id="sec-5">
+        <h2><span class="sec-num">5</span>AI 服务抽象与安全防线</h2>
+
+        <h3>5.1 多 Provider 抽象与 Fail-Loud 机制</h3>
+        <ul>
+          <li><code>app/config.py</code> 与 <code>app/services/ai_client.py</code> 统一封装 <code>mock</code>、<code>opencode</code>、<code>antigravity</code>、<code>openai</code>、<code>gemini</code> 五种后端。</li>
+          <li>所有未由业务层主动降级处理的 AI 异常统一抛出 <code>AIProviderError</code>，由 <code>app/main.py</code> 全局捕获并返回 <code>502</code>（限流返回 <code>429</code>），避免错误文本污染业务响应。</li>
+        </ul>
+
+        <h3>5.2 AI 安全护栏 (<code>app/services/ai_guard.py</code>)</h3>
+        <div class="callout">
+          针对曾发生的“LLM 通过默认工具执行宿主机命令”风险，系统建立了三层纵深防御体系。
+        </div>
+        <ol>
+          <li><strong>沙箱层（OpenCode 配置）</strong>：在 <code>ops/opencode/aisync-opencode.json</code> 中默认 <code>deny</code> 所有工具，并将工作目录锁定为空沙箱。</li>
+          <li><strong>请求层（工具白名单 + 护栏提示词）</strong>：<code>build_tool_flags()</code> 显式将除 <code>websearch</code> 外的所有工具（含易导致 SSRF 的 <code>webfetch</code>）置为 <code>False</code>；强制注入 <code>GUARDRAIL_SYSTEM_PROMPT</code> 禁止泄露服务器、路径、密钥与内部配置。</li>
+          <li><strong>输出层（最终防波堤）</strong>：<code>redact_output()</code> 对 AI 响应执行正则扫描，自动将 Unix 绝对路径、IPv4 地址、私钥块及常见 API Key/Token 模式替换为 <code>[非公開]</code>。</li>
+        </ol>
+
+        <h3>5.3 运维鉴权与边界防护</h3>
+        <ul>
+          <li><strong>运维接口鉴权（<code>app/operator_auth.py</code>）</strong>：<code>/api/admin</code>、<code>/api/search</code> 等敏感接口仅放行“非反向代理的本机直连（检测 <code>X-Forwarded-*</code> 头防止 Caddy 本地转发绕过）”或携带正确 <code>X-AISB-Admin-Key</code> 的请求。</li>
+          <li><strong>流量与载荷保护</strong>：全局挂载 <code>BodySizeLimitMiddleware</code> 与 <code>ClientContextMiddleware</code>，按实例与客户端 IP 维度实施 LLM 并发与每小时调用次数限制；生产/公开环境默认关闭 <code>/docs</code> 与 <code>/openapi.json</code>。</li>
+        </ul>
+      </section>
+
+      <!-- Section 6 -->
+      <section id="sec-6">
+        <h2><span class="sec-num">6</span>模块化边界与多实例部署</h2>
+        <ul>
+          <li><strong>核心与行业域解耦（<code>app/domains.py</code>）</strong>：通过环境变量 <code>AISB_DOMAINS</code> 控制挂载的行业路由（如 <code>erp_sales</code>、<code>realestate</code>），核心产品代码与行业演示代码保持清晰边界。</li>
+          <li><strong>多实例数据物理隔离</strong>：不同业务实例通过 <code>AISB_INSTANCE</code> 自动隔离业务库（<code>aisb_{instance}.db</code>）与桥接库（<code>bridge_{instance}.db</code>），避免同一代码库多进程运行时互相覆盖。</li>
+          <li><strong>公开 Demo 角色控制</strong>：ERP 演示环境通过 <code>demo-legacy-system/demo_roles.py</code> 读取 <code>bridge.yaml</code> 中的 <code>personas</code> 与 <code>screens</code> 定义，在无密码前提下模拟不同角色的页面可见性与 AI 面板权限（仅 <code>admin</code> 角色展示未接入 ACL 的面板）。</li>
+        </ul>
+      </section>
+
+      <!-- Section 7 -->
+      <section id="sec-7">
+        <h2><span class="sec-num">7</span>当前实现状态与演进边界</h2>
+        <p>根据最新代码与实测状态，系统当前处于 <strong>PoC / 演示验证阶段</strong>：</p>
+        <div class="status-grid">
+          <div class="status-box ok">
+            <h4>✅ 已完备并经过测试的核心能力</h4>
+            <ul>
+              <li>增量同步引擎、三维 ACL 控制、BM25 + 向量混合检索、权限内 RAG 与引用校验、SHA-256 审计链与脱敏 Rebase、三层 AI 安全护栏。</li>
+              <li>单机 SQLite + 内存检索架构在 <strong>1 万文档规模内</strong>可保持良好响应。</li>
+            </ul>
+          </div>
+          <div class="status-box todo">
+            <h4>🚧 尚未覆盖的生产化演进项</h4>
+            <ul>
+              <li><code>sqlite-vec</code> 在当前 aarch64 环境暂不可用（当前依赖 <code>brute-force</code> / 精确过滤路径）。</li>
+              <li>ODBC 连接器（SQL Server / Oracle / Access）已完成代码编写，但仅在 SQLite 上完成实测。</li>
+              <li>完全闭域本地 LLM Provider、企业级 SSO 权限自动同步、PII 自动脱敏、Bridge 以外旧 API 的统一 ACL、以及定时工作流/推送通知的真实执行引擎尚未落地。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        AI-Sync Bridge Architecture Documentation · Generated from latest codebase
+      </footer>
+     </div>
+     <div class="l-ja" lang="ja">
+      <header class="hero">
+        <div class="badge-row">
+          <span class="badge">Legacy-to-AI Bridge</span>
+          <span class="badge">ACL-First RAG</span>
+          <span class="badge">Zero-Invasive</span>
+          <span class="badge">SHA-256 Audit Chain</span>
+        </div>
+        <h1>AI-Sync Bridge 設計思想とアーキテクチャ</h1>
+        <p class="lead">
+          本ドキュメントは最新のコードベースに基づき、<strong>AI-Sync Bridge</strong> の設計思想、全体アーキテクチャ、主要サブシステムの実装方針、およびセキュリティとエンジニアリング上の境界を体系的に説明します。
+        </p>
+      </header>
+
+      <section id="ja-sec-1">
+        <h2><span class="sec-num">1</span>プロダクトの位置付けと設計思想</h2>
+        <p>
+          <strong>AI-Sync Bridge</strong> は、既存／レガシー業務システム（Legacy Systems）向けの AI 接続および検索拡張生成（RAG）ミドルウェアです。<strong>既存システムのコードや DB スキーマを一切改修せず</strong>に、API・データベース・バッチファイルに分散した業務データを安全に AI 側へ同期し、利用者の権限範囲内に厳密に限定したハイブリッド検索、制御された質疑応答、監査可能なトレースを提供することを目的とします。
+        </p>
+        <div class="grid-cards">
+          <div class="card">
+            <div class="card-title">1. 非侵襲な接続（Non-Invasive）</div>
+            <ul>
+              <li>データ側：読み取り専用接続（HTTP 一覧 API、読み取り専用 SQL SELECT、固定長／CSV ファイル）のみでデータを取得。</li>
+              <li>画面側：Starlette の HTML 注入ミドルウェア（<code>aisb_embed</code>）または Chrome 拡張でサイドバーを搭載し、既存画面は無改修。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">2. 権限優先・デフォルト拒否（ACL-First）</div>
+            <ul>
+              <li>呼び出し主体（<code>Principal</code>）を前提に、<code>tenant</code> / <code>roles</code> / <code>depts</code> の 3 軸チェックを強制。</li>
+              <li>権限フィルタは LLM に渡す前に必ず完了させ、機密情報の除外を LLM に委ねない。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">3. 宣言的設定と業種非依存</div>
+            <ul>
+              <li>コアエンジンに業種固有のハードコードはなく、データソース・項目マッピング・ACL・ロール別画面はすべて <code>bridge.yaml</code> で宣言。</li>
+              <li>ルーティング層は <code>app/domains.py</code> で <code>CORE_ROUTERS</code> と <code>DOMAIN_ROUTERS</code> を明確に分離。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">4. Fail-Loud と多層防御</div>
+            <ul>
+              <li>AI 異常は一律 <code>AIProviderError</code> として送出し HTTP <code>502</code> を返却。エラー文が正常な回答に偽装されることを防止。</li>
+              <li>「サンドボックスでのツール無効化 + ツール許可リスト + ガードレール用システムプロンプト + 出力の正規表現マスキング」の多層防御を構築。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">5. 全経路の監査可能性（Tamper-Evident）</div>
+            <ul>
+              <li>データ同期・権限付き検索・AI 回答はすべて SHA-256 ハッシュチェーンとして追記型監査ログに記録され、改ざんや削除は <code>verify()</code> で検出可能。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="ja-sec-2">
+        <h2><span class="sec-num">2</span>全体システムアーキテクチャ</h2>
+        <div class="diagram-box">
+          <div class="mermaid" data-diagram="ja">
+flowchart LR
+    subgraph Legacy["既存業務システム (無改修)"]
+        API["読み取り専用 HTTP API"]
+        DB["レガシー DB (SQLite / ODBC)"]
+        File["バッチ出力ファイル (CP932/CSV)"]
+        UI["既存 Web 画面"]
+    end
+
+    subgraph Embed["非侵襲フロントエンド層"]
+        MW["AisbEmbedMiddleware\n(packages/aisb-core)"]
+        EXT["Chrome Extension\n(chrome-extension)"]
+        UI -.->|script を動的注入| MW
+        UI -.->|Content Script| EXT
+    end
+
+    subgraph Server["AI API Server (FastAPI - ai-api-server)"]
+        direction TB
+        Guard["レート制限 / Body 上限 / 運用者認証"]
+        subgraph Bridge["Legacy-to-AI Bridge (app/bridge)"]
+            Conn["Connectors\n(http_list / sql / file)"]
+            Sync["SyncEngine\n(行単位ハッシュ差分同期)"]
+            Store["BridgeStore\n(SQLite: 文書/ベクトル/カーソル)"]
+            ACL["PrincipalResolver & ACL"]
+            Ret["Retriever\n(ACL先行 + BM25/ベクトル RRF)"]
+            Ans["GroundedAnswerer\n(制御RAG + セッション分離)"]
+            Audit["AuditLog\n(SHA-256 ハッシュチェーン)"]
+        end
+        AI["AI Client & AI Guard\n(マルチProvider抽象 + 安全マスキング)"]
+    end
+
+    API & DB & File -->|読み取り専用取得| Conn
+    Conn --> Sync
+    Sync --> Store
+    Sync --> Audit
+    MW & EXT -->|REST API| Guard
+    Guard --> ACL
+    ACL --> Ret
+    Store --> Ret
+    Ret -->|権限内の文書のみ| Ans
+    Ret --> Audit
+    Ans --> AI
+    Ans --> Audit
+          </div>
+        </div>
+
+        <h3>主要ディレクトリの責務</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>パス</th>
+                <th>責務</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ai-api-server/app/bridge/</code></td>
+                <td>中核ブリッジエンジン：コネクタ、差分同期、ACL、ハイブリッド検索、制御 RAG、改ざん検知監査チェーン</td>
+              </tr>
+              <tr>
+                <td><code>ai-api-server/app/services/</code></td>
+                <td>AI Provider 抽象、安全ガードレール（<code>ai_guard</code>）、ベクトル索引抽象、レート制限および業務サービス</td>
+              </tr>
+              <tr>
+                <td><code>ai-api-server/app/routers/</code></td>
+                <td>FastAPI ルーティング層。<code>app/domains.py</code> によりコア／業種ドメイン単位で登録</td>
+              </tr>
+              <tr>
+                <td><code>packages/aisb-core/</code></td>
+                <td>埋め込みサイドバーミドルウェア（<code>aisb_embed</code>）およびフロント／バック共有の静的アセット</td>
+              </tr>
+              <tr>
+                <td><code>chrome-extension/</code></td>
+                <td>Chrome 拡張版サイドバー（<code>aisb-core</code> と同じネイティブ JS モジュール構成を共有）</td>
+              </tr>
+              <tr>
+                <td><code>demo-legacy-system/</code></td>
+                <td>製造業 ERP を模したレガシーシステム（<code>aisb_profile/bridge.yaml</code> と <code>demo_roles.py</code> を含む）</td>
+              </tr>
+              <tr>
+                <td><code>ops/</code></td>
+                <td>運用スクリプトおよび OpenCode サンドボックス設定（<code>aisync-opencode.json</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="ja-sec-3">
+        <h2><span class="sec-num">3</span>中核エンジン：Legacy-to-AI Bridge (<code>app/bridge/</code>)</h2>
+
+        <h3 id="ja-sec-3-1">3.1 宣言的設定 (<code>bridge.yaml</code>)</h3>
+        <p>接続先ごとに 1 つの YAML（参考：<code>demo-legacy-system/aisb_profile/bridge.yaml</code>）で以下を定義します：</p>
+        <ul>
+          <li><code>auth</code>：認証モード（<code>api_key</code> / <code>trusted_header</code> / <code>none</code>）と、キーと主体のマッピング。</li>
+          <li><code>sources</code>：データソース一覧。各エンティティの主キー（<code>pk</code>）、タイトル（<code>title</code>）、検索対象テキスト項目（<code>text</code>）、行単位／テーブル単位の <code>acl</code>（<code>$Department</code> などの動的項目バインドに対応）を宣言。</li>
+          <li><code>audit</code> / <code>answer</code> / <code>sync</code>：質疑応答の平文記録の有無、既定の <code>top_k</code>、定期同期間隔を制御。</li>
+        </ul>
+
+        <h3 id="ja-sec-3-2">3.2 読み取り専用コネクタ (<code>connectors/</code>)</h3>
+        <p>統一された <code>Connector</code> インターフェースを抽象化し、3 種類の低侵襲な接続方式を提供します：</p>
+        <ul>
+          <li><code>http_list</code>：既存の読み取り専用一覧 API を呼び出す。</li>
+          <li><code>sql</code>：読み取り専用クエリ（SQLite / ODBC）で直接 <code>SELECT</code>。</li>
+          <li><code>file</code>：夜間バッチが出力する固定長テキスト（<code>cp932</code> とバイトオフセットに対応）や構造化ファイルを解析。</li>
+        </ul>
+
+        <h3 id="ja-sec-3-3">3.3 差分同期エンジン (<code>sync_engine.py</code>)</h3>
+        <p><code>SyncEngine</code> は同期の冪等性・低コスト・トランザクション整合性を保証します：</p>
+        <ul>
+          <li><strong>行単位のコンテンツハッシュ</strong>：<code>title + body + acl</code> からハッシュを算出。ハッシュと <code>embedder_id</code> がともに不変ならスキップし、Embedding API の重複呼び出しを回避。</li>
+          <li><strong>Spec フィンガープリント検証（<code>SPEC_CURSOR_KEY</code>）</strong>：<code>bridge.yaml</code> の ACL や項目テンプレートが変更されると旧カーソルを自動的に無効化して全件再読込し、古い権限のデータが残留するのを防止。</li>
+          <li><strong>トランザクション外での埋め込み計算</strong>：非同期 Embedding 呼び出しをトランザクション外で一括実行した後、単一の DB トランザクション内で <code>upsert_doc</code>・<code>delete_doc</code>・<code>AuditLog</code> 書き込み・カーソル更新を行い、AI 通信の待ち時間中に SQLite の書き込みロックを長時間保持しない。</li>
+          <li><strong>スナップショット削除方針</strong>：コネクタが <code>snapshot=True</code> を返した場合に限り、今回取得されなかった既存文書を削除扱いにし、差分取得による誤削除を防止。</li>
+          <li><strong>エンティティ単位の障害分離</strong>：あるエンティティの同期エラーは <code>EntitySyncStats.error</code> に記録するのみで、他エンティティの同期は継続。</li>
+        </ul>
+
+        <h3 id="ja-sec-3-4">3.4 アクセス制御モデル (<code>acl.py</code>)</h3>
+        <ul>
+          <li><strong>主体解決（<code>PrincipalResolver</code>）</strong>：<code>api_key</code>（推奨。<code>hmac.compare_digest</code> による定数時間比較）、<code>trusted_header</code>（前段の SSO／ゲートウェイが付与する <code>X-AISB-*</code> ヘッダを信頼）、<code>none</code>（匿名。ACL 制限のない公開文書のみ閲覧可）に対応。</li>
+          <li><strong>3 軸の権限判定（<code>can_read</code>）</strong>：
+            <ol>
+              <li><code>tenant</code>：文書にテナントが指定されている場合、主体のテナントと完全一致が必須（<code>bridge_admin</code> であってもテナント越境は不可）。</li>
+              <li><code>roles</code>：文書にロール一覧が指定されている場合、主体のロールが少なくとも 1 つ一致すること。</li>
+              <li><code>depts</code>：文書に部門一覧が指定されている場合、主体の部門が少なくとも 1 つ一致すること（主体が <code>dept:*</code> ワイルドカードロールを持つ場合を除く）。</li>
+            </ol>
+          </li>
+        </ul>
+
+        <h3 id="ja-sec-3-5">3.5 ハイブリッド検索と再現率保証 (<code>retriever.py</code>)</h3>
+        <ul>
+          <li><strong>ACL 先行フィルタと 2 経路戦略</strong>：
+            <ul>
+              <li>主体が閲覧可能な文書数が <code>&lt;= exact_threshold</code>（既定 5000）の場合、可視集合に対して厳密なコサイン計算（<code>exact-prefilter</code>）を行い、取りこぼしも越権もゼロ。</li>
+              <li>可視文書数が多い場合は、ベクトルバックエンド（<code>sqlite-vec</code> / <code>ann</code> / <code>brute-force</code> の 3 段階フォールバック）でオーバーサンプリング（<code>oversample</code>）して候補を取得後に ACL フィルタを適用し、<code>top_k</code> に満たなければ厳密スキャンへ自動フォールバックして再現率を確保。</li>
+            </ul>
+          </li>
+          <li><strong>BM25 + ベクトルの RRF 融合</strong>：語彙検索（<code>LexicalIndex</code>）も ACL で許可された文書集合のみで統計量を計算し、Reciprocal Rank Fusion（RRF）でベクトルと語彙のスコアを統合。</li>
+          <li><strong>関連度による足切り</strong>：<code>min_matched_terms</code> と <code>min_score_ratio</code> でノイズ文書を除外し、有効なヒットがなければ空集合を返して無意味な LLM 呼び出しを回避。</li>
+          <li><strong>埋め込みモデル切替時の自動追従</strong>：起動時（<code>app/main.py</code>）に他の <code>embedder_id</code> による旧ベクトルの有無を検査し、存在すればバックグラウンドで <code>bridge.reembed_stale()</code> を非同期実行。新旧ベクトル混在による検索のサイレント劣化を防止。</li>
+        </ul>
+
+        <h3 id="ja-sec-3-6">3.6 権限内に限定した回答生成 (<code>answerer.py</code>)</h3>
+        <p><code>GroundedAnswerer</code> は次の 5 つの不変条件を強制します：</p>
+        <ol>
+          <li><strong>厳格なコンテキスト境界</strong>：<code>Retriever</code> が返した権限内文書のみを <code>&lt;documents&gt;</code> タグで包んで渡し、文書内の <code>&lt;</code>・<code>&gt;</code> を全角にエスケープ（<code>_clean</code>）。文書内容による閉じタグ偽装（プロンプトインジェクション）を防止。</li>
+          <li><strong>文書ゼロ時のショートサーキット</strong>：ヒット 0 件の場合は LLM を呼ばずに定型メッセージを返し、モデルによる捏造を排除。</li>
+          <li><strong>会話履歴の分離（<code>_HistoryStore</code>）</strong>：インメモリ LRU キャッシュを用い、キーは <code>(tenant, user_id, session_id, client)</code>。匿名アクセスはクライアント識別子でも分離し、主体切替時の履歴混線を防止。</li>
+          <li><strong>引用番号の検証</strong>：回答中の <code>[n]</code> を正規表現で抽出し、渡した文書数の範囲外となる幻覚引用を自動除去。</li>
+          <li><strong>監査の関連付け</strong>：各回答は <code>rag.answer</code> として記録され、対応する <code>retrieval</code> 監査レコードと紐付けられる。</li>
+        </ol>
+
+        <h3 id="ja-sec-3-7">3.7 改ざん検知監査チェーン (<code>audit.py</code>)</h3>
+        <ul>
+          <li>各レコードは <code>hash = sha256(prev_hash + canonical_json(body))</code>。先頭レコードは 64 桁の <code>"0"</code>（<code>GENESIS</code>）からチェーンを開始。</li>
+          <li><code>verify()</code> は全件を順に走査してハッシュを再計算し、最初に改ざん・削除された <code>seq</code> を正確に特定。</li>
+          <li><code>rebase_redacting()</code> はコンプライアンス上のマスキング時に指定項目を消去してチェーン全体を再計算し、旧チェーン先頭ハッシュとマスキング理由を保持した <code>audit.rebase</code> レコードを追記。変更を外部監査人に対して透明に保つ。</li>
+        </ul>
+      </section>
+
+      <section id="ja-sec-4">
+        <h2><span class="sec-num">4</span>非侵襲フロントエンド統合 (<code>packages/aisb-core/</code> &amp; <code>chrome-extension/</code>)</h2>
+        <p>
+          「サーバ側での一括埋め込み」と「ブラウザ側での任意搭載」の 2 つの提供形態を両立するため、フロントエンドは<strong>ビルドツール不要（Zero-Build）のネイティブ JS モジュール構成</strong>を採用しています：
+        </p>
+        <ul>
+          <li><strong>統一ロード順</strong>：<code>shared/</code>（<code>config-base</code> → <code>dom-base</code> → <code>api-base</code> → <code>ui-base</code> → <code>auto-input-engine</code>）→ <code>modules/panel-*.js</code>（各パネルが <code>window.AISB.panels</code> へ自己登録）→ <code>modules/bootstrap.js</code>。</li>
+          <li><strong>サーバ側の非侵襲注入（<code>AisbEmbedMiddleware</code>）</strong>：
+            <ul>
+              <li>HTML レスポンスを捕捉し、<code>&lt;/body&gt;</code> の直前に <code>&lt;script defer&gt;</code> タグ群を動的に挿入。既存システムのルーティングやテンプレートは一切変更しない。</li>
+              <li><code>/aisb-embed/admin</code> による実行時のホットスイッチに対応し、再起動不要。</li>
+              <li>リクエストヘッダ <code>X-Forwarded-Prefix</code> から静的アセットと API のパスを動的に組み立て、独立サブドメインとリバースプロキシ配下のサブパス配置の両方にシームレスに対応。</li>
+              <li><code>EmbedProfile.extra_modules</code> により、業種／案件ごとの専用パネルを動的に追加可能。</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section id="ja-sec-5">
+        <h2><span class="sec-num">5</span>AI サービス抽象化とセキュリティ</h2>
+
+        <h3>5.1 マルチ Provider 抽象と Fail-Loud</h3>
+        <ul>
+          <li><code>app/config.py</code> と <code>app/services/ai_client.py</code> で <code>mock</code>・<code>opencode</code>・<code>antigravity</code>・<code>openai</code>・<code>gemini</code> の 5 種類のバックエンドを統一的にラップ。</li>
+          <li>業務層で明示的に縮退処理されない AI 異常はすべて <code>AIProviderError</code> として送出され、<code>app/main.py</code> がグローバルに捕捉して <code>502</code>（レート制限時は <code>429</code>）を返却。エラー文による業務レスポンスの汚染を防止。</li>
+        </ul>
+
+        <h3>5.2 AI セキュリティガードレール (<code>app/services/ai_guard.py</code>)</h3>
+        <div class="callout">
+          過去に発生した「LLM が既定ツール経由でホスト上のコマンドを実行する」リスクに対し、3 層の多層防御を構築しています。
+        </div>
+        <ol>
+          <li><strong>サンドボックス層（OpenCode 設定）</strong>：<code>ops/opencode/aisync-opencode.json</code> で全ツールを既定 <code>deny</code> とし、作業ディレクトリを空のサンドボックスに固定。</li>
+          <li><strong>リクエスト層（ツール許可リスト + ガードレールプロンプト）</strong>：<code>build_tool_flags()</code> が <code>websearch</code> 以外の全ツール（SSRF を招きやすい <code>webfetch</code> を含む）を明示的に <code>False</code> に設定。<code>GUARDRAIL_SYSTEM_PROMPT</code> を強制注入し、サーバ・パス・鍵・内部設定の漏えいを禁止。</li>
+          <li><strong>出力層（最終防波堤）</strong>：<code>redact_output()</code> が AI 応答を正規表現で走査し、Unix 絶対パス、IPv4 アドレス、秘密鍵ブロック、一般的な API Key／Token パターンを <code>[非公開]</code> に置換。</li>
+        </ol>
+
+        <h3>5.3 運用者認証と境界防御</h3>
+        <ul>
+          <li><strong>運用 API の認証（<code>app/operator_auth.py</code>）</strong>：<code>/api/admin</code>・<code>/api/search</code> などの機微な API は、「リバースプロキシを経由しないローカル直接接続（<code>X-Forwarded-*</code> ヘッダを検査し、Caddy のローカル転送によるすり抜けを防止）」または正しい <code>X-AISB-Admin-Key</code> を持つリクエストのみ許可。</li>
+          <li><strong>トラフィックとペイロードの保護</strong>：<code>BodySizeLimitMiddleware</code> と <code>ClientContextMiddleware</code> をグローバルに適用し、インスタンスおよびクライアント IP 単位で LLM の同時実行数と 1 時間あたりの呼び出し回数を制限。本番／公開環境では <code>/docs</code> と <code>/openapi.json</code> を既定で無効化。</li>
+        </ul>
+      </section>
+
+      <section id="ja-sec-6">
+        <h2><span class="sec-num">6</span>モジュール境界とマルチインスタンス構成</h2>
+        <ul>
+          <li><strong>コアと業種ドメインの分離（<code>app/domains.py</code>）</strong>：環境変数 <code>AISB_DOMAINS</code> で搭載する業種ルータ（例：<code>erp_sales</code>、<code>realestate</code>）を制御し、コア製品コードと業種デモコードの境界を明確化。</li>
+          <li><strong>インスタンス間データの物理分離</strong>：<code>AISB_INSTANCE</code> により業務 DB（<code>aisb_{instance}.db</code>）とブリッジ DB（<code>bridge_{instance}.db</code>）を自動的に分離し、同一コードベースを複数プロセスで動かしても相互上書きが起きない。</li>
+          <li><strong>公開デモのロール制御</strong>：ERP デモ環境では <code>demo-legacy-system/demo_roles.py</code> が <code>bridge.yaml</code> の <code>personas</code> と <code>screens</code> 定義を読み込み、パスワードなしで各ロールの画面可視性と AI パネル権限を再現（ACL 未対応のパネルは <code>admin</code> ロールのみに表示）。</li>
+        </ul>
+      </section>
+
+      <section id="ja-sec-7">
+        <h2><span class="sec-num">7</span>実装状況と今後の課題</h2>
+        <p>最新のコードと実測結果に基づき、本システムは現在 <strong>PoC／デモ検証段階</strong>にあります：</p>
+        <div class="status-grid">
+          <div class="status-box ok">
+            <h4>✅ 実装・テスト済みの中核機能</h4>
+            <ul>
+              <li>差分同期エンジン、3 軸 ACL 制御、BM25 + ベクトルのハイブリッド検索、権限内 RAG と引用検証、SHA-256 監査チェーンとマスキング Rebase、3 層 AI セキュリティガードレール。</li>
+              <li>単一ノードの SQLite + インメモリ検索構成で、<strong>1 万文書規模まで</strong>良好な応答性を維持。</li>
+            </ul>
+          </div>
+          <div class="status-box todo">
+            <h4>🚧 本番化に向けた未対応項目</h4>
+            <ul>
+              <li><code>sqlite-vec</code> は現在の aarch64 環境では利用不可（現状は <code>brute-force</code>／厳密フィルタ経路に依存）。</li>
+              <li>ODBC コネクタ（SQL Server / Oracle / Access）はコード実装済みだが、実機検証は SQLite のみ。</li>
+              <li>完全閉域のローカル LLM Provider、企業 SSO 権限の自動同期、PII 自動マスキング、Bridge 以外の旧 API への統一 ACL、定期ワークフロー／プッシュ通知の実行エンジンは未実装。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        AI-Sync Bridge Architecture Documentation · 最新コードベースより生成
+      </footer>
+     </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'default',
+      securityLevel: 'loose',
+      flowchart: { curve: 'basis', useMaxWidth: true }
+    });
+
+    const root = document.documentElement;
+
+    // Theme toggle
+    const btn = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('aisb-doc-theme');
+    if (saved) {
+      root.setAttribute('data-theme', saved);
+      btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+    }
+    btn.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('aisb-doc-theme', next);
+      btn.textContent = next === 'dark' ? '☀️' : '🌙';
+    });
+
+    // Language switch (zh / ja): ?lang=ja > localStorage > browser language
+    const TITLES = {
+      zh: 'AI-Sync Bridge 设计思路与架构文档',
+      ja: 'AI-Sync Bridge 設計思想とアーキテクチャ'
+    };
+    const langBtn = document.getElementById('langToggle');
+
+    function renderDiagram(lang) {
+      // Mermaid cannot lay out hidden nodes, so render each diagram lazily once visible.
+      const node = document.querySelector('.mermaid[data-diagram="' + lang + '"]');
+      if (node && !node.dataset.processed) {
+        mermaid.run({ nodes: [node] });
+      }
+    }
+
+    function applyLang(lang, persist) {
+      if (!TITLES[lang]) lang = 'zh';
+      root.setAttribute('data-lang', lang);
+      root.setAttribute('lang', lang === 'ja' ? 'ja' : 'zh-CN');
+      document.title = TITLES[lang];
+      langBtn.textContent = lang === 'ja' ? '中文' : '日本語';
+      if (persist) localStorage.setItem('aisb-doc-lang', lang);
+      const url = new URL(location.href);
+      url.searchParams.set('lang', lang);
+      history.replaceState(null, '', url.pathname + url.search + location.hash);
+      renderDiagram(lang);
+    }
+
+    const queryLang = new URLSearchParams(location.search).get('lang');
+    const initialLang = queryLang
+      || localStorage.getItem('aisb-doc-lang')
+      || ((navigator.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'zh');
+    applyLang(initialLang, false);
+
+    langBtn.addEventListener('click', () => {
+      applyLang(root.getAttribute('data-lang') === 'ja' ? 'zh' : 'ja', true);
+      window.scrollTo({ top: 0 });
+    });
+
+    // Scrollspy for TOC (hidden language sections never intersect)
+    const links = Array.from(document.querySelectorAll('.toc a'));
+    const targets = links
+      .map(a => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const id = '#' + entry.target.id;
+            links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === id));
+          }
+        });
+      },
+      { rootMargin: '-15% 0px -75% 0px' }
+    );
+    targets.forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>

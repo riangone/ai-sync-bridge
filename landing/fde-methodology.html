@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FDE 现场交付方法论与工具蓝图（v1.0 讨论稿）</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --code-bg: #f1f5f9;
+      --code-text: #be185d;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --sidebar-w: 268px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.35);
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.12);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --code-bg: #1e293b;
+      --code-text: #f472b6;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      font-size: 15.5px;
+    }
+
+    .layout { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin: 14px 8px 6px;
+      font-weight: 600;
+    }
+
+    .nav a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 7px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      margin-bottom: 2px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav a:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .nav a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Main */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 40px 48px 80px;
+      max-width: 1080px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px 36px;
+      box-shadow: var(--shadow);
+      margin-bottom: 32px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .badge.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: transparent;
+    }
+
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 15.5px;
+    }
+
+    section {
+      margin-bottom: 44px;
+      scroll-margin-top: 24px;
+    }
+
+    h2 {
+      font-size: 21px;
+      margin: 0 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+    }
+
+    p { margin: 0 0 12px; }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    pre {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 12px 0 18px;
+    }
+
+    pre code {
+      background: none;
+      color: var(--text);
+      padding: 0;
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 14px 18px;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      margin: 16px 0 20px;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .callout-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 16px 0 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 16px 0 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .card h4 {
+      margin: 0 0 8px;
+      font-size: 15.5px;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: 14px 0 20px;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill.p0 { background: var(--danger-soft); color: var(--danger); }
+    .pill.p1 { background: var(--warn-soft); color: var(--warn); }
+    .pill.p2 { background: var(--ok-soft); color: var(--ok); }
+
+    .phase {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .phase-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .phase-title {
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .phase-time {
+      font-size: 12.5px;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .question-box {
+      background: var(--surface);
+      border: 1px dashed var(--accent-border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 12px;
+    }
+
+    .question-box strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .layout { flex-direction: column; }
+      .main { margin-left: 0; padding: 24px 18px 60px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div>
+          <div class="brand-title">FDE 方法论与工具蓝图</div>
+          <div class="brand-sub">RFC v1.0 · 公开讨论稿</div>
+        </div>
+        <button class="theme-btn" id="themeToggle" type="button">深色</button>
+      </div>
+      <nav class="nav">
+        <div class="nav-label">目录</div>
+        <a href="#problem">1. 问题定义与背景</a>
+        <a href="#principles">2. 五条工程铁律</a>
+        <a href="#playbook">3. 四阶段现场交付法</a>
+        <a href="#tooling">4. FDE 工具形态蓝图</a>
+        <a href="#gap">5. 现状评估与差距</a>
+        <a href="#discuss">6. 开放讨论与评审议题</a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="hero">
+        <div class="badges">
+          <span class="badge">RFC / 方法论讨论稿</span>
+          <span class="badge warn">不改代码 · 先对齐共识</span>
+          <span class="badge">面向对象：FDE / 架构师 / 技术负责人</span>
+        </div>
+        <h1>面向传统企业旧系统的 FDE 现场交付方法论与工具蓝图</h1>
+        <p>
+          本文档旨在梳理一套<strong>可复用、可审计、可验收</strong>的 FDE（Forward Deployed Engineer，驻场交付工程师）方法论，
+          并探讨如何将现有 <code>ai-sync-bridge</code> 的 PoC 内核演进为真正好用的 FDE 现场工程工具箱。欢迎从实战角度提出质疑、补充与拍砖。
+        </p>
+      </header>
+
+      <section id="problem">
+        <h2>1. 问题定义：为什么旧系统接 AI 总是死在 PoC？</h2>
+        <p>
+          在传统企业（尤其是拥有 10–30 年历史 ERP、基干数据库、本地内网服务器的客户）推进 AI 落地时，
+          演示阶段往往 1 天就能跑出惊艳效果，但一进生产现场就会撞上五堵墙：
+        </p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-tag">墙 01 · 系统不敢动</div>
+            <h4>旧系统缺乏源码与测试覆盖</h4>
+            <p>核心业务跑在老旧数据库或闭源 ERP 上，任何侵入式改造都面临极高的停机与合规风险。</p>
+          </div>
+          <div class="card">
+            <div class="card-tag">墙 02 · 数据不敢出内网</div>
+            <h4>闭域环境与 PII 合规红线</h4>
+            <p>客户环境常无公网访问，且包含姓名、电话、合同金额等敏感信息，无法直接调用公有云模型。</p>
+          </div>
+          <div class="card">
+            <div class="card-tag">墙 03 · 权限不敢乱放</div>
+            <h4>RAG 越权泄露风险</h4>
+            <p>把全库灌进向量库后，普通员工可能问出财务或高管数据；靠 Prompt 约束“不要回答”在生产中完全不可靠。</p>
+          </div>
+          <div class="card">
+            <div class="card-tag">墙 04 · 效果无法验收</div>
+            <h4>从“演示好看”到“上线签字”的断层</h4>
+            <p>缺乏量化基准测试（Eval），改一次配置或换一个模型就不知道有没有退化，交付陷入无休止的扯皮。</p>
+          </div>
+        </div>
+        <div class="callout">
+          <div class="callout-title">FDE 的核心定位</div>
+          FDE 不是“做一次性 Demo 的售前”，也不是“每个客户从零重写的外包”。
+          FDE 的目标是：<strong>用标准化工具链 + 声明式配置，在 2–4 周内把客户现场的存量数据变成可审计、可验收的 AI 能力，并把 80% 的工程沉淀回工具主干。</strong>
+        </div>
+      </section>
+
+      <section id="principles">
+        <h2>2. 五条工程铁律（Non-Negotiables）</h2>
+        <p>任何面向 FDE 的工具与交付流程，都必须守住以下五条底线：</p>
+        <ol>
+          <li><strong>只读与零侵入（Read-Only &amp; Zero-Intrusion）</strong>：永远只通过只读账号、只读视图或离线导出接入旧系统；不改旧系统表结构，不碰写路径。</li>
+          <li><strong>配置即客户（Config as Customer）</strong>：客户差异（表映射、字段脱敏、权限规则、同步周期）全部收敛到声明式 YAML（如 <code>bridge.yaml</code>），拒绝为单个客户拉分支改核心代码。</li>
+          <li><strong>权限前置而非后置（Pre-Retrieval ACL）</strong>：权限过滤必须在检索执行前完成（按角色/部门/记录级过滤），从物理上杜绝越权片段进入 LLM 上下文。</li>
+          <li><strong>默认可审计（Audit by Default）</strong>：每一次同步、检索、回答与引用来源都写入防篡改哈希链日志，满足企业法务与安全审计追溯。</li>
+          <li><strong>门禁驱动验收（Eval-Driven Delivery）</strong>：上线前必须通过由客户真实业务问题 + 越权用例组成的黄金测试集（Golden Eval Set），用数据而非体感验收。</li>
+        </ol>
+      </section>
+
+      <section id="playbook">
+        <h2>3. 四阶段现场交付法（4-Phase FDE Playbook）</h2>
+        <p>标准化的 4 周现场交付节奏，每个阶段都有明确的输入、动作与可交付物：</p>
+
+        <div class="phase">
+          <div class="phase-head">
+            <div class="phase-title">Phase 1 · 现场勘测与画像（Discovery &amp; Profiling）</div>
+            <div class="phase-time">Day 1 – Day 2</div>
+          </div>
+          <ul>
+            <li><strong>核心动作</strong>：确认网络拓扑（是否闭域）、数据源类型（ODBC / DB / CSV）、敏感字段清单（PII）、现有权限模型（AD/LDAP/角色表）。</li>
+            <li><strong>工具支撑</strong>：运行环境体检与只读表结构探测，自动生成初始 <code>bridge.yaml</code> 草案。</li>
+            <li><strong>交付物</strong>：《数据源与合规风险清单》 + 初始 YAML 配置。</li>
+          </ul>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head">
+            <div class="phase-title">Phase 2 · 最小闭环接入（Read-Only Sync &amp; Guardrails）</div>
+            <div class="phase-time">Day 3 – Day 5</div>
+          </div>
+          <ul>
+            <li><strong>核心动作</strong>：在客户内网部署单二进制/容器服务，跑通行哈希增量同步、PII 脱敏、ACL 前置过滤、闭域/本地 LLM 连通。</li>
+            <li><strong>工具支撑</strong>：一键同步、脱敏预览、越权模拟测试、审计链验真。</li>
+            <li><strong>交付物</strong>：可运行的只读 RAG 服务 + 端到端审计日志链路。</li>
+          </ul>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head">
+            <div class="phase-title">Phase 3 · 黄金集与门禁验收（Eval &amp; Calibration）</div>
+            <div class="phase-time">Week 2</div>
+          </div>
+          <ul>
+            <li><strong>核心动作</strong>：与客户业务骨干共创 30–50 条真实业务问答 + 10 条越权测试用例，迭代切分策略、混合检索权重与 Prompt。</li>
+            <li><strong>工具支撑</strong>：自动化 Eval 跑分（召回率、引用准确率、越权拦截率 100%），输出可对比的回归报告。</li>
+            <li><strong>交付物</strong>：《Eval 验收基线报告》（作为上线签字依据）。</li>
+          </ul>
+        </div>
+
+        <div class="phase">
+          <div class="phase-head">
+            <div class="phase-title">Phase 4 · 无感嵌入与移交（Integration &amp; Handover）</div>
+            <div class="phase-time">Week 3 – Week 4</div>
+          </div>
+          <ul>
+            <li><strong>核心动作</strong>：通过标准 API、轻量侧边栏或现有门户接入生产；完成定时同步与告警配置，移交客户 IT 团队。</li>
+            <li><strong>工具支撑</strong>：运维 Runbook 模板、审计导出命令、将本次新增的通用 Connector/脱敏规则回流主干。</li>
+            <li><strong>交付物</strong>：生产运行环境 + 运维手册 + 沉淀回工具链的通用能力。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="tooling">
+        <h2>4. 理想中的 FDE 工具形态蓝图</h2>
+        <p>
+          “给客户看效果的 PoC 平台”和“给 FDE 现场干活的工具”在形态上有本质区别：
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th>当前形态（PoC 演示平台）</th>
+              <th>目标形态（FDE 现场工具箱）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>核心用户</strong></td>
+              <td>客户决策者、售前演示人员</td>
+              <td>驻场工程师（FDE）、客户 IT 运维</td>
+            </tr>
+            <tr>
+              <td><strong>交互入口</strong></td>
+              <td>多套 Demo 业务页面 + Landing 页</td>
+              <td>CLI 为主（<code>aisb init / doctor / sync / eval / audit</code>）+ 极简运维面板</td>
+            </tr>
+            <tr>
+              <td><strong>部署方式</strong></td>
+              <td>源码目录 + PM2 多进程</td>
+              <td>单容器镜像或单二进制，支持离线/闭域一键启动</td>
+            </tr>
+            <tr>
+              <td><strong>模型依赖</strong></td>
+              <td>公有云 API 为主</td>
+              <td>可插拔（Azure / OpenAI / 本地 Ollama / vLLM / 离线 Embedding）</td>
+            </tr>
+            <tr>
+              <td><strong>交付产物</strong></td>
+              <td>演示环境</td>
+              <td>版本化的 <code>bridge.yaml</code> + Eval 报告 + 审计链</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>建议的 CLI 最小命令集（概念草图）</h3>
+<pre><code># 1. 探测旧库表结构与连通性，生成初始配置与体检报告
+aisb doctor --dsn "odbc://..."
+aisb init --dsn "odbc://..." --out bridge.yaml
+
+# 2. 执行只读增量同步（含 PII 脱敏与 ACL 元数据写入）
+aisb sync --config bridge.yaml --dry-run
+aisb sync --config bridge.yaml
+
+# 3. 运行黄金测试集与越权门禁，生成验收报告
+aisb eval --config bridge.yaml --suite evals/customer_golden.yaml --report report.html
+
+# 4. 校验哈希链审计日志完整性
+aisb audit verify --db data/audit.db</code></pre>
+      </section>
+
+      <section id="gap">
+        <h2>5. 基于现有代码的客观评估与演进优先级</h2>
+        <p>
+          现有 <code>ai-sync-bridge</code> 已经验证了核心架构（只读 Connector、YAML 配置、行哈希增量同步、前置 ACL、哈希链审计、Eval 脚本），
+          但距离成为 FDE 实战工具仍有明确缺口：
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>优先级</th>
+              <th>能力缺口</th>
+              <th>为什么在现场是刚需</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill p0">P0 · 进场必撞墙</span></td>
+              <td>真实 ODBC / 异构数据库实测</td>
+              <td>客户现场多为 SQL Server / Oracle / DB2 / 旧版 PostgreSQL，必须经过真实驱动与字符集验证。</td>
+            </tr>
+            <tr>
+              <td><span class="pill p0">P0 · 进场必撞墙</span></td>
+              <td>闭域 / 本地 LLM 与离线 Embedding 适配</td>
+              <td>金融、政务、制造企业普遍禁止核心数据出网，必须支持 Ollama / vLLM 等本地推理端点。</td>
+            </tr>
+            <tr>
+              <td><span class="pill p0">P0 · 进场必撞墙</span></td>
+              <td>可配置的 PII 脱敏管线</td>
+              <td>同步入库前对手机号、身份证、银行账号等做掩码或哈希替换，降低合规阻力。</td>
+            </tr>
+            <tr>
+              <td><span class="pill p1">P1 · 规模化交付</span></td>
+              <td>可插拔向量与检索后端</td>
+              <td>突破 SQLite 约 1 万条的规模上限，按需切换 PostgreSQL (pgvector) 或 Qdrant。</td>
+            </tr>
+            <tr>
+              <td><span class="pill p1">P1 · 规模化交付</span></td>
+              <td>真实身份与权限源同步（AD / LDAP / OIDC）</td>
+              <td>替代演示用的手工角色切换，直接对齐客户现有组织架构与权限组。</td>
+            </tr>
+            <tr>
+              <td><span class="pill p2">P2 · 体验增强</span></td>
+              <td>交付物与 Demo 仓库解耦</td>
+              <td>将核心引擎抽离为独立包，避免每次去客户现场都背着多套 Demo 代码。</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="discuss">
+        <h2>6. 开放讨论与评审议题（欢迎拍砖）</h2>
+        <p>在写任何一行新代码之前，希望与团队和同行重点讨论以下 5 个问题：</p>
+
+        <div class="question-box">
+          <strong>议题 1：工具的“第一形态”应该是 CLI 还是 Web 管理台？</strong>
+          FDE 在客户跳板机/内网服务器上，CLI（配合 YAML）最轻量、最易纳入 Git 版本管理；但移交给客户 IT 运维时，是否必须配套一个极简 Web 状态页？
+        </div>
+
+        <div class="question-box">
+          <strong>议题 2：权限同步（ACL）应该做到什么粒度？</strong>
+          表级/部门级角色过滤（RBAC）实现成本低；行级/单据级权限（ABAC）贴近复杂 ERP，但同步和维护成本高。第一版应该定在哪一层？
+        </div>
+
+        <div class="question-box">
+          <strong>议题 3：闭域小模型效果不如公有云旗舰模型时，方法论如何对齐客户预期？</strong>
+          在全内网 7B/32B 模型场景下，应该把重心放在“精准检索 + 原文引用（少生成、多溯源）”，还是要求客户采购更高规格算力？
+        </div>
+
+        <div class="question-box">
+          <strong>议题 4：Eval 黄金测试集由谁来写、怎么维护？</strong>
+          客户业务人员往往没时间写测试集。FDE 是否应该内置“从历史工单/FAQ 自动生成候选 Eval 集，由客户勾选确认”的工作流？
+        </div>
+
+        <div class="question-box">
+          <strong>议题 5：非结构化文件（PDF / Excel / 共享盘）要不要纳入同一套方法论？</strong>
+          现实中传统企业的知识一半在 ERP 数据库，一半在文件服务器的 Excel/PDF 里。是一起做，还是先聚焦结构化旧库打透？
+        </div>
+      </section>
+
+      <footer>
+        <span>文档版本：v1.0（RFC 讨论稿） · 仅用于方法论对齐与评审</span>
+        <span>关联项目：ai-sync-bridge</span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const btn = document.getElementById("themeToggle");
+    const saved = localStorage.getItem("fde-theme");
+    if (saved) root.setAttribute("data-theme", saved);
+
+    function syncLabel() {
+      btn.textContent = root.getAttribute("data-theme") === "dark" ? "浅色" : "深色";
+    }
+    syncLabel();
+
+    btn.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("fde-theme", next);
+      syncLabel();
+    });
+
+    const links = Array.from(document.querySelectorAll(".nav a"));
+    const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          links.forEach(l => l.classList.toggle("active", l.getAttribute("href") === "#" + entry.target.id));
+        }
+      });
+    }, { rootMargin: "-20% 0px -70% 0px" });
+
+    sections.forEach(s => observer.observe(s));
+  </script>
+</body>
+</html>
