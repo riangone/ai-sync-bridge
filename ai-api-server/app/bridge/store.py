@@ -159,7 +159,8 @@ class BridgeStore:
     # ---- stats(運用の実感: /status に出す)----
     def size_bytes(self) -> int | None:
         """DB ファイル本体のサイズ。WAL 分は含まない(別ファイルにあり、チェックポイントで吸収される)。"""
-        path = self.conn.execute("PRAGMA database_list").fetchone()[2]
+        with self.lock:
+            path = self.conn.execute("PRAGMA database_list").fetchone()[2]
         try:
             return os.path.getsize(path) if path else None
         except OSError:

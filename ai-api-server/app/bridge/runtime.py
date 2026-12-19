@@ -183,11 +183,10 @@ class BridgeRuntime:
     def _apply_to_index(self, st: EntitySyncStats) -> None:
         for doc_id in st.deleted_doc_ids:
             self.retriever.remove(doc_id)
-        if st.upserted_doc_ids:
-            ids = set(st.upserted_doc_ids)
-            for d in self.store.all_docs():  # 件数が多い導入先では doc_id 指定の取得に置き換える
-                if d.doc_id in ids:
-                    self.retriever.upsert(d)
+        for doc_id in st.upserted_doc_ids:
+            doc = self.store.get_doc(doc_id)
+            if doc is not None:
+                self.retriever.upsert(doc)
 
     async def run_periodic(self) -> None:
         while True:
@@ -281,7 +280,9 @@ class BridgeRuntime:
                 async with lock:
                     consecutive = 0
                 self.store.update_vector(d.doc_id, self.engine.embedder_id, vec)
-                self.retriever.upsert(self.store.get_doc(d.doc_id))
+                updated = self.store.get_doc(d.doc_id)
+                if updated is not None:
+                    self.retriever.upsert(updated)
                 async with lock:
                     stats["upserted"] += 1
 

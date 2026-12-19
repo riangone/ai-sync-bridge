@@ -58,7 +58,13 @@ class FileConnector(Connector):
     def _path(self, entity: EntitySpec) -> Path:
         p = Path(entity.options.get("path") or self.config.get("path", ""))
         base = self.config.get("base_dir")
-        return (Path(base) / p) if base and not p.is_absolute() else p
+        if base and not p.is_absolute():
+            base_resolved = Path(base).resolve()
+            resolved = (base_resolved / p).resolve()
+            if not resolved.is_relative_to(base_resolved):
+                raise ValueError(f"{entity.name}: path が base_dir の外を指しています: {p}")
+            return resolved
+        return p
 
     def _run(self, entity: EntitySpec, cursor: dict | None) -> FetchResult:
         path = self._path(entity)

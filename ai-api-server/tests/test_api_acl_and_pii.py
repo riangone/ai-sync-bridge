@@ -185,3 +185,144 @@ def test_local_llm_fail_loud_and_factory():
     for alias in ("local-llm", "ollama", "vllm", "openai-compatible"):
         built = build_ai_provider(Settings(ai_provider=alias))
         assert isinstance(built, LocalOpenAICompatProvider)
+
+
+# ---- 4. コア強化の回帰テスト -------------------------------------------------
+
+def test_redact_output_masks_bearer_and_jwt():
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+    text = f"Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456 token={jwt}"
+    out = redact_output(text)
+    assert "abcdefghijklmnopqrstuvwxyz123456" not in out
+    assert jwt not in out
+
+
+def test_openai_embed_fails_loud_instead_of_mock_fallback():
+    from app.services.ai_client import OpenAIProvider
+
+    fake = _FakeLocalLLM(fail=True)
+    p = OpenAIProvider(api_key="sk-test-key")
+    try:
+        _run_with_fake_local(fake, lambda: p.embed("test text"))
+        raise AssertionError("OpenAIProvider.embed が失敗時に AIProviderError を送出しなかった")
+    except AIProviderError:
+        pass
+
+
+def test_api_acl_invalid_mode_is_not_swallowed_as_401(monkeypatch):
+    _set_env(monkeypatch, AISB_API_ACL_ENABLED="true", AISB_API_ACL_MODE="bogus")
+    client = TestClient(app, raise_server_exceptions=False)
+    res = client.get("/api/orders")
+    assert res.status_code == 500
+
+
+def test_opencode_outbound_pii_redaction(monkeypatch):
+    from app.services.ai_client import OpenCodeProvider
+
+    _set_env(monkeypatch, AISB_PII_REDACT_OUTBOUND="true")
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/session":
+            return httpx.Response(200, json={"data": {"id": "ses_1"}})
+        if request.url.path.endswith("/prompt"):
+            captured["body"] = json.loads(request.content)
+            return httpx.Response(200, json={"data": {"ok": True}})
+        if request.url.path.endswith("/wait"):
+            return httpx.Response(200, json={"data": {"ok": True}})
+        if request.url.path.endswith("/message"):
+            return httpx.Response(200, json={"data": [{"content": [{"type": "text", "text": "ok"}]}]})
+        return httpx.Response(404)
+
+    orig = httpx.AsyncClient
+
+    def patched(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return orig(*args, **kwargs)
+
+    ai_client.httpx.AsyncClient = patched
+    try:
+        p = OpenCodeProvider("http://oc", "opencode", "big-pickle", None, "aisync-demo")
+        out = asyncio.run(
+            p.complete(
+                "電話は 090-1111-2222",
+                history=[{"role": "user", "content": "mail: a@example.com"}],
+            )
+        )
+    finally:
+        ai_client.httpx.AsyncClient = orig
+
+    assert out == "ok"
+    sent = captured["body"]["text"]
+    assert "090-1111-2222" not in sent and "[PHONE]" in sent
+    assert "a@example.com" not in sent and "[EMAIL]" in sent
+
+
+def test_file_connector_blocks_path_traversal(tmp_path):
+    from app.bridge.connectors.file import FileConnector
+    from app.bridge.models import EntitySpec
+
+    base = tmp_path / "exports"
+    base.mkdir()
+    secret = tmp_path / "secret.csv"
+    secret.write_text("id,name\n1,secret\n", encoding="utf-8")
+
+    conn = FileConnector("files", {"base_dir": str(base), "encoding": "utf-8"})
+    spec = EntitySpec(name="Item", pk="id", text_fields=("name",), options={"path": "../secret.csv"})
+    try:
+        asyncio.run(conn.fetch(spec, None))
+        raise AssertionError("base_dir 外へのパストラバーサルが許可された")
+    except ValueError:
+        pass
+
+
+def test_bridge_apply_to_index_uses_targeted_lookup():
+    from app.bridge.models import DocAcl
+    from app.bridge.runtime import BridgeRuntime
+    from app.bridge.sync_engine import EntitySyncStats
+
+    async def dummy_embed(text: str) -> list[float]:
+        return [1.0, 0.0]
+
+    rt = BridgeRuntime({}, embed=dummy_embed, embedder_id="test-emb", default_store_path=":memory:")
+    doc_id = rt.store.upsert_doc("s", "E", "1", "title", "body", "h1", DocAcl(), "test-emb", [1.0, 0.0])
+
+    def fail_all_docs():
+        raise AssertionError("all_docs() は差分反映では呼ばないこと")
+
+    rt.store.all_docs = fail_all_docs
+    st = EntitySyncStats(source="s", entity="E", upserted_doc_ids=[doc_id])
+    rt._apply_to_index(st)
+    assert rt.retriever.size() == 1
+
+
+def test_eval_bridge_uses_embed_query_when_present():
+    import importlib.util
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from app.bridge.acl import DocAcl
+    from app.bridge.retriever import Retriever
+    from app.bridge.store import DocRecord
+
+    script_path = Path(__file__).resolve().parents[1] / "scripts" / "eval_bridge.py"
+    spec = importlib.util.spec_from_file_location("eval_bridge_mod", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    called = []
+
+    async def embed_doc(text: str):
+        called.append(("doc", text))
+        return [1.0, 0.0]
+
+    async def embed_query(text: str):
+        called.append(("query", text))
+        return [1.0, 0.0]
+
+    r = Retriever("brute-force", hybrid=False)
+    r.load([DocRecord(1, "s", "E", "1", "t", "b", "h", DocAcl(tenant="acme", roles=("sales",)), "g", [1.0, 0.0])])
+    rt = SimpleNamespace(_embed=embed_doc, _embed_query=embed_query, retriever=r)
+    report = asyncio.run(mod.run_eval(rt, [{"q": "テスト", "who": "sales_mgr", "relevant": [["s", "E", "1"]]}], 5))
+    assert called == [("query", "テスト")]
+    assert report["recall_at_k"] == 1.0

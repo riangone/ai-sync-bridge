@@ -8,19 +8,18 @@ ai-api-server 全エンドポイント共通の RBAC / ACL ミドルウェア。
 有効化:
   AISB_API_ACL_ENABLED=true  (既定 false: 公開デモ・既存テストとの互換性を維持)
 
-認証解決の優先順位:
-  1. 内部直接呼び出し (リバースプロキシ非経由の loopback かつ AISB_API_ACL_ALLOW_LOCAL_DIRECT=true の場合)
-     → 運用者向けローカル呼び出しとして admin 扱い(既定は false: 本番は明示ヘッダ/キー必須)
-  2. X-AISB-Key / Authorization: Bearer (api_key モード)
-  3. X-AISB-User / X-AISB-Tenant / X-AISB-Roles / X-AISB-Depts (trusted_header モード)
-  4. Bridge の PrincipalResolver (mode != "none" の場合)
+認証解決:
+  - trusted_header : 前段ゲートウェイ(SSO/リバースプロキシ)が付与する X-AISB-User/Tenant/
+                     Roles/Depts を信頼する。必ず前段でクライアント由来の X-AISB-* を除去すること。
+  - api_key        : X-AISB-Key / Authorization: Bearer を AISB_API_ACL_KEYS と定数時間比較する。
+  - none           : 全員匿名(有効化時は /api/health・POST /api/feedback・/api/bridge/* 以外を 401 拒否)。
 """
 from __future__ import annotations
 
 import os
 from typing import Iterable
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -142,10 +141,8 @@ class ApiAclMiddleware(BaseHTTPMiddleware):
         resolver = build_api_resolver()
         try:
             principal = resolver.resolve(request)
-        except Exception as exc:
-            status = getattr(exc, "status_code", 401)
-            detail = getattr(exc, "detail", "unauthorized")
-            return JSONResponse(status_code=status, content={"error": True, "detail": detail})
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"error": True, "detail": exc.detail})
 
         if principal == ANONYMOUS:
             return JSONResponse(status_code=401, content={"error": True, "detail": "authentication required"})

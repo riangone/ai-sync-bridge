@@ -82,7 +82,8 @@ async def run_eval(rt, dataset: list[dict], top_k: int) -> dict:
 
     for row in dataset:
         p = PRINCIPALS[row["who"]] if row.get("who") else PRINCIPALS["anonymous"]
-        qvec = await rt._embed(row["q"])
+        embed_q = getattr(rt, "_embed_query", rt._embed)
+        qvec = await embed_q(row["q"])
         hits, _filtered, strategy = rt.retriever.search(
             p, qvec, top_k, set(row["entities"]) if row.get("entities") else None, query=row["q"])
         # ACL 不変条件: 返った文書はすべて閲覧可能でなければならない
@@ -257,7 +258,6 @@ def main() -> int:
         rt._embed = rt.engine._embed = provider.embed
         rt._embed_query = provider.embed_query
         rt.engine.embedder_id = provider.embedder_id
-        rt.store.reset_embeddings(provider.embedder_id)
     elif args.embedder != "mock":
         raise SystemExit(f"unknown --embedder: {args.embedder}")
     asyncio.run(rt.sync("eval"))

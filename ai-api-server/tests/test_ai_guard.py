@@ -241,14 +241,6 @@ def test_antigravity_hourly_call_cap():
         assert not os.path.exists(record), "上限超過でも CLI が起動された"
 
 
-if __name__ == "__main__":
-    tests = [v for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]
-    for t in tests:
-        t()
-        print("ok", t.__name__)
-    print(f"{len(tests)} passed")
-
-
 # --- opencode CLI (`opencode run`): 偽 CLI で引数・環境・生成設定を検証する ---
 
 def _oc_text(text):
@@ -309,3 +301,11 @@ def test_opencode_cli_surfaces_upstream_error():
         events = [{"type": "error", "error": {"type": "provider.free-limit", "message": "Free usage limit reached"}}]
         script, _ = _fake_antigravity(tmp, events, exit_code=1)
         _assert_provider_error(_oc_cli(tmp, script).complete("q"), "Free usage limit reached")
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print("ok", t.__name__)
+    print(f"{len(tests)} passed")
